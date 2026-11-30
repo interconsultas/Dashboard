@@ -63,7 +63,7 @@ const FICHA: RespuestaFichaProfesional = {
 function renderizar(respuesta: Partial<{ data: unknown; error: unknown; isLoading: boolean }> = { data: FICHA }) {
   mockUseSWR.mockReturnValue({ data: undefined, error: undefined, isLoading: false, ...respuesta });
   const onCerrar = jest.fn();
-  render(<FichaProfesional documento="1053" filtros={{ ...FILTROS_VACIOS, area: "Medicina general" }} onCerrar={onCerrar} />);
+  render(<FichaProfesional documento="1053" filtros={{ ...FILTROS_VACIOS, areas: ["Medicina general"] }} onCerrar={onCerrar} />);
   return { onCerrar };
 }
 

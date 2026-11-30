@@ -8,7 +8,7 @@ const ids = (c: ReturnType<typeof contenidoPdf>) => c.tablas.map((t) => t.id);
 
 describe("contenidoPdf: del modelo a las secciones del documento", () => {
   it("encabezado con periodo, comparación, filtros y hora de generación", () => {
-    const c = contenidoPdf(informeVista(PRODUCTIVIDAD, { ...FILTROS_VACIOS, periodo: "202610", area: "Salud oral" }, AHORA));
+    const c = contenidoPdf(informeVista(PRODUCTIVIDAD, { ...FILTROS_VACIOS, periodo: "202610", areas: ["Salud oral"] }, AHORA));
     expect(c.encabezado).toMatchObject({
       titulo: "Productividad de la agenda",
       periodo: "Octubre 2026",

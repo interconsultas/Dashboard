@@ -10,21 +10,24 @@ interface Props {
   arbol: NodoArea[];
   /** Catálogo de áreas en orden: fija el color de cada una. */
   areas: string[];
-  area: string | null;
-  /** Servicio filtrado: se resalta dentro de su área. */
-  servicio?: string | null;
+  /** Áreas filtradas: una hace zoom a sus servicios; varias muestran solo esas. */
+  areasSel: string[];
+  /** Servicios filtrados: se resaltan dentro de su área. */
+  serviciosSel?: string[];
   /** Etiqueta corta del periodo seleccionado ("Oct 2026"); va entre paréntesis en el título. */
   periodo?: string | null;
   onArea: (area: string | null) => void;
   onServicio: (codigo: string) => void;
 }
 
+const SIN_SELECCION: string[] = [];
+
 interface ParamsClic {
   data?: { name?: string; area?: string; codigo?: string };
 }
 
-export function ArbolPerdidas({ arbol, areas, area, servicio = null, periodo, onArea, onServicio }: Props) {
-  const opcion = useMemo(() => opcionesArbol(arbol, areas, area, servicio), [arbol, areas, area, servicio]);
+export function ArbolPerdidas({ arbol, areas, areasSel, serviciosSel = SIN_SELECCION, periodo, onArea, onServicio }: Props) {
+  const opcion = useMemo(() => opcionesArbol(arbol, areas, areasSel, serviciosSel), [arbol, areas, areasSel, serviciosSel]);
 
   const actual = useRef({ onArea, onServicio });
   actual.current = { onArea, onServicio };
@@ -43,7 +46,7 @@ export function ArbolPerdidas({ arbol, areas, area, servicio = null, periodo, on
       titulo={conPeriodo("Citas perdidas por área y servicio", periodo)}
       ayuda="Inasistidas + disponibles. Clic en un área para ver sus servicios; clic en un servicio para filtrarlo."
     >
-      {area && (
+      {areasSel.length > 0 && (
         <div className="flex items-center gap-2 mb-2 text-sm">
           <button
             type="button"
@@ -53,7 +56,7 @@ export function ArbolPerdidas({ arbol, areas, area, servicio = null, periodo, on
             ← Todas las áreas
           </button>
           <span className="text-referencia">/</span>
-          <span className="font-semibold text-tinta-2">{area}</span>
+          <span className="font-semibold text-tinta-2">{areasSel.join(", ")}</span>
         </div>
       )}
       {arbol.length === 0 ? (

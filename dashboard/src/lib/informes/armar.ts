@@ -52,9 +52,9 @@ export async function armarInforme(params: URLSearchParams, user: { rol: Rol } |
     const mensual = {
       granularidad: "mensual" as const,
       periodo: filtros.granularidad === "mensual" ? filtros.periodo : null,
-      area: null,
-      servicio: null,
-      profesional: null,
+      areas: [],
+      servicios: [],
+      profesionales: [],
     };
     const veInteligencia =
       user !== null && cumpleRequisito(await obtenerPermisos(user.rol), PERMISOS_API["/api/inteligencia/alertas"].GET);

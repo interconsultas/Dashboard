@@ -24,9 +24,10 @@ export interface PropsSegmentadores {
   opciones: RespuestaProductividad["opciones"];
   onGranularidad: (g: Granularidad) => void;
   onPeriodo: (clave: string) => void;
-  onArea: (area: string | null) => void;
-  onServicio: (codigo: string | null) => void;
-  onProfesional: (documento: string | null) => void;
+  /** Áreas elegidas; vacía = todas. Este selector elige una sola. */
+  onAreas: (areas: string[]) => void;
+  onServicios: (codigos: string[]) => void;
+  onProfesionales: (documentos: string[]) => void;
   onLimpiar: () => void;
   /** Abre la ficha del profesional filtrado (elegirlo no la abre sola). */
   onVerFicha?: (documento: string) => void;
@@ -41,9 +42,9 @@ export function Segmentadores({
   opciones,
   onGranularidad,
   onPeriodo,
-  onArea,
-  onServicio,
-  onProfesional,
+  onAreas,
+  onServicios,
+  onProfesionales,
   onLimpiar,
   onVerFicha,
 }: PropsSegmentadores) {
@@ -54,14 +55,15 @@ export function Segmentadores({
   const servicios = useMemo(
     () =>
       opciones.servicios
-        .filter((s) => filtros.area === null || s.area === filtros.area)
+        .filter((s) => filtros.areas.length === 0 || filtros.areas.includes(s.area))
         .slice()
         .sort((a, b) => a.nombre.localeCompare(b.nombre)),
-    [opciones.servicios, filtros.area]
+    [opciones.servicios, filtros.areas]
   );
 
-  const profesionalSel = opciones.profesionales.find((p) => p.documento === filtros.profesional) ?? null;
-  const textoSel = profesionalSel ? etiquetaProfesional(profesionalSel) : filtros.profesional ?? "";
+  const profesionalFiltrado = filtros.profesionales[0] ?? null;
+  const profesionalSel = opciones.profesionales.find((p) => p.documento === profesionalFiltrado) ?? null;
+  const textoSel = profesionalSel ? etiquetaProfesional(profesionalSel) : profesionalFiltrado ?? "";
   const [texto, setTexto] = useState(textoSel);
   // La URL manda: si el filtro cambia por fuera (chip, Limpiar, Atrás) el buscador lo refleja
   useEffect(() => setTexto(textoSel), [textoSel]);
@@ -69,28 +71,34 @@ export function Segmentadores({
   function cambiarTexto(valor: string) {
     setTexto(valor);
     if (valor.trim() === "") {
-      if (filtros.profesional !== null) onProfesional(null);
+      if (filtros.profesionales.length > 0) onProfesionales([]);
       return;
     }
     const documento = buscarProfesional(valor, opciones.profesionales);
-    if (documento !== null && documento !== filtros.profesional) onProfesional(documento);
+    if (documento !== null && documento !== profesionalFiltrado) onProfesionales([documento]);
   }
 
   const chips: { clave: string; texto: string; quitar?: () => void; verFicha?: () => void }[] = [];
   const periodoSel = listaPeriodos.find((p) => p.clave === periodo);
   if (periodoSel) chips.push({ clave: "periodo", texto: periodoSel.etiqueta_larga });
-  if (filtros.area) chips.push({ clave: "area", texto: filtros.area, quitar: () => onArea(null) });
-  if (filtros.servicio) {
-    const s = opciones.servicios.find((x) => x.codigo === filtros.servicio);
-    chips.push({ clave: "servicio", texto: s ? etiquetaServicio(s) : filtros.servicio, quitar: () => onServicio(null) });
+  for (const a of filtros.areas) {
+    chips.push({ clave: `area-${a}`, texto: a, quitar: () => onAreas(filtros.areas.filter((x) => x !== a)) });
   }
-  if (filtros.profesional) {
-    const documentoSel = filtros.profesional;
+  for (const codigo of filtros.servicios) {
+    const sv = opciones.servicios.find((x) => x.codigo === codigo);
     chips.push({
-      clave: "profesional",
-      texto: profesionalSel?.nombre ?? filtros.profesional,
-      quitar: () => onProfesional(null),
-      verFicha: onVerFicha && (() => onVerFicha(documentoSel)),
+      clave: `servicio-${codigo}`,
+      texto: sv ? etiquetaServicio(sv) : codigo,
+      quitar: () => onServicios(filtros.servicios.filter((x) => x !== codigo)),
+    });
+  }
+  for (const documento of filtros.profesionales) {
+    const p = opciones.profesionales.find((x) => x.documento === documento);
+    chips.push({
+      clave: `profesional-${documento}`,
+      texto: p?.nombre ?? documento,
+      quitar: () => onProfesionales(filtros.profesionales.filter((x) => x !== documento)),
+      verFicha: onVerFicha && (() => onVerFicha(documento)),
     });
   }
 
@@ -142,8 +150,8 @@ export function Segmentadores({
         <select
           id={`${id}-area`}
           className={controlCls}
-          value={filtros.area ?? ""}
-          onChange={(e) => onArea(e.target.value || null)}
+          value={filtros.areas[0] ?? ""}
+          onChange={(e) => onAreas(e.target.value ? [e.target.value] : [])}
         >
           <option value="">Todas</option>
           {opciones.areas.map((a) => (
@@ -157,8 +165,8 @@ export function Segmentadores({
         <select
           id={`${id}-servicio`}
           className={controlCls}
-          value={filtros.servicio ?? ""}
-          onChange={(e) => onServicio(e.target.value || null)}
+          value={filtros.servicios[0] ?? ""}
+          onChange={(e) => onServicios(e.target.value ? [e.target.value] : [])}
         >
           <option value="">Todos</option>
           {servicios.map((s) => (

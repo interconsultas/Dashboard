@@ -6,7 +6,7 @@ import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
 
 describe("urlInforme", () => {
   it("lleva el tipo y los filtros activos", () => {
-    expect(urlInforme("excel", "vista", { ...FILTROS_VACIOS, periodo: "202610", area: "Salud oral" })).toBe(
+    expect(urlInforme("excel", "vista", { ...FILTROS_VACIOS, periodo: "202610", areas: ["Salud oral"] })).toBe(
       "/api/informes/excel?tipo=vista&periodo=202610&area=Salud+oral"
     );
   });
@@ -16,7 +16,7 @@ describe("urlInforme", () => {
   });
 
   it("el PDF pide el modelo en JSON a /api/informes/datos con los mismos parámetros", () => {
-    expect(urlInforme("pdf", "mensual", { ...FILTROS_VACIOS, periodo: "202610", area: "Salud oral" })).toBe(
+    expect(urlInforme("pdf", "mensual", { ...FILTROS_VACIOS, periodo: "202610", areas: ["Salud oral"] })).toBe(
       "/api/informes/datos?tipo=mensual&periodo=202610"
     );
   });

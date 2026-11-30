@@ -114,7 +114,7 @@ describe("construirProductividad — periodos y selección", () => {
 
 describe("construirProductividad — KPIs", () => {
   it("periodo seleccionado y anterior, respetando área y servicio", () => {
-    const r = construirProductividad(entrada({ area: MG }));
+    const r = construirProductividad(entrada({ areas: [MG] }));
     expect(r.kpis.actual).toMatchObject({ ofertadas: 220, asignadas: 200, inasistidas: 38, disponibles: 20, perdidas: 58 });
     expect(r.kpis.actual!.pct_inasistencia).toBeCloseTo(0.19);
     expect(r.kpis.anterior).toMatchObject({ asignadas: 80, inasistidas: 20 });
@@ -149,11 +149,19 @@ describe("construirProductividad — KPIs", () => {
   });
 
   it("los profesionales respetan área, servicio y profesional", () => {
-    expect(construirProductividad(entrada({ area: ENF })).profesionales.con_agenda).toBe(1);
-    expect(construirProductividad(entrada({ servicio: "152", area: SO })).profesionales.con_agenda).toBe(1);
-    const soloUno = construirProductividad(entrada({ profesional: "2" }));
+    expect(construirProductividad(entrada({ areas: [ENF] })).profesionales.con_agenda).toBe(1);
+    expect(construirProductividad(entrada({ servicios: ["152"], areas: [SO] })).profesionales.con_agenda).toBe(1);
+    const soloUno = construirProductividad(entrada({ profesionales: ["2"] }));
     expect(soloUno.profesionales.con_agenda).toBe(1);
     expect(soloUno.profesionales.lista[0]).toMatchObject({ documento: "2", asignadas: 80, inasistidas: 31 });
+  });
+
+  it("varias áreas, servicios o profesionales: suma la combinación elegida", () => {
+    expect(construirProductividad(entrada({ areas: [ENF, SO] })).profesionales.con_agenda).toBe(2);
+    expect(construirProductividad(entrada({ servicios: ["11", "300"] })).profesionales.con_agenda).toBe(3);
+    expect(construirProductividad(entrada({ profesionales: ["2", "3"] })).profesionales.lista.map((p) => p.documento).sort()).toEqual(["2", "3"]);
+    // Oct: 11 (180) + 12 (20) de Medicina general + 152 (50) de Salud oral
+    expect(construirProductividad(entrada({ areas: [MG, SO] })).kpis.actual!.asignadas).toBe(250);
   });
 
   it("la lista de profesionales trae sus totales y su área principal, ordenada por citas perdidas", () => {
@@ -165,36 +173,36 @@ describe("construirProductividad — KPIs", () => {
 
 describe("construirProductividad — semántica de filtros por visual", () => {
   it("tendencia: todos los periodos, respeta área/servicio pero no el periodo", () => {
-    const r = construirProductividad(entrada({ periodo: "202608", servicio: "11", area: MG }));
+    const r = construirProductividad(entrada({ periodo: "202608", servicios: ["11"], areas: [MG] }));
     expect(r.tendencia.map((p) => p.clave)).toEqual(["202608", "202609", "202610"]);
     expect(r.tendencia.map((p) => p.pct_inasistencia)).toEqual([0.1, 0.25, 0.2]);
   });
 
   it("tendencia: un periodo sin filas queda con porcentaje null", () => {
-    const r = construirProductividad(entrada({ area: SO }));
+    const r = construirProductividad(entrada({ areas: [SO] }));
     expect(r.tendencia.map((p) => p.pct_inasistencia)).toEqual([0.2, null, 0.3]);
   });
 
   it("embudo: periodo seleccionado con todos los filtros; atendidas = asignadas − inasistidas", () => {
-    const r = construirProductividad(entrada({ area: SO }));
+    const r = construirProductividad(entrada({ areas: [SO] }));
     expect(r.embudo).toEqual({ ofertadas: 60, asignadas: 50, atendidas: 35, disponibles: 10, inasistidas: 15 });
   });
 
   it("mapa de calor: área × periodo, respeta servicio pero no área ni periodo", () => {
-    const r = construirProductividad(entrada({ area: SO, periodo: "202608" }));
+    const r = construirProductividad(entrada({ areas: [SO], periodo: "202608" }));
     expect(r.mapa_calor.areas).toEqual(AREAS);
     expect(r.mapa_calor.periodos.map((p) => p.clave)).toEqual(["202608", "202609", "202610"]);
     expect(r.mapa_calor.celdas).toContainEqual({ area: MG, clave: "202610", pct_inasistencia: 0.19, inasistidas: 38, asignadas: 200 });
     // Sin asignadas no hay celda
     expect(r.mapa_calor.celdas.find((c) => c.area === SO && c.clave === "202609")).toBeUndefined();
 
-    const conServicio = construirProductividad(entrada({ servicio: "11", area: MG }));
+    const conServicio = construirProductividad(entrada({ servicios: ["11"], areas: [MG] }));
     expect(conServicio.mapa_calor.celdas.every((c) => c.area === MG)).toBe(true);
     expect(conServicio.mapa_calor.celdas.find((c) => c.clave === "202610")).toMatchObject({ asignadas: 180, inasistidas: 36 });
   });
 
   it("árbol: citas perdidas área → servicio del periodo, ignora área y servicio", () => {
-    const r = construirProductividad(entrada({ area: SO, servicio: "152" }));
+    const r = construirProductividad(entrada({ areas: [SO], servicios: ["152"] }));
     expect(r.arbol.map((a) => [a.area, a.perdidas])).toEqual([[MG, 58], [SO, 25], [ENF, 11]]);
     expect(r.arbol[0].servicios.map((s) => [s.codigo, s.perdidas])).toEqual([["11", 56], ["12", 2]]);
   });
@@ -212,14 +220,14 @@ describe("construirProductividad — semántica de filtros por visual", () => {
     expect(r.matriz.total).toMatchObject({ ofertadas: 310, asignadas: 270, inasistidas: 54, disponibles: 40, perdidas: 94 });
     expect(r.matriz.total!.pct_disponibilidad).toBeCloseTo(40 / 310);
 
-    const filtrada = construirProductividad(entrada({ servicio: "12", area: MG }));
+    const filtrada = construirProductividad(entrada({ servicios: ["12"], areas: [MG] }));
     expect(filtrada.matriz.areas).toHaveLength(1);
     expect(filtrada.matriz.areas[0].servicios.map((s) => s.codigo)).toEqual(["12"]);
     expect(filtrada.matriz.total).toMatchObject({ asignadas: 20 });
   });
 
   it("un servicio que no pertenece al área filtrada deja vacíos los visuales filtrados", () => {
-    const r = construirProductividad(entrada({ area: SO, servicio: "11" }));
+    const r = construirProductividad(entrada({ areas: [SO], servicios: ["11"] }));
     expect(r.matriz.areas).toEqual([]);
     expect(r.kpis.actual).toMatchObject({ asignadas: 0 });
     expect(r.arbol.length).toBeGreaterThan(0);

@@ -209,7 +209,7 @@ interface Contexto {
 const punto = (c: RangoCarga, valor: number | null): PuntoHistoria => ({ clave: claveCarga(c), etiqueta: etiquetaCarga(c), valor });
 
 function enlaceProductividad(ctx: Contexto, area: string | null, servicio: string | null): string {
-  return `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...ctx.filtrosBase, area, servicio })}`;
+  return `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...ctx.filtrosBase, areas: area ? [area] : [], servicios: servicio ? [servicio] : [] })}`;
 }
 
 function sonConsecutivas(cargas: readonly RangoCarga[]): boolean {
@@ -379,7 +379,7 @@ export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
     e,
     ultima,
     etiquetaUltima: etiquetaLargaCarga(ultima),
-    filtrosBase: { granularidad: e.granularidad, periodo: claveCarga(ultima), area: null, servicio: null, profesional: null },
+    filtrosBase: { granularidad: e.granularidad, periodo: claveCarga(ultima), areas: [], servicios: [], profesionales: [] },
   };
 
   const alertas: Alerta[] = [];
