@@ -19,15 +19,15 @@ function tile(nombre: string) {
 
 describe("TarjetasKpi", () => {
   beforeEach(() => {
-    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={RESPUESTA.profesionales} etiquetaAnterior="Sep 2026" />);
+    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={RESPUESTA.profesionales} etiquetaAnterior="Sep" />);
   });
 
-  it("muestra los seis indicadores", () => {
+  it("muestra los seis indicadores con el número como valor principal", () => {
     expect(screen.getAllByRole("group")).toHaveLength(6);
     expect(within(tile("Citas ofertadas")).getByText("280")).toBeInTheDocument();
     expect(within(tile("Citas asignadas")).getByText("250")).toBeInTheDocument();
-    expect(within(tile("% Inasistencia")).getByText("21,2 %")).toBeInTheDocument();
-    expect(within(tile("% Disponibilidad")).getByText("10,7 %")).toBeInTheDocument();
+    expect(within(tile("Citas inasistidas")).getByText("53")).toBeInTheDocument();
+    expect(within(tile("Citas disponibles")).getByText("30")).toBeInTheDocument();
     expect(within(tile("Citas perdidas")).getByText("83")).toBeInTheDocument();
     expect(within(tile("Profesionales con agenda")).getByText("12")).toBeInTheDocument();
   });
@@ -36,15 +36,22 @@ describe("TarjetasKpi", () => {
     expect(within(tile("Citas asignadas")).getByText(/89,3 % de lo ofertado/)).toBeInTheDocument();
   });
 
-  it("inasistencia: insignia de meta y variación en puntos frente al anterior", () => {
-    const t = tile("% Inasistencia");
+  it("inasistidas: porcentaje de las asignadas, insignia de meta y variación en puntos", () => {
+    const t = tile("Citas inasistidas");
+    expect(within(t).getByText("21,2 % de las asignadas")).toBeInTheDocument();
     expect(within(t).getByText(/Sobre meta/)).toBeInTheDocument();
     expect(within(t).getByText("▼ 1 pp")).toBeInTheDocument();
-    expect(within(t).getByText(/vs Sep 2026/)).toBeInTheDocument();
+    expect(within(t).getByText("vs Sep")).toBeInTheDocument();
   });
 
-  it("inasistencia: muestra también el número de citas inasistidas", () => {
-    expect(within(tile("% Inasistencia")).getByText("53 inasistidas")).toBeInTheDocument();
+  it("disponibles: porcentaje de lo ofertado y variación en puntos", () => {
+    const t = tile("Citas disponibles");
+    expect(within(t).getByText("10,7 % de lo ofertado")).toBeInTheDocument();
+    expect(within(t).getByText(/ pp$/)).toBeInTheDocument();
+  });
+
+  it("perdidas explica su composición", () => {
+    expect(within(tile("Citas perdidas")).getByText("Inasistidas + disponibles")).toBeInTheDocument();
   });
 
   it("ofertadas: variación relativa", () => {
@@ -53,6 +60,14 @@ describe("TarjetasKpi", () => {
 
   it("profesionales: destacados con meta", () => {
     expect(within(tile("Profesionales con agenda")).getByText(/3 con inasistencia < 10 %/)).toBeInTheDocument();
+  });
+
+  it("todas las tarjetas tienen las mismas filas: valor, detalle y variación", () => {
+    for (const t of screen.getAllByRole("group")) {
+      expect(t.querySelector("[data-fila='valor']")).toBeInTheDocument();
+      expect(t.querySelector("[data-fila='detalle']")).toBeInTheDocument();
+      expect(t.querySelector("[data-fila='variacion']")).toBeInTheDocument();
+    }
   });
 
   it("las cinco métricas llevan sparkline", () => {
@@ -70,7 +85,7 @@ describe("TarjetasKpi — casos borde", () => {
         etiquetaAnterior={null}
       />
     );
-    expect(within(tile("% Inasistencia")).getByText(/Meta/)).toBeInTheDocument();
+    expect(within(tile("Citas inasistidas")).getByText(/Meta/)).toBeInTheDocument();
     expect(screen.queryByText(/vs /)).not.toBeInTheDocument();
   });
 });

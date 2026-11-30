@@ -16,6 +16,7 @@ import {
   type FiltrosProductividad,
 } from "@/lib/productividad/filtros";
 import type { Granularidad } from "@/lib/productividad/periodos";
+import { sinAnio } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Spinner } from "@/components/ui/Spinner";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
@@ -145,7 +146,8 @@ export default function ProductividadView() {
 
   const listaPeriodos = data.periodos[data.granularidad];
   const periodoSel = listaPeriodos.find((p) => p.clave === data.periodo) ?? null;
-  const etiquetaAnterior = listaPeriodos.find((p) => p.clave === data.kpis.periodo_anterior)?.etiqueta ?? null;
+  const anteriorSel = listaPeriodos.find((p) => p.clave === data.kpis.periodo_anterior);
+  const etiquetaAnterior = anteriorSel ? sinAnio(anteriorSel.etiqueta) : null;
   const sinCargas = data.periodo === null;
 
   return (

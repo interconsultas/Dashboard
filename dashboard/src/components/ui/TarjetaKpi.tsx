@@ -11,6 +11,7 @@ export function TarjetaKpi({
   valor,
   icono,
   detalle,
+  variacion,
   estado,
   children,
   className,
@@ -19,6 +20,8 @@ export function TarjetaKpi({
   valor: React.ReactNode;
   icono?: React.ReactNode;
   detalle?: React.ReactNode;
+  /** Variación frente al periodo anterior. `null` reserva la fila vacía para alinear tarjetas. */
+  variacion?: React.ReactNode;
   estado?: { tono: TonoEstado; texto: React.ReactNode };
   children?: React.ReactNode;
   className?: string;
@@ -37,14 +40,21 @@ export function TarjetaKpi({
         )}
         <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-tinta-3 leading-tight">{etiqueta}</p>
       </div>
-      <p className="font-titulo text-[26px] font-extrabold tracking-tight text-tinta tabular-nums mt-2 leading-none">{valor}</p>
-      {(detalle || estado) && (
-        <p className="text-xs text-tinta-2 mt-1.5 min-h-[18px] flex flex-wrap items-center gap-1">
-          {estado && <Estado tono={estado.tono}>{estado.texto}</Estado>}
+      <div data-fila="valor" className="flex items-center gap-2 mt-2 min-w-0">
+        <p className="font-titulo text-[26px] font-extrabold tracking-tight text-tinta tabular-nums leading-none">{valor}</p>
+        {estado && <Estado tono={estado.tono}>{estado.texto}</Estado>}
+      </div>
+      {detalle !== undefined && (
+        <p data-fila="detalle" className="text-xs text-tinta-2 mt-1.5 min-h-[18px]">
           {detalle}
         </p>
       )}
-      {children}
+      {variacion !== undefined && (
+        <p data-fila="variacion" className="text-xs text-tinta-2 mt-0.5 min-h-[18px] flex items-center gap-1">
+          {variacion}
+        </p>
+      )}
+      {children && <div className="mt-auto pt-1">{children}</div>}
     </div>
   );
 }

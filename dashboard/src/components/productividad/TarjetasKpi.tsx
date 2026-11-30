@@ -114,18 +114,19 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       serie: serie((i) => i.asignadas, fmtNumero),
     },
     {
-      titulo: "% Inasistencia",
-      valor: fmtPct(actual.pct_inasistencia),
+      titulo: "Citas inasistidas",
+      valor: fmtNumero(actual.inasistidas),
       icono: ICONOS.ausente,
       estado: estadoMeta(actual.pct_inasistencia),
-      detalle: `${fmtNumero(actual.inasistidas)} inasistidas`,
+      detalle: `${fmtPct(actual.pct_inasistencia)} de las asignadas`,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_inasistencia, fmtPctSerie),
     },
     {
-      titulo: "% Disponibilidad",
+      titulo: "Citas disponibles",
       icono: ICONOS.libre,
-      valor: fmtPct(actual.pct_disponibilidad),
+      valor: fmtNumero(actual.disponibles),
+      detalle: `${fmtPct(actual.pct_disponibilidad)} de lo ofertado`,
       delta: delta((i) => i.pct_disponibilidad, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_disponibilidad, fmtPctSerie),
     },
@@ -133,7 +134,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       titulo: "Citas perdidas",
       icono: ICONOS.perdidas,
       valor: fmtNumero(actual.perdidas),
-      detalle: anterior ? undefined : "Inasistidas + disponibles",
+      detalle: "Inasistidas + disponibles",
       delta: delta((i) => i.perdidas, "relativa", "subir_es_malo"),
       serie: serie((i) => i.perdidas, fmtNumero),
     },
@@ -143,7 +144,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       valor: fmtNumero(profesionales.con_agenda),
       detalle: (
         <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_INASISTENCIA * 100} %`}>
-          {fmtNumero(profesionales.destacados)} con inasistencia &lt; {META_INASISTENCIA * 100} %
+          {fmtNumero(profesionales.destacados)} con inasistencia &lt; {META_INASISTENCIA * 100}&nbsp;%
         </span>
       ),
     },
@@ -158,12 +159,8 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
           valor={t.valor}
           icono={t.icono}
           estado={t.estado}
-          detalle={
-            <>
-              {t.detalle}
-              {t.delta && <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} />}
-            </>
-          }
+          detalle={t.detalle ?? null}
+          variacion={t.delta ? <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} /> : null}
         >
           {t.serie ? (
             <Sparkline titulo={t.titulo} valores={t.serie.valores} etiquetas={etiquetas} fmt={t.serie.fmt} />

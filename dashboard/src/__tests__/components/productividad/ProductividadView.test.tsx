@@ -193,6 +193,9 @@ describe("ProductividadView", () => {
         expect(screen.getByText(`${titulo} (Oct 2026)`)).toBeInTheDocument();
       }
       expect(screen.getByText("Inasistencia por periodo")).toBeInTheDocument();
+      // Las tarjetas comparan contra el mes anterior sin repetir el año
+      expect(screen.getAllByText("vs Sep").length).toBeGreaterThan(0);
+      expect(screen.queryByText(/vs Sep 2026/)).not.toBeInTheDocument();
       expect(screen.getByText(/^Mapa de calor: % de inasistencia por área y periodo$/)).toBeInTheDocument();
     });
 
