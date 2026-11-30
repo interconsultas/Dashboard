@@ -58,7 +58,7 @@ const META_PCT = META_INASISTENCIA * 100;
  * de detalle para no competir por ancho con el número de la tarjeta.
  */
 function PctInasistencia({ pct }: { pct: number | null }) {
-  if (pct === null) return <>— de las asignadas</>;
+  if (pct === null) return <>— inasistencia</>;
   const cumple = pct < META_INASISTENCIA;
   const tono: TonoEstado = cumple ? "bien" : "atencion";
   const texto = cumple ? `En meta (menos del ${META_PCT} %)` : `Sobre la meta del ${META_PCT} %`;
@@ -68,7 +68,7 @@ function PctInasistencia({ pct }: { pct: number | null }) {
         <span className="sr-only">{texto}: </span>
         {fmtPct(pct)}
       </Estado>{" "}
-      de las asignadas
+      inasistencia
     </span>
   );
 }
@@ -119,6 +119,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       titulo: "Citas ofertadas",
       icono: ICONOS.calendario,
       valor: fmtNumero(actual.ofertadas),
+      detalle: "Capacidad de la agenda",
       delta: delta((i) => i.ofertadas, "relativa", "neutral"),
       serie: serie((i) => i.ofertadas, fmtNumero),
     },
