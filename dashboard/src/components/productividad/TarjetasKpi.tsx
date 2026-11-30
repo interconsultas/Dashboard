@@ -5,7 +5,7 @@ import { opcionesSparkline } from "@/lib/productividad/graficas";
 import { META_INASISTENCIA, variacion, type Indicadores } from "@/lib/productividad/metricas";
 import { fmtNumero, fmtPct, fmtVariacion } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
-import { TarjetaKpi, type TonoKpi } from "@/components/ui/TarjetaKpi";
+import { TarjetaKpi } from "@/components/ui/TarjetaKpi";
 import type { TonoEstado } from "@/components/ui/Estado";
 import { Grafico } from "./Grafico";
 
@@ -28,7 +28,6 @@ interface Tile {
   titulo: string;
   valor: string;
   icono: React.ReactNode;
-  tono?: TonoKpi;
   estado?: { tono: TonoEstado; texto: string };
   detalle?: React.ReactNode;
   delta?: Delta | null;
@@ -118,7 +117,6 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       titulo: "% Inasistencia",
       valor: fmtPct(actual.pct_inasistencia),
       icono: ICONOS.ausente,
-      tono: "critico",
       estado: estadoMeta(actual.pct_inasistencia),
       detalle: `${fmtNumero(actual.inasistidas)} inasistidas`,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
@@ -127,7 +125,6 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
     {
       titulo: "% Disponibilidad",
       icono: ICONOS.libre,
-      tono: "atencion",
       valor: fmtPct(actual.pct_disponibilidad),
       delta: delta((i) => i.pct_disponibilidad, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_disponibilidad, fmtPctSerie),
@@ -135,7 +132,6 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
     {
       titulo: "Citas perdidas",
       icono: ICONOS.perdidas,
-      tono: "critico",
       valor: fmtNumero(actual.perdidas),
       detalle: anterior ? undefined : "Inasistidas + disponibles",
       delta: delta((i) => i.perdidas, "relativa", "subir_es_malo"),
@@ -144,7 +140,6 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
     {
       titulo: "Profesionales con agenda",
       icono: ICONOS.personas,
-      tono: "acento",
       valor: fmtNumero(profesionales.con_agenda),
       detalle: (
         <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_INASISTENCIA * 100} %`}>
@@ -162,7 +157,6 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
           etiqueta={t.titulo}
           valor={t.valor}
           icono={t.icono}
-          tono={t.tono}
           estado={t.estado}
           detalle={
             <>

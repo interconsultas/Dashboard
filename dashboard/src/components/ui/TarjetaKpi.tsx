@@ -1,18 +1,8 @@
 import { cx } from "./clases";
 import { Estado, type TonoEstado } from "./Estado";
 
-export type TonoKpi = "primario" | "acento" | "bien" | "atencion" | "critico";
-
-const TONO_ICONO: Record<TonoKpi, string> = {
-  primario: "bg-primario-suave text-primario",
-  acento: "bg-acento-suave text-bien",
-  bien: "bg-bien-suave text-bien",
-  atencion: "bg-atencion-suave text-atencion",
-  critico: "bg-critico-suave text-critico",
-};
-
 /**
- * Indicador: ícono en mosaico + etiqueta, valor grande (Sora, cifras
+ * Indicador: ícono blanco en mosaico con el degradado de la marca + etiqueta, valor grande (Sora, cifras
  * tabulares), detalle y estado opcionales. `children` va al pie (p. ej. una
  * sparkline). Se anuncia como grupo con el nombre de la etiqueta.
  */
@@ -20,7 +10,6 @@ export function TarjetaKpi({
   etiqueta,
   valor,
   icono,
-  tono = "primario",
   detalle,
   estado,
   children,
@@ -29,7 +18,6 @@ export function TarjetaKpi({
   etiqueta: string;
   valor: React.ReactNode;
   icono?: React.ReactNode;
-  tono?: TonoKpi;
   detalle?: React.ReactNode;
   estado?: { tono: TonoEstado; texto: React.ReactNode };
   children?: React.ReactNode;
@@ -43,7 +31,7 @@ export function TarjetaKpi({
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {icono && (
-          <span aria-hidden className={cx("grid h-[34px] w-[34px] shrink-0 place-items-center rounded-control [&_svg]:h-[18px] [&_svg]:w-[18px]", TONO_ICONO[tono])}>
+          <span aria-hidden className={cx("grid h-[34px] w-[34px] shrink-0 place-items-center rounded-control bg-cabecera text-white [&_svg]:h-[18px] [&_svg]:w-[18px]")}>
             {icono}
           </span>
         )}
