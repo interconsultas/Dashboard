@@ -6,16 +6,18 @@ import { fmtNumero } from "@/lib/productividad/presentacion";
 import { CORTE_PARETO, TOP_PARETO, pareto } from "@/lib/productividad/profesionales";
 import type { ResumenProfesional } from "@/lib/productividad/tipos";
 import { Grafico } from "./Grafico";
-import { Panel, SinDatos } from "./Panel";
+import { Panel, SinDatos, conPeriodo } from "./Panel";
 
 interface Props {
   lista: ResumenProfesional[];
+  /** Etiqueta corta del periodo seleccionado ("Oct 2026"); va entre paréntesis en el título. */
+  periodo?: string | null;
   onFicha: (documento: string) => void;
 }
 
 const CORTE_PCT = CORTE_PARETO * 100;
 
-export function ParetoPerdidas({ lista, onFicha }: Props) {
+export function ParetoPerdidas({ lista, periodo, onFicha }: Props) {
   const resultado = useMemo(() => pareto(lista), [lista]);
   const opcion = useMemo(() => opcionesPareto(resultado.filas), [resultado]);
 
@@ -43,7 +45,7 @@ export function ParetoPerdidas({ lista, onFicha }: Props) {
     );
 
   return (
-    <Panel titulo="Pareto de citas perdidas" ayuda={ayuda}>
+    <Panel titulo={conPeriodo("Pareto de citas perdidas", periodo)} ayuda={ayuda}>
       {resultado.total === 0 ? (
         <SinDatos className="h-[380px]">No hay citas perdidas con los filtros elegidos.</SinDatos>
       ) : (

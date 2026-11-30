@@ -13,7 +13,7 @@ describe("opcionesComparacion", () => {
   it("barras horizontales: una categoría por métrica, un solo eje de valores", () => {
     expect(METRICAS_GRAFICA.map((m) => m.clave)).toEqual(["ofertadas", "asignadas", "atendidas", "inasistidas", "disponibles"]);
     expect(op.yAxis.type).toBe("category");
-    expect(op.yAxis.data).toEqual(["Ofertadas", "Asignadas", "Atendidas", "Inasistidas", "Disponibles"]);
+    expect(op.yAxis.data).toEqual(["Ofertadas", "Asignadas", "Asistidas", "Inasistidas", "Disponibles"]);
     expect(op.xAxis.type).toBe("value");
     expect(Array.isArray(op.xAxis)).toBe(false);
   });

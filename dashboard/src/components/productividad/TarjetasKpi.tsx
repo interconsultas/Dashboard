@@ -63,7 +63,8 @@ const trazo = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", stro
 const ICONOS = {
   calendario: <svg {...trazo}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
   check: <svg {...trazo}><path d="M20 6L9 17l-5-5" /></svg>,
-  ausente: <svg {...trazo}><circle cx="12" cy="12" r="9" /><path d="M8 8l8 8" /></svg>,
+  // Persona con una marca: paciente que no asistió (un círculo tachado se leía como control deshabilitado)
+  ausente: <svg {...trazo}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 8l4 4M21 8l-4 4" /></svg>,
   libre: <svg {...trazo}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M9 15h6" /></svg>,
   perdidas: <svg {...trazo}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   personas: <svg {...trazo}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></svg>,
@@ -119,6 +120,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       icono: ICONOS.ausente,
       tono: "critico",
       estado: estadoMeta(actual.pct_inasistencia),
+      detalle: `${fmtNumero(actual.inasistidas)} inasistidas`,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_inasistencia, fmtPctSerie),
     },

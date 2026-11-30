@@ -57,7 +57,7 @@ const DISPONIBILIDAD = { numerador: "disponibles", denominador: "ofertadas" };
 const COLUMNAS_INDICADORES: ColumnaInforme[] = [
   { clave: "ofertadas", etiqueta: "Ofertadas", tipo: "entero" },
   { clave: "asignadas", etiqueta: "Asignadas", tipo: "entero" },
-  { clave: "atendidas", etiqueta: "Atendidas", tipo: "entero" },
+  { clave: "atendidas", etiqueta: "Asistidas", tipo: "entero" },
   { clave: "inasistidas", etiqueta: "Inasistidas", tipo: "entero" },
   { clave: "pct_inasistencia", etiqueta: "% inasistencia", tipo: "porcentaje", formula: INASISTENCIA, semaforo: true },
   { clave: "disponibles", etiqueta: "Sin asignar", tipo: "entero" },
@@ -72,7 +72,7 @@ function valoresIndicadores(i: Indicadores): FilaInforme {
 const KPIS_INDICADORES: Omit<KpiInforme, "valor" | "anterior">[] = [
   { clave: "ofertadas", etiqueta: "Citas ofertadas", tipo: "entero", variacion: "relativa" },
   { clave: "asignadas", etiqueta: "Citas asignadas", tipo: "entero", variacion: "relativa" },
-  { clave: "atendidas", etiqueta: "Citas atendidas", tipo: "entero", variacion: "relativa" },
+  { clave: "atendidas", etiqueta: "Citas asistidas", tipo: "entero", variacion: "relativa" },
   { clave: "inasistidas", etiqueta: "Citas inasistidas", tipo: "entero", variacion: "relativa" },
   { clave: "pct_inasistencia", etiqueta: "% inasistencia", tipo: "porcentaje", variacion: "puntos", formula: INASISTENCIA, semaforo: true },
   { clave: "disponibles", etiqueta: "Citas sin asignar", tipo: "entero", variacion: "relativa" },

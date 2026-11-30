@@ -43,6 +43,10 @@ describe("TarjetasKpi", () => {
     expect(within(t).getByText(/vs Sep 2026/)).toBeInTheDocument();
   });
 
+  it("inasistencia: muestra también el número de citas inasistidas", () => {
+    expect(within(tile("% Inasistencia")).getByText("53 inasistidas")).toBeInTheDocument();
+  });
+
   it("ofertadas: variación relativa", () => {
     expect(within(tile("Citas ofertadas")).getByText("▲ 154,5 %")).toBeInTheDocument();
   });

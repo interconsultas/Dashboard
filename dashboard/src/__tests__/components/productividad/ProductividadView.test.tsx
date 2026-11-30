@@ -181,10 +181,10 @@ describe("ProductividadView", () => {
       (g.eventos.click as (p: unknown) => void)(params);
     }
 
-    it("muestra la dispersión y el Pareto de profesionales", () => {
+    it("muestra la dispersión y el Pareto de profesionales con el periodo en el título", () => {
       render(<ProductividadView />);
-      expect(screen.getByText("Productividad de los profesionales")).toBeInTheDocument();
-      expect(screen.getByText("Pareto de citas perdidas")).toBeInTheDocument();
+      expect(screen.getByText("Productividad de los profesionales (Oct 2026)")).toBeInTheDocument();
+      expect(screen.getByText("Pareto de citas perdidas (Oct 2026)")).toBeInTheDocument();
     });
 
     it("con ficha en la URL abre la ficha de ese profesional", () => {

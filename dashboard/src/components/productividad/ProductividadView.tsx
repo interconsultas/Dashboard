@@ -211,10 +211,10 @@ export default function ProductividadView() {
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
             <div className="xl:col-span-7 min-w-0">
-              <DispersionProfesionales lista={data.profesionales.lista} onFicha={abrirFicha} />
+              <DispersionProfesionales lista={data.profesionales.lista} periodo={periodoSel?.etiqueta} onFicha={abrirFicha} />
             </div>
             <div className="xl:col-span-5 min-w-0">
-              <ParetoPerdidas lista={data.profesionales.lista} onFicha={abrirFicha} />
+              <ParetoPerdidas lista={data.profesionales.lista} periodo={periodoSel?.etiqueta} onFicha={abrirFicha} />
             </div>
           </div>
 

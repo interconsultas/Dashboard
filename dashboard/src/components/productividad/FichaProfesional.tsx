@@ -174,7 +174,7 @@ export function FichaProfesional({ documento, filtros, onCerrar }: Props) {
 
             <section className="mt-4 rounded-tarjeta border border-borde bg-superficie p-4">
               <h3 className="font-titulo text-[15px] font-bold text-tinta">Servicios que atiende</h3>
-              <p className="text-xs text-tinta-3 mb-2">Atendidas e inasistidas por servicio</p>
+              <p className="text-xs text-tinta-3 mb-2">Asistidas e inasistidas por servicio</p>
               {opcionServicios && (
                 <div style={{ height: Math.max(160, data.servicios.length * 38 + 50) }}>
                   <Grafico opcion={opcionServicios} etiqueta="Servicios del profesional" className="h-full" />
