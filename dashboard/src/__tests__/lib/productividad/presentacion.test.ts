@@ -5,6 +5,7 @@ import {
   celdaCalor,
   colorArea,
   etiquetaProfesional,
+  etiquetaServicio,
   fmtNumero,
   fmtPct,
   fmtVariacion,
@@ -89,5 +90,11 @@ describe("sinAnio", () => {
   it("quita el año final de la etiqueta del periodo", () => {
     expect(sinAnio("Sep 2026")).toBe("Sep");
     expect(sinAnio("5–11 oct")).toBe("5–11 oct");
+  });
+});
+
+describe("etiquetaServicio", () => {
+  it("antepone el código al nombre del servicio", () => {
+    expect(etiquetaServicio({ codigo: "778", nombre: "TOMA DE MUESTRAS" })).toBe("778 · TOMA DE MUESTRAS");
   });
 });

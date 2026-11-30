@@ -69,6 +69,11 @@ export function etiquetaProfesional(p: OpcionProfesional): string {
   return `${p.nombre} · ${p.documento}`;
 }
 
+/** Servicio para selectores y chips: "778 · TOMA DE MUESTRAS" (el cliente los identifica por código). */
+export function etiquetaServicio(s: { codigo: string; nombre: string }): string {
+  return `${s.codigo} · ${s.nombre}`;
+}
+
 function normalizar(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
