@@ -1,7 +1,6 @@
 import {
   COLORES_AREA,
   ESCALA_SECUENCIAL,
-  buscarProfesional,
   celdaCalor,
   colorArea,
   etiquetaProfesional,
@@ -58,31 +57,6 @@ describe("celdaCalor (formato condicional)", () => {
     expect(celdaCalor(0.9, 0.05, 0.3)?.fondo).toBe(ESCALA_SECUENCIAL[ESCALA_SECUENCIAL.length - 1]);
     expect(celdaCalor(0.1, 0.1, 0.1)?.fondo).toBe(ESCALA_SECUENCIAL[0]);
     expect(celdaCalor(null, 0, 1)).toBeNull();
-  });
-});
-
-describe("buscarProfesional", () => {
-  const opciones = [
-    { documento: "1053", nombre: "PÉREZ ANA" },
-    { documento: "2077", nombre: "GOMEZ LUIS" },
-  ];
-
-  it("resuelve la opción elegida del datalist", () => {
-    expect(buscarProfesional(etiquetaProfesional(opciones[1]), opciones)).toBe("2077");
-  });
-
-  it("resuelve una cédula exacta", () => {
-    expect(buscarProfesional(" 1053 ", opciones)).toBe("1053");
-  });
-
-  it("resuelve un nombre exacto sin tildes ni mayúsculas", () => {
-    expect(buscarProfesional("perez ana", opciones)).toBe("1053");
-  });
-
-  it("texto parcial o desconocido no resuelve", () => {
-    expect(buscarProfesional("PER", opciones)).toBeNull();
-    expect(buscarProfesional("999", opciones)).toBeNull();
-    expect(buscarProfesional("", opciones)).toBeNull();
   });
 });
 

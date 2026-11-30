@@ -56,60 +56,98 @@ describe("Segmentadores", () => {
     expect(h.onPeriodo).toHaveBeenCalledWith("202609");
   });
 
-  it("área: Todas + catálogo; elegir y volver a Todas", () => {
-    const h = renderizar();
-    const area = screen.getByLabelText("Área de servicio");
-    fireEvent.change(area, { target: { value: "Salud oral" } });
-    expect(h.onAreas).toHaveBeenCalledWith(["Salud oral"]);
-    fireEvent.change(area, { target: { value: "" } });
-    expect(h.onAreas).toHaveBeenCalledWith([]);
+  /** Abre el selector de casillas con esa etiqueta y devuelve sus casillas. */
+  function abrir(etiqueta: string) {
+    fireEvent.click(screen.getByLabelText(etiqueta));
+    return screen.getAllByRole("checkbox");
+  }
+  const nombres = (casillas: HTMLElement[]) => casillas.map((c) => c.closest("label")!.textContent);
+
+  it("área: sin filtro todas las casillas aparecen marcadas y dice Todas", () => {
+    renderizar();
+    expect(screen.getByLabelText("Área de servicio")).toHaveTextContent("Todas");
+    const casillas = abrir("Área de servicio");
+    expect(nombres(casillas)).toEqual(RESPUESTA.opciones.areas);
+    casillas.forEach((c) => expect(c).toBeChecked());
   });
 
-  it("servicio: las opciones se filtran por el área elegida", () => {
+  it("área: con todas marcadas, desmarcar una filtra por las demás", () => {
+    const h = renderizar();
+    abrir("Área de servicio");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
+    expect(h.onAreas).toHaveBeenLastCalledWith(["Medicina general", "Enfermería"]);
+  });
+
+  it("área: Quitar todos desmarca todo sin filtrar; marcar una filtra solo por esa", () => {
+    const h = renderizar();
+    abrir("Área de servicio");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    screen.getAllByRole("checkbox").forEach((c) => expect(c).not.toBeChecked());
+    expect(h.onAreas).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
+    expect(h.onAreas).toHaveBeenLastCalledWith(["Salud oral"]);
+  });
+
+  it("área: cerrar sin elegir ninguna vuelve a todas", () => {
+    const h = renderizar();
+    abrir("Área de servicio");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    fireEvent.click(screen.getByLabelText("Área de servicio"));
+    expect(h.onAreas).not.toHaveBeenCalled();
+    abrir("Área de servicio").forEach((c) => expect(c).toBeChecked());
+  });
+
+  it("área: con varias elegidas, marcar otra la agrega y desmarcar una la quita", () => {
+    const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral", "Medicina general"] } });
+    abrir("Área de servicio");
+    expect(screen.getByRole("checkbox", { name: "Enfermería" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
+    expect(h.onAreas).toHaveBeenLastCalledWith(["Medicina general"]);
+  });
+
+  it("área: marcar la que falta equivale a no filtrar", () => {
+    const [ultima, ...resto] = [...RESPUESTA.opciones.areas].reverse();
+    const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: resto } });
+    abrir("Área de servicio");
+    fireEvent.click(screen.getByRole("checkbox", { name: ultima }));
+    expect(h.onAreas).toHaveBeenLastCalledWith([]);
+  });
+
+  it("servicio: las opciones son las de las áreas elegidas", () => {
     renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral"] } });
-    const servicio = screen.getByLabelText("Servicio");
-    expect(within(servicio).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todos", "152 · ODONTOLOGIA"]);
+    expect(nombres(abrir("Servicio"))).toEqual(["152 · ODONTOLOGIA"]);
   });
 
-  it("servicio: sin área muestra todos y elegir uno llama onServicio con el código", () => {
+  it("servicio: sin áreas muestra todos; Quitar todos y marcar uno filtra por su código", () => {
     const h = renderizar();
-    const servicio = screen.getByLabelText("Servicio");
-    expect(within(servicio).getAllByRole("option")).toHaveLength(4);
-    fireEvent.change(servicio, { target: { value: "152" } });
-    expect(h.onServicios).toHaveBeenCalledWith(["152"]);
+    expect(abrir("Servicio")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "152 · ODONTOLOGIA" }));
+    expect(h.onServicios).toHaveBeenLastCalledWith(["152"]);
   });
 
-  it("profesional: buscador con datalist; una opción exacta filtra por cédula", () => {
+  it("profesional: casillas con nombre y cédula; Quitar todos y marcar uno filtra por su documento", () => {
     const h = renderizar();
-    const input = screen.getByLabelText("Profesional");
-    expect(input).toHaveAttribute("list");
-    expect(document.querySelectorAll("datalist option")).toHaveLength(2);
-    fireEvent.change(input, { target: { value: "PROFESIONAL DOS · 2077" } });
-    expect(h.onProfesionales).toHaveBeenCalledWith(["2077"]);
+    expect(abrir("Profesional")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "PROFESIONAL DOS · 2077" }));
+    expect(h.onProfesionales).toHaveBeenLastCalledWith(["2077"]);
   });
 
-  it("profesional: vaciar el buscador quita el filtro; texto parcial no filtra", () => {
-    const h = renderizar({ filtros: { ...FILTROS_VACIOS, profesionales: ["1053"] } });
-    const input = screen.getByLabelText("Profesional");
-    fireEvent.change(input, { target: { value: "PROF" } });
-    expect(h.onProfesionales).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: "" } });
-    expect(h.onProfesionales).toHaveBeenCalledWith([]);
-  });
-
-  it("chips: periodo fijo y un chip con × por cada filtro activo", () => {
+  it("chips: periodo fijo y un chip con × por cada valor elegido", () => {
     const h = renderizar({
-      filtros: { ...FILTROS_VACIOS, areas: ["Medicina general"], servicios: ["11"], profesionales: ["1053"] },
+      filtros: { ...FILTROS_VACIOS, areas: ["Medicina general", "Salud oral"], servicios: ["11"], profesionales: ["1053"] },
     });
     const chips = screen.getByRole("list", { name: "Filtros activos" });
     expect(within(chips).getByText("Octubre 2026")).toBeInTheDocument();
     expect(within(chips).getByText("Medicina general")).toBeInTheDocument();
+    expect(within(chips).getByText("Salud oral")).toBeInTheDocument();
     expect(within(chips).getByText("11 · CONSULTA MEDICINA GENERAL")).toBeInTheDocument();
     expect(within(chips).getByText("PROFESIONAL UNO")).toBeInTheDocument();
-    expect(within(chips).getAllByRole("button")).toHaveLength(3);
+    expect(within(chips).getAllByRole("button", { name: /^Quitar/ })).toHaveLength(4);
 
-    fireEvent.click(within(chips).getByRole("button", { name: "Quitar Medicina general" }));
-    expect(h.onAreas).toHaveBeenCalledWith([]);
+    fireEvent.click(within(chips).getByRole("button", { name: "Quitar Salud oral" }));
+    expect(h.onAreas).toHaveBeenCalledWith(["Medicina general"]);
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar 11 · CONSULTA MEDICINA GENERAL" }));
     expect(h.onServicios).toHaveBeenCalledWith([]);
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar PROFESIONAL UNO" }));
