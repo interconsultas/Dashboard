@@ -45,9 +45,11 @@ describe("TablaCitasPeriodo", () => {
     expect(within(perez).getByText("1.500")).toBeInTheDocument();
     expect(within(perez).getByText("2")).toBeInTheDocument();
     expect(screen.getByText("GÓMEZ ANA")).toBeInTheDocument();
-    for (const h of ["Profesional", "Servicios", "Creadas", "Bloqueadas", "Ofertadas", "Disponibles", "Asignadas", "Confirmadas", "Inasistidas", "Canceladas"]) {
+    for (const h of ["Profesional", "Servicios", "Creadas", "Bloqueadas", "Ofertadas", "Disponibles", "Asignadas", "Confirmadas", "Inasistidas"]) {
       expect(screen.getByRole("columnheader", { name: new RegExp(`^${h}`) })).toBeInTheDocument();
     }
+    // Las canceladas se analizan por otra vía: no se muestran
+    expect(screen.queryByRole("columnheader", { name: /^Canceladas/ })).not.toBeInTheDocument();
   });
 
   it("muestra la fila de totales del periodo", () => {
@@ -68,6 +70,7 @@ describe("TablaCitasPeriodo", () => {
     expect(screen.getByText("890301")).toBeInTheDocument();
     expect(screen.getAllByText("Confirmadas sin atención").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Pendientes por asistir").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Canceladas")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ocultar servicios de PEREZ JUAN" })).toHaveAttribute(
       "aria-expanded",
       "true"

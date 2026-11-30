@@ -28,8 +28,10 @@ const COLUMNAS_TABLA: Metrica[] = [
   "asignadas",
   "confirmadas",
   "inasistidas",
-  "canceladas",
 ];
+
+// Las canceladas no se muestran: vuelven a la oferta como disponibles y el cliente las analiza por otra vía
+const METRICAS_DESGLOSE: Metrica[] = METRICAS.filter((m) => m !== "canceladas");
 
 const inputCls =
   "border border-borde bg-superficie rounded-control px-3 py-2 text-sm text-tinta-2 focus:outline-none focus:ring-2 focus:ring-primario/30 focus:border-primario";
@@ -75,7 +77,7 @@ function DesgloseServicios({ detalle }: { detalle: DetalleCitas["profesionales"]
           <tr>
             <th>Código</th>
             <th>Servicio</th>
-            {METRICAS.map((m) => (
+            {METRICAS_DESGLOSE.map((m) => (
               <th key={m} className="text-right">
                 {ETIQUETAS_METRICA[m]}
               </th>
@@ -87,7 +89,7 @@ function DesgloseServicios({ detalle }: { detalle: DetalleCitas["profesionales"]
             <tr key={s.codigo_servicio}>
               <td className="text-tinta-3">{s.codigo_servicio}</td>
               <td className="text-tinta-2">{s.nombre_servicio}</td>
-              {METRICAS.map((m) => (
+              {METRICAS_DESGLOSE.map((m) => (
                 <td key={m} className="text-right tabular-nums text-tinta-2">
                   {fmtNumero(s[m])}
                 </td>

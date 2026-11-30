@@ -386,7 +386,6 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
     kpis: [
       ...kpisIndicadores(a, previo),
       kpiSimple("confirmadas", "Citas confirmadas", "entero", a?.confirmadas ?? null),
-      kpiSimple("canceladas", "Citas canceladas", "entero", a?.canceladas ?? null),
       kpiSimple("institucion", "% inasistencia de la institución", "porcentaje", ficha.institucion.pct_inasistencia),
       kpiSimple("percentil", "Percentil (mejor que el % de pares)", "entero", ficha.percentil),
       kpiSimple("pares", "Pares comparados (≥ 50 asignadas)", "entero", ficha.pares),
