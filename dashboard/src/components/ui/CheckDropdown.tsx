@@ -17,6 +17,8 @@ interface CheckDropdownProps {
   onSetAll: (values: string[]) => void;
   placeholder?: string;
   allByDefault?: boolean;
+  /** Se llama al cerrar la lista (clic afuera, Escape o el mismo botón). */
+  onClose?: () => void;
   loading?: boolean;
 }
 
@@ -36,11 +38,20 @@ export default function CheckDropdown({
   placeholder = "Todos",
   allByDefault = false,
   loading = false,
+  onClose,
 }: CheckDropdownProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const abierto = useRef({ open, onClose });
+  abierto.current = { open, onClose };
+
+  function cerrar() {
+    setOpen(false);
+    setSearch("");
+    abierto.current.onClose?.();
+  }
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -61,9 +72,10 @@ export default function CheckDropdown({
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      if (abierto.current.open && ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
         setSearch("");
+        abierto.current.onClose?.();
       }
     }
     document.addEventListener("mousedown", handleClick);
@@ -77,10 +89,7 @@ export default function CheckDropdown({
   }, [open, showSearch]);
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
-      setOpen(false);
-      setSearch("");
-    }
+    if (e.key === "Escape") cerrar();
   }
 
   function handleToggleAll() {
@@ -115,7 +124,7 @@ export default function CheckDropdown({
         id={id}
         type="button"
         aria-expanded={open}
-        onClick={() => { setOpen(!open); if (open) setSearch(""); }}
+        onClick={() => (open ? cerrar() : setOpen(true))}
         className={cx(CLASES_CAMPO, "w-full text-left transition-all flex items-center justify-between gap-2")}
       >
         <span className="truncate">{summary}</span>

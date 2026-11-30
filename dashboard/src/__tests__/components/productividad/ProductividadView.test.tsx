@@ -71,6 +71,7 @@ describe("ProductividadView", () => {
   it("cambiar un filtro navega a la URL con el filtro (historial del navegador)", () => {
     render(<ProductividadView />);
     fireEvent.click(screen.getByLabelText("Área de servicio"));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
     expect(mockPush).toHaveBeenCalledWith("/dashboard/productividad?area=Salud+oral", { scroll: false });
   });

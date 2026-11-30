@@ -63,29 +63,49 @@ describe("Segmentadores", () => {
   }
   const nombres = (casillas: HTMLElement[]) => casillas.map((c) => c.closest("label")!.textContent);
 
-  it("área: casillas con el catálogo; sin selección dice Todas", () => {
+  it("área: sin filtro todas las casillas aparecen marcadas y dice Todas", () => {
     renderizar();
     expect(screen.getByLabelText("Área de servicio")).toHaveTextContent("Todas");
-    expect(nombres(abrir("Área de servicio"))).toEqual(RESPUESTA.opciones.areas);
+    const casillas = abrir("Área de servicio");
+    expect(nombres(casillas)).toEqual(RESPUESTA.opciones.areas);
+    casillas.forEach((c) => expect(c).toBeChecked());
   });
 
-  it("área: marcar una filtra solo por esa", () => {
+  it("área: con todas marcadas, desmarcar una filtra por las demás", () => {
     const h = renderizar();
     abrir("Área de servicio");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
+    expect(h.onAreas).toHaveBeenLastCalledWith(["Medicina general", "Enfermería"]);
+  });
+
+  it("área: Quitar todos desmarca todo sin filtrar; marcar una filtra solo por esa", () => {
+    const h = renderizar();
+    abrir("Área de servicio");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    screen.getAllByRole("checkbox").forEach((c) => expect(c).not.toBeChecked());
+    expect(h.onAreas).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
     expect(h.onAreas).toHaveBeenLastCalledWith(["Salud oral"]);
   });
 
-  it("área: con una elegida, marcar otra la agrega y desmarcarla la quita", () => {
-    const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral"] } });
+  it("área: cerrar sin elegir ninguna vuelve a todas", () => {
+    const h = renderizar();
     abrir("Área de servicio");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Medicina general" }));
-    expect(h.onAreas).toHaveBeenLastCalledWith(["Salud oral", "Medicina general"]);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
-    expect(h.onAreas).toHaveBeenLastCalledWith([]);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    fireEvent.click(screen.getByLabelText("Área de servicio"));
+    expect(h.onAreas).not.toHaveBeenCalled();
+    abrir("Área de servicio").forEach((c) => expect(c).toBeChecked());
   });
 
-  it("área: marcar todas equivale a no filtrar", () => {
+  it("área: con varias elegidas, marcar otra la agrega y desmarcar una la quita", () => {
+    const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral", "Medicina general"] } });
+    abrir("Área de servicio");
+    expect(screen.getByRole("checkbox", { name: "Enfermería" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
+    expect(h.onAreas).toHaveBeenLastCalledWith(["Medicina general"]);
+  });
+
+  it("área: marcar la que falta equivale a no filtrar", () => {
     const [ultima, ...resto] = [...RESPUESTA.opciones.areas].reverse();
     const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: resto } });
     abrir("Área de servicio");
@@ -98,16 +118,18 @@ describe("Segmentadores", () => {
     expect(nombres(abrir("Servicio"))).toEqual(["152 · ODONTOLOGIA"]);
   });
 
-  it("servicio: sin áreas muestra todos y marcar uno llama onServicios con los códigos", () => {
+  it("servicio: sin áreas muestra todos; Quitar todos y marcar uno filtra por su código", () => {
     const h = renderizar();
     expect(abrir("Servicio")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "152 · ODONTOLOGIA" }));
     expect(h.onServicios).toHaveBeenLastCalledWith(["152"]);
   });
 
-  it("profesional: casillas con nombre y cédula; marcar uno filtra por su documento", () => {
+  it("profesional: casillas con nombre y cédula; Quitar todos y marcar uno filtra por su documento", () => {
     const h = renderizar();
     expect(abrir("Profesional")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "PROFESIONAL DOS · 2077" }));
     expect(h.onProfesionales).toHaveBeenLastCalledWith(["2077"]);
   });

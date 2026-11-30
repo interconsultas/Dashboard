@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
 import type { Granularidad } from "@/lib/productividad/periodos";
 import { etiquetaProfesional, etiquetaServicio } from "@/lib/productividad/presentacion";
@@ -37,17 +37,63 @@ export interface PropsSegmentadores {
 
 /* ── Helpers ─────────────────────────────────────── */
 
-/**
- * Marca o desmarca un valor. Elegir todas las opciones equivale a no filtrar,
- * así la URL no arrastra listas largas.
- */
-function alternar(seleccion: readonly string[], valor: string, opciones: readonly string[]): string[] {
-  const nueva = seleccion.includes(valor) ? seleccion.filter((v) => v !== valor) : [...seleccion, valor];
-  return normalizar(nueva, opciones);
-}
-
+/** Elegir todas las opciones equivale a no filtrar: así la URL no arrastra listas largas. */
 function normalizar(seleccion: readonly string[], opciones: readonly string[]): string[] {
   return opciones.length > 0 && opciones.every((o) => seleccion.includes(o)) ? [] : [...seleccion];
+}
+
+/* ── Subcomponents ───────────────────────────────── */
+
+interface Opcion {
+  value: string;
+  label: string;
+}
+
+/**
+ * Casillas de un filtro. Sin filtro (lista vacía) todas aparecen marcadas.
+ * «Quitar todos» deja todo desmarcado solo en pantalla, para elegir desde
+ * cero: el tablero no cambia hasta marcar una, y si la lista se cierra sin
+ * elegir ninguna vuelve a todas.
+ */
+function FiltroCasillas({
+  id,
+  opciones,
+  seleccion,
+  onCambio,
+  placeholder,
+}: {
+  id: string;
+  opciones: Opcion[];
+  seleccion: string[];
+  onCambio: (valores: string[]) => void;
+  placeholder: string;
+}) {
+  const [vaciado, setVaciado] = useState(false);
+  const todos = opciones.map((o) => o.value);
+  const marcados = vaciado ? [] : seleccion.length === 0 ? todos : seleccion;
+
+  function aplicar(nueva: string[]) {
+    if (nueva.length === 0) {
+      setVaciado(true);
+      return;
+    }
+    setVaciado(false);
+    onCambio(normalizar(nueva, todos));
+  }
+
+  return (
+    <div className={casillasCls}>
+      <CheckDropdown
+        id={id}
+        options={opciones}
+        selected={marcados}
+        onChange={(v) => aplicar(marcados.includes(v) ? marcados.filter((x) => x !== v) : [...marcados, v])}
+        onSetAll={aplicar}
+        onClose={() => setVaciado(false)}
+        placeholder={placeholder}
+      />
+    </div>
+  );
 }
 
 /* ── Component ──────────────────────────────────── */
@@ -84,7 +130,6 @@ export function Segmentadores({
     () => opciones.profesionales.map((p) => ({ value: p.documento, label: etiquetaProfesional(p) })),
     [opciones.profesionales]
   );
-  const valores = (o: readonly { value: string }[]) => o.map((x) => x.value);
 
   const chips: { clave: string; texto: string; quitar?: () => void; verFicha?: () => void }[] = [];
   const periodoSel = listaPeriodos.find((p) => p.clave === periodo);
@@ -155,45 +200,29 @@ export function Segmentadores({
 
       <div>
         <label htmlFor={`${id}-area`} className={labelCls}>Área de servicio</label>
-        <div className={casillasCls}>
-          <CheckDropdown
-            id={`${id}-area`}
-            options={opcionesAreas}
-            selected={filtros.areas}
-            onChange={(v) => onAreas(alternar(filtros.areas, v, valores(opcionesAreas)))}
-            onSetAll={(v) => onAreas(normalizar(v, valores(opcionesAreas)))}
-            placeholder="Todas"
-            allByDefault
-          />
-        </div>
+        <FiltroCasillas id={`${id}-area`} opciones={opcionesAreas} seleccion={filtros.areas} onCambio={onAreas} placeholder="Todas" />
       </div>
 
       <div>
         <label htmlFor={`${id}-servicio`} className={labelCls}>Servicio</label>
-        <div className={casillasCls}>
-          <CheckDropdown
-            id={`${id}-servicio`}
-            options={opcionesServicios}
-            selected={filtros.servicios}
-            onChange={(v) => onServicios(alternar(filtros.servicios, v, valores(opcionesServicios)))}
-            onSetAll={(v) => onServicios(normalizar(v, valores(opcionesServicios)))}
-            allByDefault
-          />
-        </div>
+        <FiltroCasillas
+          id={`${id}-servicio`}
+          opciones={opcionesServicios}
+          seleccion={filtros.servicios}
+          onCambio={onServicios}
+          placeholder="Todos"
+        />
       </div>
 
       <div>
         <label htmlFor={`${id}-profesional`} className={labelCls}>Profesional</label>
-        <div className={casillasCls}>
-          <CheckDropdown
-            id={`${id}-profesional`}
-            options={opcionesProfesionales}
-            selected={filtros.profesionales}
-            onChange={(v) => onProfesionales(alternar(filtros.profesionales, v, valores(opcionesProfesionales)))}
-            onSetAll={(v) => onProfesionales(normalizar(v, valores(opcionesProfesionales)))}
-            allByDefault
-          />
-        </div>
+        <FiltroCasillas
+          id={`${id}-profesional`}
+          opciones={opcionesProfesionales}
+          seleccion={filtros.profesionales}
+          onCambio={onProfesionales}
+          placeholder="Todos"
+        />
       </div>
 
       <Boton variante="secundario" onClick={onLimpiar}>
