@@ -196,7 +196,8 @@ export function opcionesEmbudo(e: Embudo) {
 
 /* ── Mapa de calor ──────────────────────────── */
 
-export function opcionesCalor(mapa: RespuestaProductividad["mapa_calor"], areaSeleccionada: string | null) {
+/** `areasSeleccionadas`: áreas filtradas, resaltadas en el eje. */
+export function opcionesCalor(mapa: RespuestaProductividad["mapa_calor"], areasSeleccionadas: readonly string[]) {
   // Con filtros (p. ej. un servicio) varias áreas quedan sin datos: no se dibujan filas vacías
   const conDatos = new Set(mapa.celdas.map((c) => c.area));
   const areas = mapa.areas.filter((a) => conDatos.has(a));
@@ -228,7 +229,7 @@ export function opcionesCalor(mapa: RespuestaProductividad["mapa_calor"], areaSe
       axisLabel: {
         color: TINTA,
         fontSize: 12,
-        formatter: (v: string) => (v === areaSeleccionada ? `{sel|${v}}` : v),
+        formatter: (v: string) => (areasSeleccionadas.includes(v) ? `{sel|${v}}` : v),
         rich: { sel: { fontWeight: 700, color: NAVY, fontSize: 12 } },
       },
     },
@@ -266,8 +267,8 @@ export function opcionesCalor(mapa: RespuestaProductividad["mapa_calor"], areaSe
 export function opcionesArbol(
   arbol: NodoArea[],
   areas: readonly string[],
-  areaSeleccionada: string | null,
-  servicioSeleccionado: string | null = null
+  areasSeleccionadas: readonly string[],
+  serviciosSeleccionados: readonly string[] = []
 ) {
   const hoja = (s: NodoArea["servicios"][number], color?: string) => ({
     name: s.nombre,
@@ -278,15 +279,17 @@ export function opcionesArbol(
     pct_inasistencia: s.pct_inasistencia,
     pct_disponibilidad: s.pct_disponibilidad,
     ...(color && {
-      itemStyle: { color, opacity: !servicioSeleccionado || s.codigo === servicioSeleccionado ? 1 : 0.4 },
+      itemStyle: { color, opacity: serviciosSeleccionados.length === 0 || serviciosSeleccionados.includes(s.codigo) ? 1 : 0.4 },
     }),
   });
   // Con un área filtrada se dibujan solo sus servicios a todo el ancho; así no se
   // depende del zoom animado del treemap, que se pierde al llegar datos nuevos.
-  const nodoArea = areaSeleccionada ? arbol.find((a) => a.area === areaSeleccionada) : undefined;
+  // Con varias, solo esas áreas con sus servicios.
+  const nodoArea = areasSeleccionadas.length === 1 ? arbol.find((a) => a.area === areasSeleccionadas[0]) : undefined;
+  const visibles = areasSeleccionadas.length > 1 ? arbol.filter((a) => areasSeleccionadas.includes(a.area)) : arbol;
   const datos = nodoArea
     ? nodoArea.servicios.map((s) => hoja(s, colorArea(nodoArea.area, areas)))
-    : arbol.map((a) => ({
+    : visibles.map((a) => ({
         name: a.area,
         area: a.area,
         value: a.perdidas,

@@ -27,8 +27,8 @@ const COLUMNAS: { clave: ClaveOrden; titulo: string }[] = [
 interface Props {
   matriz: RespuestaProductividad["matriz"];
   areas: string[];
-  /** Área filtrada: aparece desplegada. */
-  area: string | null;
+  /** Áreas filtradas: aparecen desplegadas. */
+  areasSel: string[];
   etiquetaPeriodo: string;
   /** Etiqueta corta del periodo seleccionado ("Oct 2026"); va entre paréntesis en el título. */
   periodo?: string | null;
@@ -80,7 +80,7 @@ function Celdas({ f, rInas, rDisp }: { f: Indicadores; rInas: [number, number]; 
 
 /* ── Component ──────────────────────────────────── */
 
-export function MatrizDetalle({ matriz, areas, area, etiquetaPeriodo, periodo, onServicio }: Props) {
+export function MatrizDetalle({ matriz, areas, areasSel, etiquetaPeriodo, periodo, onServicio }: Props) {
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [orden, setOrden] = useState<{ clave: ClaveOrden; dir: 1 | -1 }>({ clave: "perdidas", dir: -1 });
 
@@ -150,7 +150,7 @@ export function MatrizDetalle({ matriz, areas, area, etiquetaPeriodo, periodo, o
                 .slice()
                 .sort(comparar)
                 .map((g) => {
-                  const abierta = abiertas.has(g.area) || area === g.area;
+                  const abierta = abiertas.has(g.area) || areasSel.includes(g.area);
                   return (
                     <Fragment key={g.area}>
                       <tr

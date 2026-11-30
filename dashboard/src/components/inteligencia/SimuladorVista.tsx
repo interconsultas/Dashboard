@@ -122,7 +122,13 @@ export function SimuladorVista() {
 
   const estado = useMemo(() => leerEstadoSimulador(new URLSearchParams(searchParams.toString())), [searchParams]);
 
-  const qsApi = aQueryString({ ...estado, profesional: null });
+  const qsApi = aQueryString({
+    granularidad: estado.granularidad,
+    periodo: estado.periodo,
+    areas: estado.area ? [estado.area] : [],
+    servicios: estado.servicio ? [estado.servicio] : [],
+    profesionales: [],
+  });
   const { data, error, isValidating, isLoading } = useSWR<RespuestaProductividad>(
     qsApi ? `${API}?${qsApi}` : API,
     fetcher,

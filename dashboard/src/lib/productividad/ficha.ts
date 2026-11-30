@@ -66,7 +66,7 @@ function totalesPorDocumento(pares: readonly FilaProfesionalBD[]) {
 
 export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | null {
   if (e.filas.length === 0) return null;
-  const f: FiltrosProductividad = { ...e.filtros, profesional: null };
+  const f: FiltrosProductividad = { ...e.filtros, profesionales: [] };
   const cargas = cargasDe(e.cargas, f.granularidad);
 
   const propias = e.pares.filter((r) => r.documento === e.documento);

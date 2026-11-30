@@ -110,8 +110,8 @@ export function coincide(
   f: FiltrosProductividad,
   aplica: Aplica
 ): boolean {
-  if (aplica.area && f.area !== null && fila.area !== f.area) return false;
-  if (aplica.servicio && f.servicio !== null && fila.codigo_servicio !== f.servicio) return false;
+  if (aplica.area && f.areas.length > 0 && !f.areas.includes(fila.area)) return false;
+  if (aplica.servicio && f.servicios.length > 0 && !f.servicios.includes(fila.codigo_servicio)) return false;
   return true;
 }
 
@@ -189,7 +189,7 @@ function mapaCalor(
 function resumenProfesionales(filas: readonly FilaProfesionalBD[], f: FiltrosProductividad): ResumenProfesional[] {
   const porDocumento = new Map<string, { nombre: string; area_principal: string | null; filas: Metricas[] }>();
   for (const r of filas) {
-    if (f.profesional !== null && r.documento !== f.profesional) continue;
+    if (f.profesionales.length > 0 && !f.profesionales.includes(r.documento)) continue;
     if (!coincide(r, f, { area: true, servicio: true })) continue;
     const p = porDocumento.get(r.documento) ?? { nombre: r.nombre, area_principal: r.area_principal, filas: [] };
     p.filas.push(soloMetricas(r));

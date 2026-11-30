@@ -154,8 +154,8 @@ export function candidatosPrioridad(e: EntradaPrioridades): Candidato[] {
   const medidas = e.alertas.map((alerta) => ({ alerta, impacto: impactoAlerta(alerta, e.proyeccionAreas, e.meta) }));
   const sobreMeta = `por encima de la meta del ${fmtUmbral(e.meta)}`;
   const de = (regla: Alerta["regla"]) => medidas.filter((m) => m.alerta.regla === regla);
-  const filtros = { granularidad: e.granularidad, periodo: e.periodo, servicio: null, profesional: null };
-  const enlace = (area: string | null) => `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...filtros, area })}`;
+  const filtros = { granularidad: e.granularidad, periodo: e.periodo, servicios: [], profesionales: [] };
+  const enlace = (area: string | null) => `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...filtros, areas: area ? [area] : [] })}`;
   const crear = (c: Omit<Candidato, "citas" | "profesionales">, impacto: number): Candidato => {
     const citas = Math.max(0, Math.round(impacto));
     return { ...c, citas, profesionales: e.ofertaPorProfesional ? citas / e.ofertaPorProfesional : null };

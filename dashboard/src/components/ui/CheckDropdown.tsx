@@ -9,6 +9,8 @@ interface Option {
 }
 
 interface CheckDropdownProps {
+  /** Id del botón, para nombrarlo con un <label htmlFor>. */
+  id?: string;
   options: Option[];
   selected: string[];
   onChange: (value: string) => void;
@@ -26,6 +28,7 @@ function normalize(s: string): string {
 }
 
 export default function CheckDropdown({
+  id,
   options,
   selected,
   onChange,
@@ -109,7 +112,9 @@ export default function CheckDropdown({
   return (
     <div ref={ref} className="relative" onKeyDown={handleKeyDown}>
       <button
+        id={id}
         type="button"
+        aria-expanded={open}
         onClick={() => { setOpen(!open); if (open) setSearch(""); }}
         className={cx(CLASES_CAMPO, "w-full text-left transition-all flex items-center justify-between gap-2")}
       >

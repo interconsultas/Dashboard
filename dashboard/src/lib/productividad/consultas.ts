@@ -43,9 +43,9 @@ export async function consultarProductividad(
   // Filas por carga × servicio de la granularidad; el profesional se filtra aquí
   const paramsFilas: unknown[] = [filtros.granularidad];
   let filtroProfesional = "";
-  if (filtros.profesional !== null) {
-    paramsFilas.push(filtros.profesional);
-    filtroProfesional = `AND v.documento = $${paramsFilas.length}`;
+  if (filtros.profesionales.length > 0) {
+    paramsFilas.push(filtros.profesionales);
+    filtroProfesional = `AND v.documento = ANY($${paramsFilas.length}::bigint[])`;
   }
 
   const [cargas, serviciosR, filasR] = await Promise.all([
@@ -106,7 +106,7 @@ export async function consultarFicha(
   documento: string,
   filtrosTablero: FiltrosProductividad
 ): Promise<RespuestaFichaProfesional | null> {
-  const filtros = { ...filtrosTablero, profesional: null };
+  const filtros = { ...filtrosTablero, profesionales: [] };
   const cacheStr = `productividad-ficha:${documento}:${JSON.stringify(filtros)}`;
   const cached = getCached<RespuestaFichaProfesional>(cacheStr);
   if (cached) return cached;

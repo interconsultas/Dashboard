@@ -69,13 +69,13 @@ describe("GraficaEmbudo", () => {
 describe("MapaCalor", () => {
   it("clic en una celda filtra área y periodo", () => {
     const onCelda = jest.fn();
-    render(<MapaCalor mapa={RESPUESTA.mapa_calor} area={null} onCelda={onCelda} />);
+    render(<MapaCalor mapa={RESPUESTA.mapa_calor} areasSel={[]} onCelda={onCelda} />);
     clic("Mapa de calor de inasistencia", { value: [1, 0, 19, 38, 200] });
     expect(onCelda).toHaveBeenCalledWith("Medicina general", "202610");
   });
 
   it("sin celdas muestra el estado vacío", () => {
-    render(<MapaCalor mapa={{ ...RESPUESTA.mapa_calor, celdas: [] }} area={null} onCelda={jest.fn()} />);
+    render(<MapaCalor mapa={{ ...RESPUESTA.mapa_calor, celdas: [] }} areasSel={[]} onCelda={jest.fn()} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });
@@ -84,7 +84,7 @@ describe("ArbolPerdidas", () => {
   function renderizar(area: string | null = null) {
     const onArea = jest.fn();
     const onServicio = jest.fn();
-    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} area={area} onArea={onArea} onServicio={onServicio} />);
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} areasSel={area ? [area] : []} onArea={onArea} onServicio={onServicio} />);
     return { onArea, onServicio };
   }
 
@@ -108,8 +108,16 @@ describe("ArbolPerdidas", () => {
   });
 
   it("el título indica el periodo entre paréntesis", () => {
-    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} area={null} periodo="Oct 2026" onArea={jest.fn()} onServicio={jest.fn()} />);
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} areasSel={[]} periodo="Oct 2026" onArea={jest.fn()} onServicio={jest.fn()} />);
     expect(screen.getByText("Citas perdidas por área y servicio (Oct 2026)")).toBeInTheDocument();
+  });
+
+  it("con varias áreas elegidas el botón de volver las nombra", () => {
+    const onArea = jest.fn();
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} areasSel={["Salud oral", "Enfermería"]} onArea={onArea} onServicio={jest.fn()} />);
+    expect(screen.getByText("Salud oral, Enfermería")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /todas las áreas/i }));
+    expect(onArea).toHaveBeenCalledWith(null);
   });
 
   it("sin área seleccionada no muestra el botón de volver", () => {
@@ -118,7 +126,7 @@ describe("ArbolPerdidas", () => {
   });
 
   it("sin citas perdidas muestra el estado vacío", () => {
-    render(<ArbolPerdidas arbol={[]} areas={AREAS} area={null} onArea={jest.fn()} onServicio={jest.fn()} />);
+    render(<ArbolPerdidas arbol={[]} areas={AREAS} areasSel={[]} onArea={jest.fn()} onServicio={jest.fn()} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });

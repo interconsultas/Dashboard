@@ -77,7 +77,7 @@ describe("GET /api/informes/excel", () => {
     );
     expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="Productividad_Octubre_2026.xlsx"');
     expect(mockProductividad).toHaveBeenCalledWith(
-      { granularidad: "mensual", periodo: "202610", area: "Salud oral", servicio: "22", profesional: null },
+      { granularidad: "mensual", periodo: "202610", areas: ["Salud oral"], servicios: ["22"], profesionales: [] },
       ["Medicina general", "Salud oral"]
     );
     expect(await hojas(res)).toEqual(["Resumen", "Por área", "Por servicio", "Por profesional", "Tendencia"]);
@@ -88,7 +88,7 @@ describe("GET /api/informes/excel", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("Informe_mensual_Octubre_2026.xlsx");
     expect(mockProductividad).toHaveBeenCalledWith(
-      { granularidad: "mensual", periodo: "202610", area: null, servicio: null, profesional: null },
+      { granularidad: "mensual", periodo: "202610", areas: [], servicios: [], profesionales: [] },
       expect.any(Array)
     );
     expect(mockAlertas).toHaveBeenCalledWith("mensual");

@@ -8,11 +8,13 @@ import { fetcher, FetchError } from "@/lib/fetcher";
 import {
   FILTROS_VACIOS,
   aQueryString,
-  aplicarArea,
-  aplicarServicio,
+  aplicarAreas,
+  aplicarServicios,
   leerFicha,
   leerFiltros,
   queryConFicha,
+  soloArea,
+  soloServicio,
   type FiltrosProductividad,
 } from "@/lib/productividad/filtros";
 import type { Granularidad } from "@/lib/productividad/periodos";
@@ -100,11 +102,15 @@ export default function ProductividadView() {
   const servicios = data?.opciones.servicios ?? [];
   const onGranularidad = (granularidad: Granularidad) => navegar({ ...filtros, granularidad, periodo: null });
   const onPeriodo = (periodo: string) => navegar({ ...filtros, periodo });
-  const onArea = (area: string | null) => navegar(aplicarArea(filtros, area, servicios));
-  const onServicio = (codigo: string | null) => navegar(aplicarServicio(filtros, codigo, servicios));
-  const onProfesional = (profesional: string | null) => navegar({ ...filtros, profesional });
+  // Casillas: combinan valores
+  const onAreas = (areas: string[]) => navegar(aplicarAreas(filtros, areas, servicios));
+  const onServicios = (codigos: string[]) => navegar(aplicarServicios(filtros, codigos));
+  const onProfesionales = (profesionales: string[]) => navegar({ ...filtros, profesionales });
+  // Clic en un gráfico: reemplaza la selección por ese valor
+  const onArea = (area: string | null) => navegar(soloArea(filtros, area, servicios));
+  const onServicio = (codigo: string | null) => navegar(soloServicio(filtros, codigo, servicios));
   const onLimpiar = () => navegar({ ...FILTROS_VACIOS, granularidad: filtros.granularidad });
-  const onCelda = (area: string, periodo: string) => navegar({ ...aplicarArea(filtros, area, servicios), periodo });
+  const onCelda = (area: string, periodo: string) => navegar({ ...soloArea(filtros, area, servicios), periodo });
   const abrirFicha = (documento: string) => router.push(`${pathname}?${queryConFicha(filtros, documento)}`, { scroll: false });
   const cerrarFicha = () => navegar(filtros);
 
@@ -161,9 +167,9 @@ export default function ProductividadView() {
         opciones={data.opciones}
         onGranularidad={onGranularidad}
         onPeriodo={onPeriodo}
-        onArea={onArea}
-        onServicio={onServicio}
-        onProfesional={onProfesional}
+        onAreas={onAreas}
+        onServicios={onServicios}
+        onProfesionales={onProfesionales}
         onLimpiar={onLimpiar}
         onVerFicha={abrirFicha}
       />
@@ -197,14 +203,14 @@ export default function ProductividadView() {
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
             <div className="xl:col-span-7 min-w-0">
-              <MapaCalor mapa={data.mapa_calor} area={filtros.area} onCelda={onCelda} />
+              <MapaCalor mapa={data.mapa_calor} areasSel={filtros.areas} onCelda={onCelda} />
             </div>
             <div className="xl:col-span-5 min-w-0">
               <ArbolPerdidas
                 arbol={data.arbol}
                 areas={data.opciones.areas}
-                area={filtros.area}
-                servicio={filtros.servicio}
+                areasSel={filtros.areas}
+                serviciosSel={filtros.servicios}
                 periodo={periodoSel?.etiqueta}
                 onArea={onArea}
                 onServicio={onServicio}
@@ -224,7 +230,7 @@ export default function ProductividadView() {
           <MatrizDetalle
             matriz={data.matriz}
             areas={data.opciones.areas}
-            area={filtros.area}
+            areasSel={filtros.areas}
             etiquetaPeriodo={periodoSel?.etiqueta_larga ?? ""}
             periodo={periodoSel?.etiqueta}
             onServicio={onServicio}

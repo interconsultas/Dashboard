@@ -70,14 +70,18 @@ describe("ProductividadView", () => {
 
   it("cambiar un filtro navega a la URL con el filtro (historial del navegador)", () => {
     render(<ProductividadView />);
-    fireEvent.change(screen.getByLabelText("Área de servicio"), { target: { value: "Salud oral" } });
+    fireEvent.click(screen.getByLabelText("Área de servicio"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Salud oral" }));
     expect(mockPush).toHaveBeenCalledWith("/dashboard/productividad?area=Salud+oral", { scroll: false });
   });
 
-  it("elegir un servicio fija también su área", () => {
+  it("marcar otro servicio lo suma a los elegidos en la URL", () => {
+    mockParams = new URLSearchParams("servicio=152");
     render(<ProductividadView />);
-    fireEvent.change(screen.getByLabelText("Servicio"), { target: { value: "152" } });
-    expect(Object.fromEntries(ultimaUrl())).toEqual({ servicio: "152", area: "Salud oral" });
+    fireEvent.click(screen.getByLabelText("Servicio"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "11 · CONSULTA MEDICINA GENERAL" }));
+    expect(ultimaUrl().getAll("servicio")).toEqual(["152", "11"]);
+    expect(ultimaUrl().getAll("area")).toEqual([]);
   });
 
   it("clic en una celda del mapa de calor filtra área y periodo", () => {
