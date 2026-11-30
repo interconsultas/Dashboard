@@ -40,7 +40,6 @@ describe("TarjetaKpi", () => {
       <TarjetaKpi
         etiqueta="% Inasistencia"
         valor="17,1 %"
-        tono="critico"
         icono={<svg data-testid="icono" />}
         detalle="+0,5 pp vs Sep"
         estado={{ tono: "atencion", texto: "Sobre la meta" }}
@@ -52,7 +51,8 @@ describe("TarjetaKpi", () => {
     expect(screen.getByText("+0,5 pp vs Sep")).toBeInTheDocument();
     expect(screen.getByText("Sobre la meta").closest("[data-tono]")).toHaveAttribute("data-tono", "atencion");
     expect(screen.getByTestId("icono").parentElement).toHaveAttribute("aria-hidden");
-    expect(screen.getByTestId("icono").parentElement).toHaveClass("bg-critico-suave");
+    // Ícono en blanco sobre el degradado de la marca
+    expect(screen.getByTestId("icono").parentElement).toHaveClass("bg-cabecera", "text-white");
   });
 });
 

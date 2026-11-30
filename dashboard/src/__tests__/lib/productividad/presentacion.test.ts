@@ -8,6 +8,7 @@ import {
   fmtNumero,
   fmtPct,
   fmtVariacion,
+  sinAnio,
 } from "@/lib/productividad/presentacion";
 
 describe("formatos", () => {
@@ -81,5 +82,12 @@ describe("buscarProfesional", () => {
     expect(buscarProfesional("PER", opciones)).toBeNull();
     expect(buscarProfesional("999", opciones)).toBeNull();
     expect(buscarProfesional("", opciones)).toBeNull();
+  });
+});
+
+describe("sinAnio", () => {
+  it("quita el año final de la etiqueta del periodo", () => {
+    expect(sinAnio("Sep 2026")).toBe("Sep");
+    expect(sinAnio("5–11 oct")).toBe("5–11 oct");
   });
 });

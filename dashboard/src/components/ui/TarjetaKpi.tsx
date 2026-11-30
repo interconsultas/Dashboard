@@ -1,18 +1,8 @@
 import { cx } from "./clases";
 import { Estado, type TonoEstado } from "./Estado";
 
-export type TonoKpi = "primario" | "acento" | "bien" | "atencion" | "critico";
-
-const TONO_ICONO: Record<TonoKpi, string> = {
-  primario: "bg-primario-suave text-primario",
-  acento: "bg-acento-suave text-bien",
-  bien: "bg-bien-suave text-bien",
-  atencion: "bg-atencion-suave text-atencion",
-  critico: "bg-critico-suave text-critico",
-};
-
 /**
- * Indicador: ícono en mosaico + etiqueta, valor grande (Sora, cifras
+ * Indicador: ícono blanco en mosaico con el degradado de la marca + etiqueta, valor grande (Sora, cifras
  * tabulares), detalle y estado opcionales. `children` va al pie (p. ej. una
  * sparkline). Se anuncia como grupo con el nombre de la etiqueta.
  */
@@ -20,8 +10,8 @@ export function TarjetaKpi({
   etiqueta,
   valor,
   icono,
-  tono = "primario",
   detalle,
+  variacion,
   estado,
   children,
   className,
@@ -29,8 +19,9 @@ export function TarjetaKpi({
   etiqueta: string;
   valor: React.ReactNode;
   icono?: React.ReactNode;
-  tono?: TonoKpi;
   detalle?: React.ReactNode;
+  /** Variación frente al periodo anterior. `null` reserva la fila vacía para alinear tarjetas. */
+  variacion?: React.ReactNode;
   estado?: { tono: TonoEstado; texto: React.ReactNode };
   children?: React.ReactNode;
   className?: string;
@@ -43,20 +34,27 @@ export function TarjetaKpi({
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {icono && (
-          <span aria-hidden className={cx("grid h-[34px] w-[34px] shrink-0 place-items-center rounded-control [&_svg]:h-[18px] [&_svg]:w-[18px]", TONO_ICONO[tono])}>
+          <span aria-hidden className={cx("grid h-[34px] w-[34px] shrink-0 place-items-center rounded-control bg-cabecera text-white [&_svg]:h-[18px] [&_svg]:w-[18px]")}>
             {icono}
           </span>
         )}
         <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-tinta-3 leading-tight">{etiqueta}</p>
       </div>
-      <p className="font-titulo text-[26px] font-extrabold tracking-tight text-tinta tabular-nums mt-2 leading-none">{valor}</p>
-      {(detalle || estado) && (
-        <p className="text-xs text-tinta-2 mt-1.5 min-h-[18px] flex flex-wrap items-center gap-1">
-          {estado && <Estado tono={estado.tono}>{estado.texto}</Estado>}
+      <div data-fila="valor" className="flex items-center gap-2 mt-2 min-w-0">
+        <p className="font-titulo text-[26px] font-extrabold tracking-tight text-tinta tabular-nums leading-none">{valor}</p>
+        {estado && <Estado tono={estado.tono}>{estado.texto}</Estado>}
+      </div>
+      {detalle !== undefined && (
+        <p data-fila="detalle" className="text-xs text-tinta-2 mt-1.5 min-h-[18px]">
           {detalle}
         </p>
       )}
-      {children}
+      {variacion !== undefined && (
+        <p data-fila="variacion" className="text-xs text-tinta-2 mt-0.5 min-h-[18px] flex items-center gap-1">
+          {variacion}
+        </p>
+      )}
+      {children && <div className="mt-auto pt-1">{children}</div>}
     </div>
   );
 }

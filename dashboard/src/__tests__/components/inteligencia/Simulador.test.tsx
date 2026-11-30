@@ -96,7 +96,7 @@ describe("SimuladorResultados", () => {
 
   it("cada tarjeta muestra base → escenario y la diferencia con su sentido", () => {
     renderResultados();
-    const atendidas = screen.getByRole("group", { name: "Atendidas" });
+    const atendidas = screen.getByRole("group", { name: "Asistidas" });
     expect(within(atendidas).getByText("720")).toBeInTheDocument();
     expect(within(atendidas).getByText("1.215")).toBeInTheDocument();
     expect(within(atendidas).getByText(/▲ 495/)).toHaveAttribute("data-sentido", "bueno");

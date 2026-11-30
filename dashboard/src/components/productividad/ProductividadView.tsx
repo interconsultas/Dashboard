@@ -16,6 +16,7 @@ import {
   type FiltrosProductividad,
 } from "@/lib/productividad/filtros";
 import type { Granularidad } from "@/lib/productividad/periodos";
+import { sinAnio } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Spinner } from "@/components/ui/Spinner";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
@@ -145,7 +146,8 @@ export default function ProductividadView() {
 
   const listaPeriodos = data.periodos[data.granularidad];
   const periodoSel = listaPeriodos.find((p) => p.clave === data.periodo) ?? null;
-  const etiquetaAnterior = listaPeriodos.find((p) => p.clave === data.kpis.periodo_anterior)?.etiqueta ?? null;
+  const anteriorSel = listaPeriodos.find((p) => p.clave === data.kpis.periodo_anterior);
+  const etiquetaAnterior = anteriorSel ? sinAnio(anteriorSel.etiqueta) : null;
   const sinCargas = data.periodo === null;
 
   return (
@@ -189,7 +191,7 @@ export default function ProductividadView() {
               <GraficaTendencia serie={data.tendencia} seleccionado={data.periodo} onPeriodo={onPeriodo} />
             </div>
             <div className="xl:col-span-4 min-w-0">
-              <GraficaEmbudo embudo={data.embudo} />
+              <GraficaEmbudo embudo={data.embudo} periodo={periodoSel?.etiqueta} />
             </div>
           </div>
 
@@ -203,6 +205,7 @@ export default function ProductividadView() {
                 areas={data.opciones.areas}
                 area={filtros.area}
                 servicio={filtros.servicio}
+                periodo={periodoSel?.etiqueta}
                 onArea={onArea}
                 onServicio={onServicio}
               />
@@ -211,10 +214,10 @@ export default function ProductividadView() {
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
             <div className="xl:col-span-7 min-w-0">
-              <DispersionProfesionales lista={data.profesionales.lista} onFicha={abrirFicha} />
+              <DispersionProfesionales lista={data.profesionales.lista} periodo={periodoSel?.etiqueta} onFicha={abrirFicha} />
             </div>
             <div className="xl:col-span-5 min-w-0">
-              <ParetoPerdidas lista={data.profesionales.lista} onFicha={abrirFicha} />
+              <ParetoPerdidas lista={data.profesionales.lista} periodo={periodoSel?.etiqueta} onFicha={abrirFicha} />
             </div>
           </div>
 
@@ -223,6 +226,7 @@ export default function ProductividadView() {
             areas={data.opciones.areas}
             area={filtros.area}
             etiquetaPeriodo={periodoSel?.etiqueta_larga ?? ""}
+            periodo={periodoSel?.etiqueta}
             onServicio={onServicio}
           />
         </>

@@ -5,8 +5,8 @@ import { opcionesSparkline } from "@/lib/productividad/graficas";
 import { META_INASISTENCIA, variacion, type Indicadores } from "@/lib/productividad/metricas";
 import { fmtNumero, fmtPct, fmtVariacion } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
-import { TarjetaKpi, type TonoKpi } from "@/components/ui/TarjetaKpi";
-import type { TonoEstado } from "@/components/ui/Estado";
+import { TarjetaKpi } from "@/components/ui/TarjetaKpi";
+import { Estado, type TonoEstado } from "@/components/ui/Estado";
 import { Grafico } from "./Grafico";
 
 interface Props {
@@ -28,8 +28,6 @@ interface Tile {
   titulo: string;
   valor: string;
   icono: React.ReactNode;
-  tono?: TonoKpi;
-  estado?: { tono: TonoEstado; texto: string };
   detalle?: React.ReactNode;
   delta?: Delta | null;
   serie?: { valores: (number | null)[]; fmt: (v: number) => string };
@@ -52,10 +50,27 @@ function TextoDelta({ delta, etiquetaAnterior }: { delta: Delta; etiquetaAnterio
   );
 }
 
-/** Estado frente a la meta de inasistencia (ícono + texto, no solo color). */
-function estadoMeta(pct: number | null): Tile["estado"] {
-  if (pct === null) return undefined;
-  return pct < META_INASISTENCIA ? { tono: "bien", texto: "Meta" } : { tono: "atencion", texto: "Sobre meta" };
+const META_PCT = META_INASISTENCIA * 100;
+
+/**
+ * % de inasistencia como insignia de meta: ícono y color según la meta, con el
+ * estado en texto para lectores de pantalla y al pasar el mouse. Va en la fila
+ * de detalle para no competir por ancho con el número de la tarjeta.
+ */
+function PctInasistencia({ pct }: { pct: number | null }) {
+  if (pct === null) return <>— de las asignadas</>;
+  const cumple = pct < META_INASISTENCIA;
+  const tono: TonoEstado = cumple ? "bien" : "atencion";
+  const texto = cumple ? `En meta (menos del ${META_PCT} %)` : `Sobre la meta del ${META_PCT} %`;
+  return (
+    <span title={texto}>
+      <Estado tono={tono}>
+        <span className="sr-only">{texto}: </span>
+        {fmtPct(pct)}
+      </Estado>{" "}
+      de las asignadas
+    </span>
+  );
 }
 
 /* Íconos de los indicadores (trazo, 24×24) */
@@ -63,7 +78,8 @@ const trazo = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", stro
 const ICONOS = {
   calendario: <svg {...trazo}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
   check: <svg {...trazo}><path d="M20 6L9 17l-5-5" /></svg>,
-  ausente: <svg {...trazo}><circle cx="12" cy="12" r="9" /><path d="M8 8l8 8" /></svg>,
+  // Persona con una marca: paciente que no asistió (un círculo tachado se leía como control deshabilitado)
+  ausente: <svg {...trazo}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 8l4 4M21 8l-4 4" /></svg>,
   libre: <svg {...trazo}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M9 15h6" /></svg>,
   perdidas: <svg {...trazo}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   personas: <svg {...trazo}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></svg>,
@@ -114,39 +130,36 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       serie: serie((i) => i.asignadas, fmtNumero),
     },
     {
-      titulo: "% Inasistencia",
-      valor: fmtPct(actual.pct_inasistencia),
+      titulo: "Citas inasistidas",
+      valor: fmtNumero(actual.inasistidas),
       icono: ICONOS.ausente,
-      tono: "critico",
-      estado: estadoMeta(actual.pct_inasistencia),
+      detalle: <PctInasistencia pct={actual.pct_inasistencia} />,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_inasistencia, fmtPctSerie),
     },
     {
-      titulo: "% Disponibilidad",
+      titulo: "Citas disponibles",
       icono: ICONOS.libre,
-      tono: "atencion",
-      valor: fmtPct(actual.pct_disponibilidad),
+      valor: fmtNumero(actual.disponibles),
+      detalle: `${fmtPct(actual.pct_disponibilidad)} de lo ofertado`,
       delta: delta((i) => i.pct_disponibilidad, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_disponibilidad, fmtPctSerie),
     },
     {
       titulo: "Citas perdidas",
       icono: ICONOS.perdidas,
-      tono: "critico",
       valor: fmtNumero(actual.perdidas),
-      detalle: anterior ? undefined : "Inasistidas + disponibles",
+      detalle: "Inasistidas + disponibles",
       delta: delta((i) => i.perdidas, "relativa", "subir_es_malo"),
       serie: serie((i) => i.perdidas, fmtNumero),
     },
     {
       titulo: "Profesionales con agenda",
       icono: ICONOS.personas,
-      tono: "acento",
       valor: fmtNumero(profesionales.con_agenda),
       detalle: (
-        <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_INASISTENCIA * 100} %`}>
-          {fmtNumero(profesionales.destacados)} con inasistencia &lt; {META_INASISTENCIA * 100} %
+        <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_PCT} %`}>
+          {fmtNumero(profesionales.destacados)} en meta (&lt;&nbsp;{META_PCT}&nbsp;%)
         </span>
       ),
     },
@@ -160,14 +173,8 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
           etiqueta={t.titulo}
           valor={t.valor}
           icono={t.icono}
-          tono={t.tono}
-          estado={t.estado}
-          detalle={
-            <>
-              {t.detalle}
-              {t.delta && <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} />}
-            </>
-          }
+          detalle={t.detalle ?? null}
+          variacion={t.delta ? <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} /> : null}
         >
           {t.serie ? (
             <Sparkline titulo={t.titulo} valores={t.serie.valores} etiquetas={etiquetas} fmt={t.serie.fmt} />

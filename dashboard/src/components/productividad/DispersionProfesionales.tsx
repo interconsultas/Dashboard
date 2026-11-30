@@ -5,10 +5,12 @@ import { opcionesDispersion } from "@/lib/productividad/graficas";
 import { MIN_ASIGNADAS_DISPERSION, elegiblesDispersion } from "@/lib/productividad/profesionales";
 import type { ResumenProfesional } from "@/lib/productividad/tipos";
 import { Grafico } from "./Grafico";
-import { Panel, SinDatos } from "./Panel";
+import { Panel, SinDatos, conPeriodo } from "./Panel";
 
 interface Props {
   lista: ResumenProfesional[];
+  /** Etiqueta corta del periodo seleccionado ("Oct 2026"); va entre paréntesis en el título. */
+  periodo?: string | null;
   onFicha: (documento: string) => void;
 }
 
@@ -16,7 +18,7 @@ interface ParamsClic {
   data?: { documento?: string };
 }
 
-export function DispersionProfesionales({ lista, onFicha }: Props) {
+export function DispersionProfesionales({ lista, periodo, onFicha }: Props) {
   const puntos = useMemo(() => elegiblesDispersion(lista), [lista]);
   const opcion = useMemo(() => opcionesDispersion(puntos), [puntos]);
 
@@ -33,7 +35,7 @@ export function DispersionProfesionales({ lista, onFicha }: Props) {
 
   return (
     <Panel
-      titulo="Productividad de los profesionales"
+      titulo={conPeriodo("Productividad de los profesionales", periodo)}
       ayuda={`Cada punto es un profesional con ${MIN_ASIGNADAS_DISPERSION} o más citas asignadas en el periodo: volumen contra % de inasistencia; el tamaño son sus citas sin asignar. La línea vertical es la mediana de volumen. Clic para ver su ficha.`}
     >
       {puntos.length === 0 ? (

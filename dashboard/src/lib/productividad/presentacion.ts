@@ -86,3 +86,8 @@ export function buscarProfesional(texto: string, opciones: readonly OpcionProfes
     })();
   return encontrado?.documento ?? null;
 }
+
+/** Etiqueta del periodo sin el año final: "Sep 2026" → "Sep" (para "vs Sep"). */
+export function sinAnio(etiqueta: string): string {
+  return etiqueta.replace(/\s+\d{4}$/, "");
+}

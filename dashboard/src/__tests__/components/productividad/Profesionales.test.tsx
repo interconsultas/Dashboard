@@ -57,6 +57,11 @@ describe("DispersionProfesionales", () => {
     expect(onFicha).toHaveBeenCalledWith("3");
   });
 
+  it("el título indica el periodo entre paréntesis", () => {
+    render(<DispersionProfesionales lista={lista} periodo="Oct 2026" onFicha={jest.fn()} />);
+    expect(screen.getByText("Productividad de los profesionales (Oct 2026)")).toBeInTheDocument();
+  });
+
   it("sin profesionales elegibles muestra el estado vacío", () => {
     render(<DispersionProfesionales lista={[prof("2", 19, 5)]} onFicha={jest.fn()} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
@@ -78,6 +83,11 @@ describe("ParetoPerdidas", () => {
     render(<ParetoPerdidas lista={lista} onFicha={onFicha} />);
     clic("Pareto de citas perdidas", { dataIndex: 1 });
     expect(onFicha).toHaveBeenCalledWith("B");
+  });
+
+  it("el título indica el periodo entre paréntesis", () => {
+    render(<ParetoPerdidas lista={lista} periodo="Oct 2026" onFicha={jest.fn()} />);
+    expect(screen.getByText("Pareto de citas perdidas (Oct 2026)")).toBeInTheDocument();
   });
 
   it("sin citas perdidas muestra el estado vacío", () => {

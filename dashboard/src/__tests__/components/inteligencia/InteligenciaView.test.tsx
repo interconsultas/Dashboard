@@ -387,7 +387,7 @@ describe("InteligenciaView › Simulador", () => {
   it("con las palancas reales el escenario es igual a la realidad", () => {
     renderVista();
     expect(screen.getByText("Mueva las palancas para comparar un escenario con lo que pasó en el periodo.")).toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Atendidas" })).getByText("= sin cambio")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Asistidas" })).getByText("= sin cambio")).toBeInTheDocument();
   });
 
   it("lee las palancas de la URL y resume el escenario", () => {

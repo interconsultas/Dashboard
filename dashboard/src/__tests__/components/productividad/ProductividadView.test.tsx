@@ -181,10 +181,22 @@ describe("ProductividadView", () => {
       (g.eventos.click as (p: unknown) => void)(params);
     }
 
-    it("muestra la dispersión y el Pareto de profesionales", () => {
+    it("los visuales del mes seleccionado llevan el periodo en el título; los de varios meses no", () => {
       render(<ProductividadView />);
-      expect(screen.getByText("Productividad de los profesionales")).toBeInTheDocument();
-      expect(screen.getByText("Pareto de citas perdidas")).toBeInTheDocument();
+      for (const titulo of [
+        "Embudo de la agenda",
+        "Citas perdidas por área y servicio",
+        "Productividad de los profesionales",
+        "Pareto de citas perdidas",
+        "Detalle por área y servicio",
+      ]) {
+        expect(screen.getByText(`${titulo} (Oct 2026)`)).toBeInTheDocument();
+      }
+      expect(screen.getByText("Inasistencia por periodo")).toBeInTheDocument();
+      // Las tarjetas comparan contra el mes anterior sin repetir el año
+      expect(screen.getAllByText("vs Sep").length).toBeGreaterThan(0);
+      expect(screen.queryByText(/vs Sep 2026/)).not.toBeInTheDocument();
+      expect(screen.getByText(/^Mapa de calor: % de inasistencia por área y periodo$/)).toBeInTheDocument();
     });
 
     it("con ficha en la URL abre la ficha de ese profesional", () => {

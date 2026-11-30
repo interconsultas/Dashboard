@@ -21,6 +21,11 @@ export function Panel({
   );
 }
 
+/** Título de un visual con el periodo entre paréntesis: "Pareto de citas perdidas (Oct 2026)". */
+export function conPeriodo(titulo: string, periodo?: string | null): string {
+  return periodo ? `${titulo} (${periodo})` : titulo;
+}
+
 /** Estado vacío dentro de un panel. */
 export function SinDatos({ children, className = "h-[300px]" }: { children: React.ReactNode; className?: string }) {
   return (

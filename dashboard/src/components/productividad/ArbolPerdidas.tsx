@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { opcionesArbol } from "@/lib/productividad/graficas";
 import type { NodoArea } from "@/lib/productividad/tipos";
 import { Grafico } from "./Grafico";
-import { Panel, SinDatos } from "./Panel";
+import { Panel, SinDatos, conPeriodo } from "./Panel";
 
 interface Props {
   arbol: NodoArea[];
@@ -13,6 +13,8 @@ interface Props {
   area: string | null;
   /** Servicio filtrado: se resalta dentro de su área. */
   servicio?: string | null;
+  /** Etiqueta corta del periodo seleccionado ("Oct 2026"); va entre paréntesis en el título. */
+  periodo?: string | null;
   onArea: (area: string | null) => void;
   onServicio: (codigo: string) => void;
 }
@@ -21,7 +23,7 @@ interface ParamsClic {
   data?: { name?: string; area?: string; codigo?: string };
 }
 
-export function ArbolPerdidas({ arbol, areas, area, servicio = null, onArea, onServicio }: Props) {
+export function ArbolPerdidas({ arbol, areas, area, servicio = null, periodo, onArea, onServicio }: Props) {
   const opcion = useMemo(() => opcionesArbol(arbol, areas, area, servicio), [arbol, areas, area, servicio]);
 
   const actual = useRef({ onArea, onServicio });
@@ -38,7 +40,7 @@ export function ArbolPerdidas({ arbol, areas, area, servicio = null, onArea, onS
 
   return (
     <Panel
-      titulo="Citas perdidas por área y servicio"
+      titulo={conPeriodo("Citas perdidas por área y servicio", periodo)}
       ayuda="Inasistidas + disponibles. Clic en un área para ver sus servicios; clic en un servicio para filtrarlo."
     >
       {area && (

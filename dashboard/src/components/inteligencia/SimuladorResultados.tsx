@@ -24,7 +24,7 @@ const SUBIR_ES_BUENO: Record<MetricaComparada, boolean> = {
 const TARJETAS: { clave: MetricaComparada; titulo: string }[] = [
   { clave: "ofertadas", titulo: "Ofertadas" },
   { clave: "asignadas", titulo: "Asignadas" },
-  { clave: "atendidas", titulo: "Atendidas" },
+  { clave: "atendidas", titulo: "Asistidas" },
   { clave: "inasistidas", titulo: "Inasistidas" },
   { clave: "disponibles", titulo: "Disponibles" },
   { clave: "perdidas", titulo: "Citas perdidas" },

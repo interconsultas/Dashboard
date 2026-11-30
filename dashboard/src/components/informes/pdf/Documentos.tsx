@@ -129,7 +129,7 @@ export function DocumentoFicha({ contenido, imagenes, logo }: PropsDocumento) {
         <View style={s.graficas} wrap={false}>
           <Grafica
             titulo="Servicios que atiende"
-            ayuda="Atendidas e inasistidas por servicio."
+            ayuda="Asistidas e inasistidas por servicio."
             imagen={imagenes.servicios}
             alto={150}
             estilo={{ flex: 1 }}
