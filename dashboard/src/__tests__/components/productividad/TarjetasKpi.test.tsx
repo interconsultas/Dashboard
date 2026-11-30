@@ -36,9 +36,9 @@ describe("TarjetasKpi", () => {
     expect(within(tile("Citas asignadas")).getByText(/89,3 % de lo ofertado/)).toBeInTheDocument();
   });
 
-  it("inasistidas: porcentaje de las asignadas, insignia de meta y variación en puntos", () => {
+  it("inasistidas: porcentaje de inasistencia, insignia de meta y variación en puntos", () => {
     const t = tile("Citas inasistidas");
-    expect(t.querySelector("[data-fila='detalle']")).toHaveTextContent("21,2 % de las asignadas");
+    expect(t.querySelector("[data-fila='detalle']")).toHaveTextContent("21,2 % inasistencia");
     // El porcentaje es la insignia de meta: ícono y texto accesible, no solo color
     expect(within(t).getByText(/Sobre la meta del 10 %/).closest("[data-tono]")).toHaveAttribute("data-tono", "atencion");
     // Nada junto al valor: la insignia no compite por ancho con el número
@@ -57,12 +57,20 @@ describe("TarjetasKpi", () => {
     expect(within(tile("Citas perdidas")).getByText("Inasistidas + disponibles")).toBeInTheDocument();
   });
 
-  it("ofertadas: variación relativa", () => {
+  it("ofertadas: detalle de capacidad y variación relativa", () => {
+    expect(within(tile("Citas ofertadas")).getByText("Capacidad de la agenda")).toBeInTheDocument();
     expect(within(tile("Citas ofertadas")).getByText("▲ 154,5 %")).toBeInTheDocument();
   });
 
   it("profesionales: destacados con meta", () => {
     expect(within(tile("Profesionales con agenda")).getByText(/3 en meta \(< 10 %\)/)).toBeInTheDocument();
+  });
+
+  it("todas las tarjetas con variación tienen detalle: el comparativo queda en la misma fila", () => {
+    for (const t of screen.getAllByRole("group")) {
+      const variacion = t.querySelector("[data-fila='variacion']")!;
+      if (variacion.textContent) expect(t.querySelector("[data-fila='detalle']")!.textContent).not.toBe("");
+    }
   });
 
   it("todas las tarjetas tienen las mismas filas: valor, detalle y variación", () => {
