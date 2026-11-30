@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
 import type { Granularidad } from "@/lib/productividad/periodos";
-import { buscarProfesional, etiquetaProfesional } from "@/lib/productividad/presentacion";
+import { buscarProfesional, etiquetaProfesional, etiquetaServicio } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Boton } from "@/components/ui/Boton";
 import { CLASES_CAMPO, CLASES_ETIQUETA_CAMPO } from "@/components/ui/clases";
@@ -82,7 +82,7 @@ export function Segmentadores({
   if (filtros.area) chips.push({ clave: "area", texto: filtros.area, quitar: () => onArea(null) });
   if (filtros.servicio) {
     const s = opciones.servicios.find((x) => x.codigo === filtros.servicio);
-    chips.push({ clave: "servicio", texto: s?.nombre ?? filtros.servicio, quitar: () => onServicio(null) });
+    chips.push({ clave: "servicio", texto: s ? etiquetaServicio(s) : filtros.servicio, quitar: () => onServicio(null) });
   }
   if (filtros.profesional) {
     const documentoSel = filtros.profesional;
@@ -162,7 +162,7 @@ export function Segmentadores({
         >
           <option value="">Todos</option>
           {servicios.map((s) => (
-            <option key={s.codigo} value={s.codigo}>{s.nombre}</option>
+            <option key={s.codigo} value={s.codigo}>{etiquetaServicio(s)}</option>
           ))}
         </select>
       </div>

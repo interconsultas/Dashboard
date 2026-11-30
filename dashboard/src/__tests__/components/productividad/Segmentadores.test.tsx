@@ -68,7 +68,7 @@ describe("Segmentadores", () => {
   it("servicio: las opciones se filtran por el área elegida", () => {
     renderizar({ filtros: { ...FILTROS_VACIOS, area: "Salud oral" } });
     const servicio = screen.getByLabelText("Servicio");
-    expect(within(servicio).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todos", "ODONTOLOGIA"]);
+    expect(within(servicio).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todos", "152 · ODONTOLOGIA"]);
   });
 
   it("servicio: sin área muestra todos y elegir uno llama onServicio con el código", () => {
@@ -104,13 +104,13 @@ describe("Segmentadores", () => {
     const chips = screen.getByRole("list", { name: "Filtros activos" });
     expect(within(chips).getByText("Octubre 2026")).toBeInTheDocument();
     expect(within(chips).getByText("Medicina general")).toBeInTheDocument();
-    expect(within(chips).getByText("CONSULTA MEDICINA GENERAL")).toBeInTheDocument();
+    expect(within(chips).getByText("11 · CONSULTA MEDICINA GENERAL")).toBeInTheDocument();
     expect(within(chips).getByText("PROFESIONAL UNO")).toBeInTheDocument();
     expect(within(chips).getAllByRole("button")).toHaveLength(3);
 
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar Medicina general" }));
     expect(h.onArea).toHaveBeenCalledWith(null);
-    fireEvent.click(within(chips).getByRole("button", { name: "Quitar CONSULTA MEDICINA GENERAL" }));
+    fireEvent.click(within(chips).getByRole("button", { name: "Quitar 11 · CONSULTA MEDICINA GENERAL" }));
     expect(h.onServicio).toHaveBeenCalledWith(null);
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar PROFESIONAL UNO" }));
     expect(h.onProfesional).toHaveBeenCalledWith(null);
