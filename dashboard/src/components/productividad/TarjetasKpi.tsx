@@ -6,7 +6,7 @@ import { META_INASISTENCIA, variacion, type Indicadores } from "@/lib/productivi
 import { fmtNumero, fmtPct, fmtVariacion } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { TarjetaKpi } from "@/components/ui/TarjetaKpi";
-import type { TonoEstado } from "@/components/ui/Estado";
+import { Estado, type TonoEstado } from "@/components/ui/Estado";
 import { Grafico } from "./Grafico";
 
 interface Props {
@@ -28,7 +28,6 @@ interface Tile {
   titulo: string;
   valor: string;
   icono: React.ReactNode;
-  estado?: { tono: TonoEstado; texto: string };
   detalle?: React.ReactNode;
   delta?: Delta | null;
   serie?: { valores: (number | null)[]; fmt: (v: number) => string };
@@ -51,10 +50,27 @@ function TextoDelta({ delta, etiquetaAnterior }: { delta: Delta; etiquetaAnterio
   );
 }
 
-/** Estado frente a la meta de inasistencia (ícono + texto, no solo color). */
-function estadoMeta(pct: number | null): Tile["estado"] {
-  if (pct === null) return undefined;
-  return pct < META_INASISTENCIA ? { tono: "bien", texto: "Meta" } : { tono: "atencion", texto: "Sobre meta" };
+const META_PCT = META_INASISTENCIA * 100;
+
+/**
+ * % de inasistencia como insignia de meta: ícono y color según la meta, con el
+ * estado en texto para lectores de pantalla y al pasar el mouse. Va en la fila
+ * de detalle para no competir por ancho con el número de la tarjeta.
+ */
+function PctInasistencia({ pct }: { pct: number | null }) {
+  if (pct === null) return <>— de las asignadas</>;
+  const cumple = pct < META_INASISTENCIA;
+  const tono: TonoEstado = cumple ? "bien" : "atencion";
+  const texto = cumple ? `En meta (menos del ${META_PCT} %)` : `Sobre la meta del ${META_PCT} %`;
+  return (
+    <span title={texto}>
+      <Estado tono={tono}>
+        <span className="sr-only">{texto}: </span>
+        {fmtPct(pct)}
+      </Estado>{" "}
+      de las asignadas
+    </span>
+  );
 }
 
 /* Íconos de los indicadores (trazo, 24×24) */
@@ -117,8 +133,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       titulo: "Citas inasistidas",
       valor: fmtNumero(actual.inasistidas),
       icono: ICONOS.ausente,
-      estado: estadoMeta(actual.pct_inasistencia),
-      detalle: `${fmtPct(actual.pct_inasistencia)} de las asignadas`,
+      detalle: <PctInasistencia pct={actual.pct_inasistencia} />,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_inasistencia, fmtPctSerie),
     },
@@ -143,8 +158,8 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       icono: ICONOS.personas,
       valor: fmtNumero(profesionales.con_agenda),
       detalle: (
-        <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_INASISTENCIA * 100} %`}>
-          {fmtNumero(profesionales.destacados)} con inasistencia &lt; {META_INASISTENCIA * 100}&nbsp;%
+        <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_PCT} %`}>
+          {fmtNumero(profesionales.destacados)} en meta (&lt;&nbsp;{META_PCT}&nbsp;%)
         </span>
       ),
     },
@@ -158,7 +173,6 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
           etiqueta={t.titulo}
           valor={t.valor}
           icono={t.icono}
-          estado={t.estado}
           detalle={t.detalle ?? null}
           variacion={t.delta ? <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} /> : null}
         >

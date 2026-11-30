@@ -38,8 +38,11 @@ describe("TarjetasKpi", () => {
 
   it("inasistidas: porcentaje de las asignadas, insignia de meta y variación en puntos", () => {
     const t = tile("Citas inasistidas");
-    expect(within(t).getByText("21,2 % de las asignadas")).toBeInTheDocument();
-    expect(within(t).getByText(/Sobre meta/)).toBeInTheDocument();
+    expect(t.querySelector("[data-fila='detalle']")).toHaveTextContent("21,2 % de las asignadas");
+    // El porcentaje es la insignia de meta: ícono y texto accesible, no solo color
+    expect(within(t).getByText(/Sobre la meta del 10 %/).closest("[data-tono]")).toHaveAttribute("data-tono", "atencion");
+    // Nada junto al valor: la insignia no compite por ancho con el número
+    expect(t.querySelector("[data-fila='valor'] [data-tono]")).not.toBeInTheDocument();
     expect(within(t).getByText("▼ 1 pp")).toBeInTheDocument();
     expect(within(t).getByText("vs Sep")).toBeInTheDocument();
   });
@@ -59,7 +62,7 @@ describe("TarjetasKpi", () => {
   });
 
   it("profesionales: destacados con meta", () => {
-    expect(within(tile("Profesionales con agenda")).getByText(/3 con inasistencia < 10 %/)).toBeInTheDocument();
+    expect(within(tile("Profesionales con agenda")).getByText(/3 en meta \(< 10 %\)/)).toBeInTheDocument();
   });
 
   it("todas las tarjetas tienen las mismas filas: valor, detalle y variación", () => {
@@ -85,7 +88,7 @@ describe("TarjetasKpi — casos borde", () => {
         etiquetaAnterior={null}
       />
     );
-    expect(within(tile("Citas inasistidas")).getByText(/Meta/)).toBeInTheDocument();
+    expect(within(tile("Citas inasistidas")).getByText(/En meta/).closest("[data-tono]")).toHaveAttribute("data-tono", "bien");
     expect(screen.queryByText(/vs /)).not.toBeInTheDocument();
   });
 });
