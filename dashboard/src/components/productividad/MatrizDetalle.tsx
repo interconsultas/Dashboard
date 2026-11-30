@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import type { Indicadores } from "@/lib/productividad/metricas";
 import { celdaCalor, colorArea, fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import type { NodoArea, NodoServicio, RespuestaProductividad } from "@/lib/productividad/tipos";
-import { Panel, SinDatos } from "./Panel";
+import { Panel, SinDatos, conPeriodo } from "./Panel";
 
 /* ── Constants ──────────────────────────────── */
 
@@ -30,6 +30,8 @@ interface Props {
   /** Área filtrada: aparece desplegada. */
   area: string | null;
   etiquetaPeriodo: string;
+  /** Etiqueta corta del periodo seleccionado ("Oct 2026"); va entre paréntesis en el título. */
+  periodo?: string | null;
   onServicio: (codigo: string) => void;
 }
 
@@ -78,7 +80,7 @@ function Celdas({ f, rInas, rDisp }: { f: Indicadores; rInas: [number, number]; 
 
 /* ── Component ──────────────────────────────────── */
 
-export function MatrizDetalle({ matriz, areas, area, etiquetaPeriodo, onServicio }: Props) {
+export function MatrizDetalle({ matriz, areas, area, etiquetaPeriodo, periodo, onServicio }: Props) {
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [orden, setOrden] = useState<{ clave: ClaveOrden; dir: 1 | -1 }>({ clave: "perdidas", dir: -1 });
 
@@ -116,7 +118,7 @@ export function MatrizDetalle({ matriz, areas, area, etiquetaPeriodo, onServicio
 
   return (
     <Panel
-      titulo="Detalle por área y servicio"
+      titulo={conPeriodo("Detalle por área y servicio", periodo)}
       ayuda="Formato condicional en % de inasistencia y disponibilidad. Clic en un área para desplegar sus servicios; clic en un servicio para filtrarlo; clic en un encabezado para ordenar."
     >
       {matriz.areas.length === 0 ? (

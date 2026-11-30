@@ -37,6 +37,13 @@ describe("MatrizDetalle", () => {
     ]);
   });
 
+  it("el título indica el periodo entre paréntesis", () => {
+    render(
+      <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} area={null} etiquetaPeriodo="Octubre 2026" periodo="Oct 2026" onServicio={jest.fn()} />
+    );
+    expect(screen.getByText("Detalle por área y servicio (Oct 2026)")).toBeInTheDocument();
+  });
+
   it("clic en un área la despliega y vuelve a plegarla", () => {
     renderizar();
     const boton = screen.getByRole("button", { name: /Medicina general/ });

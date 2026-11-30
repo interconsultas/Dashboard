@@ -55,7 +55,12 @@ describe("GraficaEmbudo", () => {
     expect(op.series[0].data.map((d: any) => d.value)).toEqual([280, 250, 197]);
   });
 
-  it("sin citas ofertadas muestra el estado vacío", () => {
+  it("el título indica el periodo entre paréntesis", () => {
+    render(<GraficaEmbudo embudo={RESPUESTA.embudo} periodo="Oct 2026" />);
+    expect(screen.getByText("Embudo de la agenda (Oct 2026)")).toBeInTheDocument();
+  });
+
+  it("sin ofertadas muestra el estado vacío", () => {
     render(<GraficaEmbudo embudo={{ ofertadas: 0, asignadas: 0, atendidas: 0, disponibles: 0, inasistidas: 0 }} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
@@ -100,6 +105,11 @@ describe("ArbolPerdidas", () => {
     const h = renderizar("Salud oral");
     fireEvent.click(screen.getByRole("button", { name: /todas las áreas/i }));
     expect(h.onArea).toHaveBeenCalledWith(null);
+  });
+
+  it("el título indica el periodo entre paréntesis", () => {
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} area={null} periodo="Oct 2026" onArea={jest.fn()} onServicio={jest.fn()} />);
+    expect(screen.getByText("Citas perdidas por área y servicio (Oct 2026)")).toBeInTheDocument();
   });
 
   it("sin área seleccionada no muestra el botón de volver", () => {

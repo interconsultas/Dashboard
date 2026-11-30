@@ -189,7 +189,7 @@ export default function ProductividadView() {
               <GraficaTendencia serie={data.tendencia} seleccionado={data.periodo} onPeriodo={onPeriodo} />
             </div>
             <div className="xl:col-span-4 min-w-0">
-              <GraficaEmbudo embudo={data.embudo} />
+              <GraficaEmbudo embudo={data.embudo} periodo={periodoSel?.etiqueta} />
             </div>
           </div>
 
@@ -203,6 +203,7 @@ export default function ProductividadView() {
                 areas={data.opciones.areas}
                 area={filtros.area}
                 servicio={filtros.servicio}
+                periodo={periodoSel?.etiqueta}
                 onArea={onArea}
                 onServicio={onServicio}
               />
@@ -223,6 +224,7 @@ export default function ProductividadView() {
             areas={data.opciones.areas}
             area={filtros.area}
             etiquetaPeriodo={periodoSel?.etiqueta_larga ?? ""}
+            periodo={periodoSel?.etiqueta}
             onServicio={onServicio}
           />
         </>
