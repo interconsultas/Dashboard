@@ -137,6 +137,11 @@ describe("FichaProfesional", () => {
     expect(screen.getByText(/Medicina general/)).toBeInTheDocument();
     expect(screen.getByText("P35")).toBeInTheDocument();
     expect(screen.getByText("20,0 %")).toBeInTheDocument();
+    // Citas perdidas en lugar de canceladas y bloqueadas
+    expect(screen.getByText("Citas perdidas")).toBeInTheDocument();
+    expect(screen.getByText("40")).toBeInTheDocument();
+    expect(screen.queryByText("Canceladas")).not.toBeInTheDocument();
+    expect(screen.queryByText(/bloqueadas/)).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: /servicios/i })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /tendencia/i })).toBeInTheDocument();
   });

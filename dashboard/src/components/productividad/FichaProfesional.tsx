@@ -169,7 +169,7 @@ export function FichaProfesional({ documento, filtros, onCerrar }: Props) {
                 valor={fmtPct(a.pct_disponibilidad)}
                 detalle={`${fmtNumero(a.disponibles)} sin asignar`}
               />
-              <Indicador titulo="Canceladas" valor={fmtNumero(a.canceladas)} detalle={`${fmtNumero(a.bloqueadas)} bloqueadas`} />
+              <Indicador titulo="Citas perdidas" valor={fmtNumero(a.perdidas)} detalle="Inasistidas + disponibles" />
             </div>
 
             <section className="mt-4 rounded-tarjeta border border-borde bg-superficie p-4">
