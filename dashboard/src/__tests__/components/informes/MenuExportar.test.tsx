@@ -19,7 +19,7 @@ jest.mock("@/components/informes/pdf/generar", () => ({
 import { MenuExportar } from "@/components/informes/MenuExportar";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
 
-const FILTROS = { ...FILTROS_VACIOS, periodo: "202610", area: "Salud oral" };
+const FILTROS = { ...FILTROS_VACIOS, periodo: "202610", areas: ["Salud oral"] };
 
 function abrir() {
   fireEvent.click(screen.getByRole("button", { name: /Exportar/ }));
@@ -79,7 +79,7 @@ describe("MenuExportar", () => {
 
   it("el informe mensual lleva solo el periodo", () => {
     mockDescargar.mockResolvedValue("x.xlsx");
-    render(<MenuExportar filtros={{ ...FILTROS, profesional: "1053" }} />);
+    render(<MenuExportar filtros={{ ...FILTROS, profesionales: ["1053"] }} />);
     abrir();
     fireEvent.click(screen.getByRole("menuitem", { name: /Excel — informe mensual/ }));
     expect(mockDescargar).toHaveBeenCalledWith("/api/informes/excel?tipo=mensual&periodo=202610");

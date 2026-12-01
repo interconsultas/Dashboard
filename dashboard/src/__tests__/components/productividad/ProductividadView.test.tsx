@@ -74,9 +74,15 @@ describe("ProductividadView", () => {
     expect(mockPush).toHaveBeenCalledWith("/dashboard/productividad?area=Salud+oral", { scroll: false });
   });
 
-  it("elegir un servicio fija también su área", () => {
+  it("elegir un servicio en el selector lo filtra sin cambiar el área", () => {
     render(<ProductividadView />);
     fireEvent.change(screen.getByLabelText("Servicio"), { target: { value: "152" } });
+    expect(Object.fromEntries(ultimaUrl())).toEqual({ servicio: "152" });
+  });
+
+  it("clic en un servicio del mapa de bloques lo filtra y fija su área", () => {
+    render(<ProductividadView />);
+    (mockGraficos["Citas perdidas por área y servicio"].eventos!.click as (p: unknown) => void)({ data: { name: "ODONTOLOGIA", codigo: "152" } });
     expect(Object.fromEntries(ultimaUrl())).toEqual({ servicio: "152", area: "Salud oral" });
   });
 

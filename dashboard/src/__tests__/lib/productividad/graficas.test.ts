@@ -76,7 +76,7 @@ describe("opcionesCalor", () => {
         { area: "B", clave: "2", pct_inasistencia: 0.3, inasistidas: 3, asignadas: 10 },
       ],
     },
-    null
+    []
   );
 
   it("mapa visual sobre la dimensión 2 (%) con rango entero", () => {
@@ -92,6 +92,13 @@ describe("opcionesCalor", () => {
     expect(o.series[0].data[0].label.color).not.toBe("#fff");
     expect(o.series[0].data[1].label.color).toBe("#fff");
   });
+
+  it("resalta en el eje cada área elegida", () => {
+    const fmt = (opcionesCalor({ areas: ["A", "B"], periodos: [], celdas: [] }, ["A", "B"]) as any).yAxis.axisLabel.formatter;
+    expect(fmt("A")).toBe("{sel|A}");
+    expect(fmt("B")).toBe("{sel|B}");
+    expect(fmt("C")).toBe("C");
+  });
 });
 
 describe("opcionesArbol", () => {
@@ -102,7 +109,7 @@ describe("opcionesArbol", () => {
   });
 
   it("color por área del catálogo y hojas con su código", () => {
-    const o: any = opcionesArbol([nodo("B")], ["A", "B"], null);
+    const o: any = opcionesArbol([nodo("B")], ["A", "B"], []);
     expect(o.series[0].data[0].itemStyle.color).toBe(COLORES_AREA[1]);
     expect(o.series[0].data[0].value).toBe(10);
     expect(o.series[0].data[0].children[0]).toMatchObject({ name: "CONSULTA", value: 10, codigo: "11" });
@@ -110,7 +117,7 @@ describe("opcionesArbol", () => {
   });
 
   it("con un área seleccionada dibuja solo sus servicios, sin zoom ni miga de pan", () => {
-    const o: any = opcionesArbol([nodo("A"), nodo("B")], ["A", "B"], "B");
+    const o: any = opcionesArbol([nodo("A"), nodo("B")], ["A", "B"], ["B"]);
     expect(o.series[0].data).toHaveLength(1);
     expect(o.series[0].data[0]).toMatchObject({ name: "CONSULTA", codigo: "11", value: 10 });
     expect(o.series[0].data[0].itemStyle.color).toBe(COLORES_AREA[1]);
@@ -118,12 +125,18 @@ describe("opcionesArbol", () => {
     expect(o.series[0].breadcrumb.show).toBe(false);
   });
 
+  it("con varias áreas elegidas dibuja solo esas áreas con sus servicios", () => {
+    const o: any = opcionesArbol([nodo("A"), nodo("B"), nodo("C")], ["A", "B", "C"], ["A", "C"]);
+    expect(o.series[0].data.map((d: any) => d.name)).toEqual(["A", "C"]);
+    expect(o.series[0].data[0].children[0]).toMatchObject({ codigo: "11" });
+  });
+
   it("con un servicio filtrado lo resalta y atenúa los demás", () => {
     const area: NodoArea = {
       ...nodo("A"),
       servicios: [nodo("A").servicios[0], { ...nodo("A").servicios[0], codigo: "12", nombre: "CONTROL" }],
     };
-    const o: any = opcionesArbol([area], ["A"], "A", "12");
+    const o: any = opcionesArbol([area], ["A"], ["A"], ["12"]);
     const [consulta, control] = o.series[0].data;
     expect(control.itemStyle.opacity).toBe(1);
     expect(consulta.itemStyle.opacity).toBeLessThan(1);
@@ -138,7 +151,7 @@ describe("opcionesCalor sin datos en algunas áreas", () => {
         periodos: [{ clave: "1", etiqueta: "Ene" }],
         celdas: [{ area: "B", clave: "1", pct_inasistencia: 0.2, inasistidas: 2, asignadas: 10 }],
       },
-      "B"
+      ["B"]
     );
     expect(o.yAxis.data).toEqual(["B"]);
     expect(o.series[0].data[0].value.slice(0, 2)).toEqual([0, 0]);

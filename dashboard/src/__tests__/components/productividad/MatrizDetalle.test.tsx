@@ -17,7 +17,7 @@ function primeraCelda() {
 function renderizar(area: string | null = null) {
   const onServicio = jest.fn();
   render(
-    <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} area={area} etiquetaPeriodo="Octubre 2026" onServicio={onServicio} />
+    <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} areasSel={area ? [area] : []} etiquetaPeriodo="Octubre 2026" onServicio={onServicio} />
   );
   return onServicio;
 }
@@ -39,7 +39,7 @@ describe("MatrizDetalle", () => {
 
   it("el título indica el periodo entre paréntesis", () => {
     render(
-      <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} area={null} etiquetaPeriodo="Octubre 2026" periodo="Oct 2026" onServicio={jest.fn()} />
+      <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} areasSel={[]} etiquetaPeriodo="Octubre 2026" periodo="Oct 2026" onServicio={jest.fn()} />
     );
     expect(screen.getByText("Detalle por área y servicio (Oct 2026)")).toBeInTheDocument();
   });
@@ -58,6 +58,14 @@ describe("MatrizDetalle", () => {
   it("el área filtrada aparece desplegada", () => {
     renderizar("Salud oral");
     expect(primeraCelda()).toContain("152 · ODONTOLOGIA");
+  });
+
+  it("varias áreas elegidas aparecen desplegadas", () => {
+    render(
+      <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} areasSel={["Medicina general", "Salud oral"]} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
+    );
+    expect(primeraCelda()).toContain("152 · ODONTOLOGIA");
+    expect(primeraCelda()).toContain("11 · CONSULTA MEDICINA GENERAL");
   });
 
   it("clic en un servicio lo filtra", () => {
@@ -85,7 +93,7 @@ describe("MatrizDetalle", () => {
 
   it("sin filas muestra el estado vacío", () => {
     render(
-      <MatrizDetalle matriz={{ areas: [], total: null }} areas={AREAS} area={null} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
+      <MatrizDetalle matriz={{ areas: [], total: null }} areas={AREAS} areasSel={[]} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
     );
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByText(/No hay citas/)).toBeInTheDocument();

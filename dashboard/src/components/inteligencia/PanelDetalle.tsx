@@ -21,13 +21,13 @@ function enlaces(nodo: Nodo, granularidad: Granularidad, periodo: string | null)
   switch (nodo.tipo) {
     case "profesional":
       return [
-        { texto: "Abrir en Productividad", href: href({ ...base, profesional: nodo.clave }) },
+        { texto: "Abrir en Productividad", href: href({ ...base, profesionales: [nodo.clave] }) },
         { texto: "Ver ficha", href: `${RUTA_PRODUCTIVIDAD}?${queryConFicha(base, nodo.clave)}` },
       ];
     case "servicio":
-      return [{ texto: "Abrir en Productividad", href: href({ ...base, servicio: nodo.clave }) }];
+      return [{ texto: "Abrir en Productividad", href: href({ ...base, servicios: [nodo.clave] }) }];
     case "area":
-      return [{ texto: "Abrir en Productividad", href: href({ ...base, area: nodo.clave }) }];
+      return [{ texto: "Abrir en Productividad", href: href({ ...base, areas: [nodo.clave] }) }];
     default:
       return [];
   }

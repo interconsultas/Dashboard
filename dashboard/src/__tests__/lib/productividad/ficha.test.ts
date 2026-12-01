@@ -96,7 +96,7 @@ describe("construirFicha", () => {
   });
 
   it("los filtros de área y servicio aplican a totales, servicios, tendencia, institución y percentil", () => {
-    const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, area: SO } }))!;
+    const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, areas: [SO] } }))!;
     expect(f.actual).toMatchObject({ asignadas: 50, inasistidas: 20 });
     expect(f.servicios.map((s) => s.codigo)).toEqual(["152"]);
     expect(f.tendencia.map((p) => p.asignadas)).toEqual([0, 50]);
@@ -107,13 +107,13 @@ describe("construirFicha", () => {
   });
 
   it("con menos de 50 asignadas no hay percentil", () => {
-    const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, servicio: "12" } }))!;
+    const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, servicios: ["12"] } }))!;
     expect(f.actual).toBeNull();
     expect(f.percentil).toBeNull();
   });
 
   it("el filtro de profesional del tablero no afecta la comparación", () => {
-    const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, profesional: "1" } }))!;
+    const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, profesionales: ["1"] } }))!;
     expect(f.pares).toBe(4);
   });
 

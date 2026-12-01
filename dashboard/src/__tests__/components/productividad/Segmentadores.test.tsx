@@ -12,9 +12,9 @@ function renderizar(props: Partial<PropsSegmentadores> = {}) {
   const handlers = {
     onGranularidad: jest.fn(),
     onPeriodo: jest.fn(),
-    onArea: jest.fn(),
-    onServicio: jest.fn(),
-    onProfesional: jest.fn(),
+    onAreas: jest.fn(),
+    onServicios: jest.fn(),
+    onProfesionales: jest.fn(),
     onLimpiar: jest.fn(),
   };
   render(
@@ -60,13 +60,13 @@ describe("Segmentadores", () => {
     const h = renderizar();
     const area = screen.getByLabelText("Área de servicio");
     fireEvent.change(area, { target: { value: "Salud oral" } });
-    expect(h.onArea).toHaveBeenCalledWith("Salud oral");
+    expect(h.onAreas).toHaveBeenCalledWith(["Salud oral"]);
     fireEvent.change(area, { target: { value: "" } });
-    expect(h.onArea).toHaveBeenCalledWith(null);
+    expect(h.onAreas).toHaveBeenCalledWith([]);
   });
 
   it("servicio: las opciones se filtran por el área elegida", () => {
-    renderizar({ filtros: { ...FILTROS_VACIOS, area: "Salud oral" } });
+    renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral"] } });
     const servicio = screen.getByLabelText("Servicio");
     expect(within(servicio).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todos", "152 · ODONTOLOGIA"]);
   });
@@ -76,7 +76,7 @@ describe("Segmentadores", () => {
     const servicio = screen.getByLabelText("Servicio");
     expect(within(servicio).getAllByRole("option")).toHaveLength(4);
     fireEvent.change(servicio, { target: { value: "152" } });
-    expect(h.onServicio).toHaveBeenCalledWith("152");
+    expect(h.onServicios).toHaveBeenCalledWith(["152"]);
   });
 
   it("profesional: buscador con datalist; una opción exacta filtra por cédula", () => {
@@ -85,21 +85,21 @@ describe("Segmentadores", () => {
     expect(input).toHaveAttribute("list");
     expect(document.querySelectorAll("datalist option")).toHaveLength(2);
     fireEvent.change(input, { target: { value: "PROFESIONAL DOS · 2077" } });
-    expect(h.onProfesional).toHaveBeenCalledWith("2077");
+    expect(h.onProfesionales).toHaveBeenCalledWith(["2077"]);
   });
 
   it("profesional: vaciar el buscador quita el filtro; texto parcial no filtra", () => {
-    const h = renderizar({ filtros: { ...FILTROS_VACIOS, profesional: "1053" } });
+    const h = renderizar({ filtros: { ...FILTROS_VACIOS, profesionales: ["1053"] } });
     const input = screen.getByLabelText("Profesional");
     fireEvent.change(input, { target: { value: "PROF" } });
-    expect(h.onProfesional).not.toHaveBeenCalled();
+    expect(h.onProfesionales).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: "" } });
-    expect(h.onProfesional).toHaveBeenCalledWith(null);
+    expect(h.onProfesionales).toHaveBeenCalledWith([]);
   });
 
   it("chips: periodo fijo y un chip con × por cada filtro activo", () => {
     const h = renderizar({
-      filtros: { ...FILTROS_VACIOS, area: "Medicina general", servicio: "11", profesional: "1053" },
+      filtros: { ...FILTROS_VACIOS, areas: ["Medicina general"], servicios: ["11"], profesionales: ["1053"] },
     });
     const chips = screen.getByRole("list", { name: "Filtros activos" });
     expect(within(chips).getByText("Octubre 2026")).toBeInTheDocument();
@@ -109,15 +109,15 @@ describe("Segmentadores", () => {
     expect(within(chips).getAllByRole("button")).toHaveLength(3);
 
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar Medicina general" }));
-    expect(h.onArea).toHaveBeenCalledWith(null);
+    expect(h.onAreas).toHaveBeenCalledWith([]);
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar 11 · CONSULTA MEDICINA GENERAL" }));
-    expect(h.onServicio).toHaveBeenCalledWith(null);
+    expect(h.onServicios).toHaveBeenCalledWith([]);
     fireEvent.click(within(chips).getByRole("button", { name: "Quitar PROFESIONAL UNO" }));
-    expect(h.onProfesional).toHaveBeenCalledWith(null);
+    expect(h.onProfesionales).toHaveBeenCalledWith([]);
   });
 
   it("Limpiar filtros", () => {
-    const h = renderizar({ filtros: { ...FILTROS_VACIOS, area: "Salud oral" } });
+    const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral"] } });
     fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
     expect(h.onLimpiar).toHaveBeenCalled();
   });
@@ -125,7 +125,7 @@ describe("Segmentadores", () => {
   it("profesional: el chip ofrece Ver ficha sin abrirla al elegirlo", () => {
     const documento = RESPUESTA.opciones.profesionales[0].documento;
     const onVerFicha = jest.fn();
-    renderizar({ filtros: { ...FILTROS_VACIOS, profesional: documento }, onVerFicha });
+    renderizar({ filtros: { ...FILTROS_VACIOS, profesionales: [documento] }, onVerFicha });
     expect(onVerFicha).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /ver ficha/i }));
     expect(onVerFicha).toHaveBeenCalledWith(documento);

@@ -8,13 +8,13 @@ import { Panel, SinDatos } from "./Panel";
 
 interface Props {
   mapa: RespuestaProductividad["mapa_calor"];
-  /** Área filtrada: se resalta en el eje. */
-  area: string | null;
+  /** Áreas filtradas: se resaltan en el eje. */
+  areasSel: string[];
   onCelda: (area: string, clave: string) => void;
 }
 
-export function MapaCalor({ mapa, area, onCelda }: Props) {
-  const opcion = useMemo(() => opcionesCalor(mapa, area), [mapa, area]);
+export function MapaCalor({ mapa, areasSel, onCelda }: Props) {
+  const opcion = useMemo(() => opcionesCalor(mapa, areasSel), [mapa, areasSel]);
 
   const actual = useRef({ mapa, onCelda });
   actual.current = { mapa, onCelda };

@@ -99,12 +99,12 @@ describe("GET /api/productividad", () => {
   });
 
   describe("consultas", () => {
-    it("filtra las filas por granularidad y, si se pide, por profesional con parámetros", async () => {
-      await GET(req("profesional=1053"));
+    it("filtra las filas por granularidad y, si se pide, por uno o varios profesionales con parámetros", async () => {
+      await GET(req("profesional=1053&profesional=2077"));
       const filas = llamada("FROM v_citas_area v WHERE");
       expect(filas.sql).toContain("granularidad = $1");
-      expect(filas.sql).toContain("documento = $2");
-      expect(filas.params).toEqual(["mensual", "1053"]);
+      expect(filas.sql).toContain("documento = ANY($2::bigint[])");
+      expect(filas.params).toEqual(["mensual", ["1053", "2077"]]);
     });
 
     it("sin profesional no filtra por documento", async () => {

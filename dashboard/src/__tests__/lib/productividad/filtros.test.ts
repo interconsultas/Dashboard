@@ -1,30 +1,46 @@
 import {
   FILTROS_VACIOS,
+  MAX_VALORES_FILTRO,
   aQueryString,
-  aplicarArea,
-  aplicarServicio,
+  aplicarAreas,
+  aplicarServicios,
   esDocumento,
   leerFicha,
   leerFiltros,
   queryConFicha,
+  soloArea,
+  soloServicio,
   validarParametros,
 } from "@/lib/productividad/filtros";
 
 const sp = (s: string) => new URLSearchParams(s);
 
 describe("leerFiltros (cliente, tolerante)", () => {
-  it("sin parámetros: mensual y sin filtros", () => {
+  it("sin parámetros: mensual y sin filtros (listas vacías = todos)", () => {
     expect(leerFiltros(sp(""))).toEqual(FILTROS_VACIOS);
-    expect(FILTROS_VACIOS.granularidad).toBe("mensual");
+    expect(FILTROS_VACIOS).toMatchObject({ granularidad: "mensual", areas: [], servicios: [], profesionales: [] });
   });
 
   it("lee todos los filtros y recorta espacios", () => {
     expect(
       leerFiltros(sp("granularidad=semanal&periodo=2026-10-05&area=Salud%20oral&servicio=%20171%20&profesional=123"))
-    ).toEqual({ granularidad: "semanal", periodo: "2026-10-05", area: "Salud oral", servicio: "171", profesional: "123" });
+    ).toEqual({
+      granularidad: "semanal",
+      periodo: "2026-10-05",
+      areas: ["Salud oral"],
+      servicios: ["171"],
+      profesionales: ["123"],
+    });
   });
 
-  it("una granularidad desconocida vuelve a mensual y los vacíos son null", () => {
+  it("varios valores por filtro con el parámetro repetido, sin duplicados", () => {
+    expect(leerFiltros(sp("area=Salud%20oral&area=Nutrici%C3%B3n&servicio=152&servicio=778&servicio=152"))).toMatchObject({
+      areas: ["Salud oral", "Nutrición"],
+      servicios: ["152", "778"],
+    });
+  });
+
+  it("una granularidad desconocida vuelve a mensual y los vacíos se ignoran", () => {
     expect(leerFiltros(sp("granularidad=anual&area="))).toEqual(FILTROS_VACIOS);
   });
 });
@@ -34,40 +50,71 @@ describe("aQueryString", () => {
     expect(aQueryString(FILTROS_VACIOS)).toBe("");
   });
 
+  it("repite el parámetro por cada valor", () => {
+    expect(aQueryString({ ...FILTROS_VACIOS, servicios: ["152", "778"] })).toBe("servicio=152&servicio=778");
+  });
+
   it("es inverso de leerFiltros", () => {
-    const f = { granularidad: "semanal" as const, periodo: "2026-10-05", area: "Enfermería", servicio: "11", profesional: "99" };
+    const f = {
+      granularidad: "semanal" as const,
+      periodo: "2026-10-05",
+      areas: ["Enfermería", "Salud oral"],
+      servicios: ["11"],
+      profesionales: ["99", "100"],
+    };
     expect(leerFiltros(sp(aQueryString(f)))).toEqual(f);
   });
 });
 
-describe("aplicarArea / aplicarServicio (coherencia área–servicio)", () => {
+describe("coherencia área–servicio", () => {
   const servicios = [
     { codigo: "11", nombre: "CONSULTA", area: "Medicina general" },
     { codigo: "152", nombre: "ODONTOLOGIA", area: "Salud oral" },
+    { codigo: "300", nombre: "NUTRICION", area: "Nutrición" },
   ];
 
-  it("elegir un servicio fija también su área", () => {
-    expect(aplicarServicio(FILTROS_VACIOS, "152", servicios)).toMatchObject({ servicio: "152", area: "Salud oral" });
+  describe("aplicarAreas (casillas)", () => {
+    it("quitar un área descarta sus servicios y conserva los de las otras", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Salud oral", "Nutrición"], servicios: ["152", "300"] };
+      expect(aplicarAreas(f, ["Nutrición"], servicios)).toMatchObject({ areas: ["Nutrición"], servicios: ["300"] });
+    });
+
+    it("agregar un área conserva los servicios elegidos", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Salud oral"], servicios: ["152"] };
+      expect(aplicarAreas(f, ["Salud oral", "Nutrición"], servicios)).toMatchObject({ servicios: ["152"] });
+    });
+
+    it("sin áreas (todas) conserva los servicios", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Salud oral"], servicios: ["152"] };
+      expect(aplicarAreas(f, [], servicios)).toMatchObject({ areas: [], servicios: ["152"] });
+    });
   });
 
-  it("quitar el servicio conserva el área", () => {
-    const f = { ...FILTROS_VACIOS, area: "Salud oral", servicio: "152" };
-    expect(aplicarServicio(f, null, servicios)).toMatchObject({ servicio: null, area: "Salud oral" });
+  it("aplicarServicios (casillas) no cambia las áreas", () => {
+    const f = { ...FILTROS_VACIOS, areas: ["Salud oral"] };
+    expect(aplicarServicios(f, ["152"])).toMatchObject({ areas: ["Salud oral"], servicios: ["152"] });
   });
 
-  it("cambiar de área quita un servicio de otra área", () => {
-    const f = { ...FILTROS_VACIOS, area: "Salud oral", servicio: "152" };
-    expect(aplicarArea(f, "Medicina general", servicios)).toMatchObject({ area: "Medicina general", servicio: null });
-  });
+  describe("clic en un gráfico: reemplaza la selección", () => {
+    it("soloArea deja solo esa área y descarta servicios de otras", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Salud oral", "Nutrición"], servicios: ["152", "300"] };
+      expect(soloArea(f, "Nutrición", servicios)).toMatchObject({ areas: ["Nutrición"], servicios: ["300"] });
+    });
 
-  it("quitar el área quita el servicio", () => {
-    const f = { ...FILTROS_VACIOS, area: "Salud oral", servicio: "152" };
-    expect(aplicarArea(f, null, servicios)).toMatchObject({ area: null, servicio: null });
-  });
+    it("soloArea(null) vuelve a todas las áreas y quita los servicios", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Salud oral"], servicios: ["152"] };
+      expect(soloArea(f, null, servicios)).toMatchObject({ areas: [], servicios: [] });
+    });
 
-  it("re-elegir la misma área conserva el servicio", () => {
-    const f = { ...FILTROS_VACIOS, area: "Salud oral", servicio: "152" };
-    expect(aplicarArea(f, "Salud oral", servicios)).toMatchObject({ area: "Salud oral", servicio: "152" });
+    it("soloServicio deja solo ese servicio y fija su área", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Nutrición"], servicios: ["300"] };
+      expect(soloServicio(f, "152", servicios)).toMatchObject({ areas: ["Salud oral"], servicios: ["152"] });
+    });
+
+    it("soloServicio(null) quita los servicios y conserva las áreas", () => {
+      const f = { ...FILTROS_VACIOS, areas: ["Salud oral"], servicios: ["152"] };
+      expect(soloServicio(f, null, servicios)).toMatchObject({ areas: ["Salud oral"], servicios: [] });
+    });
   });
 });
 
@@ -80,7 +127,23 @@ describe("validarParametros (API, estricto)", () => {
 
   it("acepta una combinación válida", () => {
     expect(validarParametros(sp("periodo=202610&area=Salud%20oral&servicio=152&profesional=1053"), areas)).toEqual({
-      filtros: { granularidad: "mensual", periodo: "202610", area: "Salud oral", servicio: "152", profesional: "1053" },
+      filtros: { granularidad: "mensual", periodo: "202610", areas: ["Salud oral"], servicios: ["152"], profesionales: ["1053"] },
+    });
+  });
+
+  it("acepta varios valores en área, servicio y profesional", () => {
+    const r = validarParametros(
+      sp("area=Salud%20oral&area=Medicina%20general&servicio=152&servicio=11&profesional=1&profesional=2"),
+      areas
+    );
+    expect(r).toEqual({
+      filtros: {
+        granularidad: "mensual",
+        periodo: null,
+        areas: ["Salud oral", "Medicina general"],
+        servicios: ["152", "11"],
+        profesionales: ["1", "2"],
+      },
     });
   });
 
@@ -91,11 +154,14 @@ describe("validarParametros (API, estricto)", () => {
     ["periodo semanal con formato de mes", "granularidad=semanal&periodo=202610"],
     ["periodo semanal con fecha imposible", "granularidad=semanal&periodo=2026-02-30"],
     ["área que no está en el catálogo", "area=Cardiolog%C3%ADa"],
+    ["un área válida y otra que no", "area=Salud%20oral&area=Cardiolog%C3%ADa"],
     ["servicio con caracteres no válidos", "servicio=1%20OR%201%3D1"],
     ["servicio demasiado largo", `servicio=${"9".repeat(21)}`],
     ["profesional con letras", "profesional=12a4"],
     ["profesional demasiado largo", `profesional=${"1".repeat(16)}`],
-    ["parámetro repetido", "area=Salud%20oral&area=Medicina%20general"],
+    ["periodo repetido", "periodo=202610&periodo=202609"],
+    ["granularidad repetida", "granularidad=mensual&granularidad=semanal"],
+    ["demasiados valores en un filtro", Array.from({ length: MAX_VALORES_FILTRO + 1 }, (_, i) => `servicio=${i}`).join("&")],
   ])("rechaza %s", (_caso, qs) => {
     const r = validarParametros(sp(qs), areas);
     expect(r).toHaveProperty("error");
@@ -117,7 +183,7 @@ describe("ficha del profesional en la URL", () => {
   });
 
   it("queryConFicha: los filtros activos más la ficha (o sin ella)", () => {
-    const f = { ...FILTROS_VACIOS, area: "Salud oral" };
+    const f = { ...FILTROS_VACIOS, areas: ["Salud oral"] };
     expect(queryConFicha(f, "1053")).toBe("area=Salud+oral&ficha=1053");
     expect(queryConFicha(f, null)).toBe("area=Salud+oral");
     expect(queryConFicha(FILTROS_VACIOS, "7")).toBe("ficha=7");

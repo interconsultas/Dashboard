@@ -179,6 +179,14 @@ const porAsignadas = (a: ResumenProfesional, b: ResumenProfesional) => b.asignad
 /* ── Informe: lo que se ve ─────────────────────── */
 
 /** "Exportar lo que ves": el tablero de productividad con los filtros activos. */
+/** Valores de un filtro múltiple para el encabezado del informe: los primeros y "y N más". */
+export const MAX_VALORES_INFORME = 5;
+export function listaFiltro(valores: readonly string[], todos: string): string {
+  if (valores.length === 0) return todos;
+  if (valores.length <= MAX_VALORES_INFORME) return valores.join(", ");
+  return `${valores.slice(0, MAX_VALORES_INFORME).join(", ")} y ${valores.length - MAX_VALORES_INFORME} más`;
+}
+
 export function informeVista(
   datos: RespuestaProductividad,
   filtros: FiltrosProductividad,
@@ -186,8 +194,14 @@ export function informeVista(
 ): ModeloInforme {
   const periodo = periodoDe(datos, datos.periodo);
   const anterior = periodoDe(datos, datos.kpis.periodo_anterior);
-  const servicio = datos.opciones.servicios.find((s) => s.codigo === filtros.servicio);
-  const profesional = datos.opciones.profesionales.find((p) => p.documento === filtros.profesional);
+  const servicios = filtros.servicios.map((c) => {
+    const s = datos.opciones.servicios.find((x) => x.codigo === c);
+    return `${s?.nombre ?? "Servicio"} (${c})`;
+  });
+  const profesionales = filtros.profesionales.map((d) => {
+    const p = datos.opciones.profesionales.find((x) => x.documento === d);
+    return `${p?.nombre ?? "Profesional"} (CC ${d})`;
+  });
 
   return {
     tipo: "vista",
@@ -198,12 +212,9 @@ export function informeVista(
     filtros: [
       { etiqueta: "Granularidad", valor: datos.granularidad === "mensual" ? "Mensual" : "Semanal" },
       { etiqueta: "Periodo", valor: periodo?.etiqueta_larga ?? "Sin cargas" },
-      { etiqueta: "Área", valor: filtros.area ?? "Todas" },
-      { etiqueta: "Servicio", valor: filtros.servicio ? `${servicio?.nombre ?? "Servicio"} (${filtros.servicio})` : "Todos" },
-      {
-        etiqueta: "Profesional",
-        valor: filtros.profesional ? `${profesional?.nombre ?? "Profesional"} (CC ${filtros.profesional})` : "Todos",
-      },
+      { etiqueta: "Área", valor: listaFiltro(filtros.areas, "Todas") },
+      { etiqueta: "Servicio", valor: listaFiltro(servicios, "Todos") },
+      { etiqueta: "Profesional", valor: listaFiltro(profesionales, "Todos") },
     ],
     generado: fmtGenerado(generado),
     archivo: periodo ? nombreArchivo("Productividad", periodo.etiqueta_larga) : "Productividad",

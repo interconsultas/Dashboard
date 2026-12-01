@@ -1,4 +1,4 @@
-import { informeFicha, informeMensual, informeVista, nombreArchivo } from "@/lib/informes/construir";
+import { informeFicha, informeMensual, informeVista, listaFiltro, nombreArchivo } from "@/lib/informes/construir";
 import type { TablaInforme } from "@/lib/informes/modelo";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
 import { ALERTAS, FICHA, PRODUCTIVIDAD } from "@/test-utils/informes";
@@ -44,7 +44,7 @@ describe("informeVista", () => {
   it("nombra los filtros activos con sus etiquetas", () => {
     const filtrada = informeVista(
       PRODUCTIVIDAD,
-      { ...FILTROS_VACIOS, area: "Salud oral", servicio: "22", profesional: "1053" },
+      { ...FILTROS_VACIOS, areas: ["Salud oral"], servicios: ["22"], profesionales: ["1053"] },
       GENERADO
     );
     expect(filtrada.filtros.slice(2)).toEqual([
@@ -52,6 +52,24 @@ describe("informeVista", () => {
       { etiqueta: "Servicio", valor: "HIGIENE (22)" },
       { etiqueta: "Profesional", valor: "PROFESIONAL A (CC 1053)" },
     ]);
+  });
+
+  it("con varios valores por filtro los lista separados por coma", () => {
+    const filtrada = informeVista(
+      PRODUCTIVIDAD,
+      { ...FILTROS_VACIOS, areas: ["Salud oral", "Medicina general"], servicios: ["22", "11"] },
+      GENERADO
+    );
+    expect(filtrada.filtros.slice(2, 4)).toEqual([
+      { etiqueta: "Área", valor: "Salud oral, Medicina general" },
+      { etiqueta: "Servicio", valor: "HIGIENE (22), CONSULTA (11)" },
+    ]);
+  });
+
+  it("listaFiltro: muestra los primeros y resume el resto", () => {
+    expect(listaFiltro([], "Todas")).toBe("Todas");
+    expect(listaFiltro(["A", "B"], "Todas")).toBe("A, B");
+    expect(listaFiltro(["A", "B", "C", "D", "E", "F", "G"], "Todas")).toBe("A, B, C, D, E y 2 más");
   });
 
   it("calcula los indicadores del periodo contra el anterior; los % como fórmula", () => {
