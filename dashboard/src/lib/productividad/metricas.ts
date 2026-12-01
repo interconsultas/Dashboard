@@ -5,8 +5,7 @@
  * Las fórmulas replican las del Excel de seguimiento del cliente.
  */
 
-/** Meta institucional de inasistencia: un dígito (menos del 10 %). */
-export const META_INASISTENCIA = 0.1;
+// La meta de inasistencia es configurable por año: lib/metas/indicadores (#67).
 
 export const CLAVES_METRICAS = [
   "creadas",

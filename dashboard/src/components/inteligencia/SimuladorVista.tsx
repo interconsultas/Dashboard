@@ -16,7 +16,7 @@ import {
   baseDesdeIndicadores,
   limitesPalancas,
   normalizarPalancas,
-  OBJETIVO_META_INASISTENCIA,
+  objetivoMetaInasistencia,
   palancasBase,
   resultadoBase,
   resumenEscenario,
@@ -25,7 +25,6 @@ import {
   type Palancas,
 } from "@/lib/inteligencia/simulador";
 import { aQueryString } from "@/lib/productividad/filtros";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
 import type { Granularidad } from "@/lib/productividad/periodos";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { usePuedeVer } from "@/components/layout/RolContext";
@@ -155,7 +154,7 @@ export function SimuladorVista() {
 
   /* ── Modelo ── */
 
-  const base = data ? baseDesdeIndicadores(data.kpis.actual, data.profesionales.con_agenda) : null;
+  const base = data ? baseDesdeIndicadores(data.kpis.actual, data.profesionales.con_agenda, data.meta_inasistencia) : null;
   const modelo = useMemo(() => {
     if (!base) return null;
     const real = palancasBase(base);
@@ -263,9 +262,10 @@ export function SimuladorVista() {
             real={modelo.real}
             limites={modelo.limites}
             profesionalesBase={base.profesionales}
+            meta={base.meta}
             onCambiar={(clave, valor) => fijarPalancas({ [clave]: valor })}
             onRestablecer={onRestablecer}
-            onLlevarMeta={() => fijarPalancas({ pctInasistencia: OBJETIVO_META_INASISTENCIA })}
+            onLlevarMeta={() => fijarPalancas({ pctInasistencia: objetivoMetaInasistencia(base.meta) })}
           />
         </div>
         <div className="lg:col-span-8 min-w-0">

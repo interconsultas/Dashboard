@@ -22,6 +22,7 @@
  * descendente; Nuevo y Empeora suman un 10 % al puntaje, así desempatan
  * impactos cercanos sin saltar diferencias grandes. Máximo MAX_PRIORIDADES.
  */
+import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
 import { aQueryString } from "@/lib/productividad/filtros";
 import type { Granularidad } from "@/lib/productividad/periodos";
 import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
@@ -92,7 +93,9 @@ export interface EntradaPrioridades {
 
 /** Oferta promedio por profesional del periodo (definición del simulador). */
 export function ofertaPromedioPorProfesional(ofertadas: number, profesionales: number): number | null {
-  return resultadoBase({ ofertadas, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales }).oferta_por_profesional;
+  // La meta no interviene en la oferta por profesional
+  return resultadoBase({ ofertadas, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales, meta: META_INASISTENCIA_POR_DEFECTO })
+    .oferta_por_profesional;
 }
 
 /**

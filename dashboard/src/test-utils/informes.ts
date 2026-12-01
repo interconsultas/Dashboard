@@ -22,6 +22,7 @@ export const PRODUCTIVIDAD: RespuestaProductividad = {
     semanal: [],
   },
   periodo: "202610",
+  meta_inasistencia: 0.1,
   opciones: {
     areas: ["Medicina general", "Salud oral"],
     colores_area: { "Medicina general": "#2A5299", "Salud oral": "#7DB33F" },
@@ -73,6 +74,7 @@ export const FICHA: RespuestaFichaProfesional = {
   area_principal: "Salud oral",
   granularidad: "mensual",
   periodo: "202610",
+  meta_inasistencia: 0.1,
   etiqueta_periodo: "Octubre 2026",
   actual: SO,
   institucion: { pct_inasistencia: 0.15 },

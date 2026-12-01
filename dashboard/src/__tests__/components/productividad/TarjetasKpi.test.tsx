@@ -19,7 +19,7 @@ function tile(nombre: string) {
 
 describe("TarjetasKpi", () => {
   beforeEach(() => {
-    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={RESPUESTA.profesionales} etiquetaAnterior="Sep" />);
+    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={RESPUESTA.profesionales} etiquetaAnterior="Sep" meta={0.1} />);
   });
 
   it("muestra los seis indicadores con el número como valor principal", () => {
@@ -97,7 +97,7 @@ describe("TarjetasKpi — top positivo", () => {
 
   it("el texto de destacados filtra el tablero por esos profesionales", () => {
     const onFiltrar = jest.fn();
-    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={profesionales} etiquetaAnterior="Sep" onFiltrarProfesionales={onFiltrar} />);
+    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={profesionales} etiquetaAnterior="Sep" meta={0.1} onFiltrarProfesionales={onFiltrar} />);
     fireEvent.click(within(tile("Profesionales con agenda")).getByRole("button", { name: /2 en meta/ }));
     expect(onFiltrar).toHaveBeenCalledWith(["1", "3"]);
   });
@@ -107,12 +107,21 @@ describe("TarjetasKpi — top positivo", () => {
       <TarjetasKpi
         kpis={RESPUESTA.kpis}
         profesionales={{ con_agenda: 1, destacados: 0, lista: [prof("2", 80, 40)] }}
-        etiquetaAnterior="Sep"
+        etiquetaAnterior="Sep" meta={0.1}
         onFiltrarProfesionales={jest.fn()}
       />
     );
     expect(within(tile("Profesionales con agenda")).queryByRole("button")).not.toBeInTheDocument();
     expect(within(tile("Profesionales con agenda")).getByText(/0 en meta/)).toBeInTheDocument();
+  });
+});
+
+describe("TarjetasKpi — meta del año", () => {
+  it("evalúa la inasistencia y los textos con la meta que recibe", () => {
+    // 21,2 % de inasistencia: sobre una meta de 10 %, en meta si la meta es 25 %
+    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={RESPUESTA.profesionales} etiquetaAnterior="Sep" meta={0.25} />);
+    expect(within(tile("Citas inasistidas")).getByText(/En meta \(menos del 25 %\)/).closest("[data-tono]")).toHaveAttribute("data-tono", "bien");
+    expect(within(tile("Profesionales con agenda")).getByText(/en meta \(< 25 %\)/)).toBeInTheDocument();
   });
 });
 
@@ -124,6 +133,7 @@ describe("TarjetasKpi — casos borde", () => {
         kpis={{ actual, anterior: null, periodo_anterior: null, serie: [{ clave: "1", etiqueta: "Oct", ...actual }] }}
         profesionales={{ con_agenda: 0, destacados: 0, lista: [] }}
         etiquetaAnterior={null}
+        meta={0.1}
       />
     );
     expect(within(tile("Citas inasistidas")).getByText(/En meta/).closest("[data-tono]")).toHaveAttribute("data-tono", "bien");

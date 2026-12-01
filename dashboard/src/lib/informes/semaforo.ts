@@ -4,7 +4,6 @@
  * condicional) y el PDF (celda coloreada con su etiqueta en texto).
  */
 import { COLORES } from "@/lib/tema/tokens";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
 
 export interface BandaInasistencia {
   /** Múltiplos de la meta: [desde, hasta). null = sin límite. */
@@ -23,14 +22,14 @@ export const BANDAS_INASISTENCIA: readonly BandaInasistencia[] = [
 ];
 
 /** Umbral de la banda como razón, redondeado como en las reglas del Excel (0,15 y no 0,15000000000000002). */
-export const umbralInasistencia = (multiplo: number) => Number((META_INASISTENCIA * multiplo).toFixed(4));
+export const umbralInasistencia = (multiplo: number, meta: number) => Number((meta * multiplo).toFixed(4));
 
-/** Banda del valor (razón 0–1); null sin valor. */
-export function bandaInasistencia(valor: number | null): BandaInasistencia | null {
+/** Banda del valor (razón 0–1) contra la meta del año; null sin valor. */
+export function bandaInasistencia(valor: number | null, meta: number): BandaInasistencia | null {
   if (valor === null || !Number.isFinite(valor)) return null;
   return (
     BANDAS_INASISTENCIA.find(
-      (b) => (b.desde === null || valor >= umbralInasistencia(b.desde)) && (b.hasta === null || valor < umbralInasistencia(b.hasta))
+      (b) => (b.desde === null || valor >= umbralInasistencia(b.desde, meta)) && (b.hasta === null || valor < umbralInasistencia(b.hasta, meta))
     ) ?? null
   );
 }

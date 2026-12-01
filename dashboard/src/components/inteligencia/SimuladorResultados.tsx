@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Grafico } from "@/components/productividad/Grafico";
 import { opcionesComparacion } from "@/lib/inteligencia/graficaSimulador";
 import { compararEscenario, type Diferencia, type MetricaComparada, type ResultadoSimulador } from "@/lib/inteligencia/simulador";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
+import { pctMeta } from "@/lib/metas/indicadores";
 import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 
 interface Props {
@@ -102,7 +102,7 @@ function TarjetaMeta({ base, escenario }: { base: ResultadoSimulador; escenario:
   return (
     <div role="group" aria-label="Meta de inasistencia" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-3 text-xs space-y-1.5">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-tinta-3">
-        Meta de inasistencia ({META_INASISTENCIA * 100} %)
+        Meta de inasistencia ({pctMeta(base.meta)} %)
       </p>
       {fila("Actual", base)}
       {fila("Escenario", escenario)}

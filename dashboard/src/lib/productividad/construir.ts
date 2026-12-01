@@ -24,6 +24,7 @@ import {
 } from "./metricas";
 import { claveCarga, etiquetaCarga, etiquetaLargaCarga, type Granularidad, type RangoCarga } from "./periodos";
 import { documentosDestacados } from "./profesionales";
+import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
 import type {
   CeldaCalor,
   NodoArea,
@@ -71,6 +72,8 @@ export interface EntradaProductividad {
   areas: string[];
   /** Color guardado de cada área (areas_servicio.color); las que no tienen, gris. */
   colores?: Record<string, string>;
+  /** Meta de inasistencia del año del periodo seleccionado (lib/metas); por defecto 10 %. */
+  metaInasistencia?: number;
   servicios: OpcionServicio[];
   filas: FilaServicioBD[];
   profesionales: FilaProfesionalBD[];
@@ -227,8 +230,10 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
   const semanales = cargasDe(e.cargas, "semanal");
   const cargas = f.granularidad === "mensual" ? mensuales : semanales;
 
+  const meta = e.metaInasistencia ?? META_INASISTENCIA_POR_DEFECTO;
   const base = {
     granularidad: f.granularidad,
+    meta_inasistencia: meta,
     periodos: { mensual: mensuales.map(periodoCarga), semanal: semanales.map(periodoCarga) },
   };
   const opcionesBase = { areas: [...areas], colores_area: { ...(e.colores ?? {}) }, servicios: [...servicios] };
@@ -290,7 +295,7 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
     },
     profesionales: {
       con_agenda: lista.length,
-      destacados: documentosDestacados(lista).length,
+      destacados: documentosDestacados(lista, meta).length,
       lista,
     },
   };

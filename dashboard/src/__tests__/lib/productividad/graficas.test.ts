@@ -24,7 +24,7 @@ function punto(clave: string, asignadas: number, inasistidas: number): PuntoSeri
 const SERIE = [punto("202608", 100, 10), punto("202609", 0, 0), punto("202610", 200, 30)];
 
 describe("opcionesTendencia", () => {
-  const o: any = opcionesTendencia(SERIE, "202610");
+  const o: any = opcionesTendencia(SERIE, "202610", 0.1);
 
   it("grafica el % de inasistencia en puntos porcentuales y deja hueco sin datos", () => {
     expect(o.series[0].data).toEqual([10, null, 15]);
@@ -35,6 +35,12 @@ describe("opcionesTendencia", () => {
     expect(o.series[0].markLine.data).toEqual([{ yAxis: 10 }]);
     expect(o.series[0].markLine.label.formatter).toBe("Meta 10 %");
     expect(o.series[0].markLine.lineStyle.type).toBe("dashed");
+  });
+
+  it("la línea de meta usa la meta del año que recibe", () => {
+    const m: any = opcionesTendencia(SERIE, "202610", 0.085);
+    expect(m.series[0].markLine.data).toEqual([{ yAxis: 8.5 }]);
+    expect(m.series[0].markLine.label.formatter).toBe("Meta 8,5 %");
   });
 
   it("el zoom es solo con la barra (no captura la rueda ni el trackpad) y etiqueta solo el periodo seleccionado", () => {
@@ -288,7 +294,7 @@ describe("opcionesServiciosFicha", () => {
 
 describe("opcionesTendenciaFicha", () => {
   it("la tendencia del profesional sin zoom y con la meta", () => {
-    const o: any = opcionesTendenciaFicha(SERIE, "202610");
+    const o: any = opcionesTendenciaFicha(SERIE, "202610", 0.1);
     expect(o.dataZoom).toBeUndefined();
     expect(o.series[0].data).toEqual([10, null, 15]);
     expect(o.series[0].markLine.data).toEqual([{ yAxis: 10 }]);

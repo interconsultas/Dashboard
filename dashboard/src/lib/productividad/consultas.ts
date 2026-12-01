@@ -4,6 +4,7 @@
  * filtros llegan ya validados (ver ./filtros validarParametros).
  */
 import { query } from "@/lib/db";
+import { metaInasistenciaDe } from "@/lib/metas/consultas";
 import { getCached, setCache } from "@/lib/cache";
 import type { FiltrosProductividad, OpcionServicio } from "./filtros";
 import { SQL_CARGAS, SQL_PROFESIONALES_CARGA, SUMAS, conNumeros } from "./sql";
@@ -80,6 +81,7 @@ export async function consultarProductividad(
   ]);
 
   const carga = resolverCarga(cargas, filtros.granularidad, filtros.periodo);
+  const meta = await metaInasistenciaDe(carga?.periodo ?? null);
 
   // Profesionales × servicio de la carga seleccionada, con su área principal
   const profesionalesR =
@@ -97,6 +99,7 @@ export async function consultarProductividad(
     cargas,
     areas: [...areas],
     colores,
+    metaInasistencia: meta.valor,
     servicios: serviciosR,
     filas: filasR.map(conNumeros),
     profesionales: profesionalesR.map(conNumeros),
@@ -134,6 +137,7 @@ export async function consultarFicha(
   if (filasR.length === 0) return null;
 
   const carga = resolverCarga(cargas, filtros.granularidad, filtros.periodo);
+  const meta = await metaInasistenciaDe(carga?.periodo ?? null);
   const paresR =
     carga === null
       ? []
@@ -150,6 +154,7 @@ export async function consultarFicha(
     cargas,
     filas: filasR.map(conNumeros),
     pares: paresR.map(conNumeros),
+    metaInasistencia: meta.valor,
   });
   if (result !== null) setCache(cacheStr, result, CACHE_TTL_MS);
   return result;

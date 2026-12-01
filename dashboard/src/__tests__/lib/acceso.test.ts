@@ -335,6 +335,8 @@ describe("PERMISOS_API", () => {
       ["/api/inteligencia/reglas", "PUT", ["admin"]],
       ["/api/admin/metas", "GET", ["admin", "direccion_medica"]],
       ["/api/admin/metas", "PUT", ["admin"]],
+      ["/api/admin/metas/indicadores", "GET", ["admin", "direccion_medica"]],
+      ["/api/admin/metas/indicadores", "PUT", ["admin"]],
       ["/api/admin/metas/programas", "GET", ["admin", "direccion_medica"]],
       ["/api/admin/metas/programas", "PUT", ["admin"]],
       ["/api/admin/medicos", "GET", ["admin", "direccion_medica"]],

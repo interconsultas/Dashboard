@@ -159,6 +159,14 @@ describe("construirProductividad — KPIs", () => {
     expect(soloUno.profesionales.lista[0]).toMatchObject({ documento: "2", asignadas: 80, inasistidas: 31 });
   });
 
+  it("los destacados se cuentan con la meta del año y la respuesta la informa", () => {
+    // Profesional 1: 10 de 110 asignadas = 9,1 % → destacado con 10 %, no con 5 %
+    expect(construirProductividad(entrada()).profesionales.destacados).toBe(1);
+    const exigente = construirProductividad(entrada({}, { metaInasistencia: 0.05 }));
+    expect(exigente.profesionales.destacados).toBe(0);
+    expect(exigente.meta_inasistencia).toBe(0.05);
+  });
+
   it("varias áreas, servicios o profesionales: suma la combinación elegida", () => {
     expect(construirProductividad(entrada({ areas: [ENF, SO] })).profesionales.con_agenda).toBe(2);
     expect(construirProductividad(entrada({ servicios: ["11", "300"] })).profesionales.con_agenda).toBe(3);

@@ -7,21 +7,22 @@ import {
   simular,
   compararEscenario,
   resumenEscenario,
+  objetivoMetaInasistencia,
   type BaseSimulador,
 } from "@/lib/inteligencia/simulador";
 import { indicadores, metricasVacias } from "@/lib/productividad/metricas";
 
 /** O = A + D, como en el informe de Agenda Web. */
-const BASE: BaseSimulador = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10 };
+const BASE: BaseSimulador = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10, meta: 0.1 };
 
 describe("baseDesdeIndicadores", () => {
   it("toma los totales del periodo y los profesionales con agenda", () => {
     const ind = indicadores({ ...metricasVacias(), ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180 });
-    expect(baseDesdeIndicadores(ind, 10)).toEqual(BASE);
+    expect(baseDesdeIndicadores(ind, 10, 0.1)).toEqual(BASE);
   });
 
   it("sin indicadores devuelve null", () => {
-    expect(baseDesdeIndicadores(null, 10)).toBeNull();
+    expect(baseDesdeIndicadores(null, 10, 0.1)).toBeNull();
   });
 });
 
@@ -31,7 +32,7 @@ describe("palancasBase y límites", () => {
   });
 
   it("sin ofertadas ni asignadas los porcentajes base son 0", () => {
-    const vacia = { ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0 };
+    const vacia = { ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0, meta: 0.1 };
     expect(palancasBase(vacia)).toEqual({ deltaProfesionales: 0, deltaOferta: 0, pctDisponibilidad: 0, pctInasistencia: 0 });
   });
 
@@ -66,6 +67,7 @@ describe("palancasBase y límites", () => {
 describe("resultadoBase", () => {
   it("calcula atendidas, perdidas, equivalentes y la meta", () => {
     expect(resultadoBase(BASE)).toEqual({
+      meta: 0.1,
       profesionales: 10,
       ofertadas: 1000,
       asignadas: 900,
@@ -83,7 +85,7 @@ describe("resultadoBase", () => {
   });
 
   it("protege las divisiones por cero", () => {
-    const r = resultadoBase({ ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0 });
+    const r = resultadoBase({ ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0, meta: 0.1 });
     expect(r.pct_inasistencia).toBeNull();
     expect(r.pct_disponibilidad).toBeNull();
     expect(r.oferta_por_profesional).toBeNull();
@@ -99,7 +101,7 @@ describe("simular", () => {
   });
 
   it("con porcentajes reales no redondos también reproduce la base", () => {
-    const real = { ofertadas: 63616, disponibles: 6749, asignadas: 56867, inasistidas: 9739, profesionales: 174 };
+    const real = { ofertadas: 63616, disponibles: 6749, asignadas: 56867, inasistidas: 9739, profesionales: 174, meta: 0.1 };
     expect(simular(real, palancasBase(real))).toEqual(resultadoBase(real));
   });
 
@@ -175,7 +177,7 @@ describe("compararEscenario", () => {
   });
 
   it("sin base el % de cambio es null", () => {
-    const vacia = resultadoBase({ ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0 });
+    const vacia = resultadoBase({ ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0, meta: 0.1 });
     expect(compararEscenario(vacia, vacia).ofertadas.delta_pct).toBeNull();
   });
 });
@@ -199,5 +201,18 @@ describe("resumenEscenario", () => {
     const p = { ...palancasBase(BASE), deltaProfesionales: -1, deltaOferta: 0.1 };
     const texto = resumenEscenario(resultadoBase(BASE), simular(BASE, p), p, palancasBase(BASE));
     expect(texto).toMatch(/^Con 1 profesional menos y 10 % más de oferta por profesional, /);
+  });
+});
+
+describe("meta del año en el simulador", () => {
+  it("«Llevar a la meta» apunta justo bajo la meta del año", () => {
+    expect(objetivoMetaInasistencia(0.1)).toBe(0.099);
+    expect(objetivoMetaInasistencia(0.085)).toBe(0.084);
+  });
+
+  it("cumple_meta e inasistencias por evitar usan la meta de la base", () => {
+    // 180 de 900 = 20 %: no cumple con 10 %, cumple con 25 %
+    expect(resultadoBase(BASE)).toMatchObject({ meta: 0.1, cumple_meta: false });
+    expect(resultadoBase({ ...BASE, meta: 0.25 })).toMatchObject({ meta: 0.25, cumple_meta: true, inasistencias_a_evitar: 0 });
   });
 });

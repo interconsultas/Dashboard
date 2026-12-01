@@ -6,7 +6,7 @@
 import { Document, Text, View } from "@react-pdf/renderer";
 import type { ContenidoPdf } from "@/lib/informes/documentosPdf";
 import type { GraficaPdf } from "@/lib/informes/graficas";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
+import { pctMeta } from "@/lib/metas/indicadores";
 import { Aviso, Grafica, Introduccion, Kpis, PaginaInforme, Tabla } from "./Componentes";
 import { s } from "./estilos";
 
@@ -20,7 +20,7 @@ export interface PropsDocumento {
   logo: string;
 }
 
-const AYUDA_TENDENCIA = `% de inasistencia (inasistidas ÷ asignadas) por periodo contra la meta del ${META_INASISTENCIA * 100} %.`;
+const ayudaTendencia = (meta: number) => `% de inasistencia (inasistidas ÷ asignadas) por periodo contra la meta del ${pctMeta(meta)} %.`;
 
 function Documento({ contenido, children }: { contenido: ContenidoPdf; children: React.ReactNode }) {
   return (
@@ -51,7 +51,7 @@ export function DocumentoVista({ contenido, imagenes, logo }: PropsDocumento) {
         <View style={s.graficas} wrap={false}>
           <Grafica
             titulo="Inasistencia por periodo"
-            ayuda={AYUDA_TENDENCIA}
+            ayuda={ayudaTendencia(contenido.meta_inasistencia)}
             imagen={imagenes.tendencia}
             alto={180}
             estilo={{ flex: 3 }}
@@ -93,7 +93,7 @@ export function DocumentoMensual({ contenido, imagenes, logo }: PropsDocumento) 
         <Kpis kpis={contenido.kpis} comparado={encabezado.comparado} />
         <Grafica
           titulo="Inasistencia en los últimos 12 periodos"
-          ayuda={AYUDA_TENDENCIA}
+          ayuda={ayudaTendencia(contenido.meta_inasistencia)}
           imagen={imagenes.tendencia}
           alto={125}
         />
@@ -136,7 +136,7 @@ export function DocumentoFicha({ contenido, imagenes, logo }: PropsDocumento) {
           />
           <Grafica
             titulo="Inasistencia en el tiempo"
-            ayuda={AYUDA_TENDENCIA}
+            ayuda={ayudaTendencia(contenido.meta_inasistencia)}
             imagen={imagenes.tendencia}
             alto={150}
             estilo={{ flex: 1 }}

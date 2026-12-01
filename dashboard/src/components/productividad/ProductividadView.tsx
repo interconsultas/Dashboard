@@ -194,12 +194,13 @@ export default function ProductividadView() {
             kpis={data.kpis}
             profesionales={data.profesionales}
             etiquetaAnterior={etiquetaAnterior}
+            meta={data.meta_inasistencia}
             onFiltrarProfesionales={onProfesionales}
           />
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
             <div className="xl:col-span-8 min-w-0">
-              <GraficaTendencia serie={data.tendencia} seleccionado={data.periodo} onPeriodo={onPeriodo} />
+              <GraficaTendencia serie={data.tendencia} seleccionado={data.periodo} meta={data.meta_inasistencia} onPeriodo={onPeriodo} />
             </div>
             <div className="xl:col-span-4 min-w-0">
               <GraficaEmbudo embudo={data.embudo} periodo={periodoSel?.etiqueta} />

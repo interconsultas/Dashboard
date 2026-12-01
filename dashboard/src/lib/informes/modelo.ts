@@ -63,6 +63,8 @@ export interface SerieInforme {
 
 export interface ModeloInforme {
   tipo: TipoInforme;
+  /** Meta de inasistencia del año del periodo (fracción): umbral del semáforo y de la línea de meta. */
+  meta_inasistencia: number;
   titulo: string;
   subtitulo: string;
   /** Etiqueta larga del periodo ("Octubre 2026"); null sin cargas. */

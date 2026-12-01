@@ -129,8 +129,10 @@ describe("percentilInasistencia", () => {
 });
 
 describe("documentosDestacados", () => {
-  it("50 o más asignadas e inasistencia menor al 10 %", () => {
+  it("50 o más asignadas e inasistencia menor a la meta", () => {
     // 1: 8 % · 2: < 50 asignadas · 3: justo 10 % (no cumple) · 4: 9,5 %
-    expect(documentosDestacados([p("1", 50, 4), p("2", 49, 0), p("3", 100, 10), p("4", 200, 19)])).toEqual(["1", "4"]);
+    expect(documentosDestacados([p("1", 50, 4), p("2", 49, 0), p("3", 100, 10), p("4", 200, 19)], 0.1)).toEqual(["1", "4"]);
+    // Con una meta de 9 % el de 9,5 % ya no cumple
+    expect(documentosDestacados([p("1", 50, 4), p("4", 200, 19)], 0.09)).toEqual(["1"]);
   });
 });

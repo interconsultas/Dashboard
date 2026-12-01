@@ -1,5 +1,4 @@
 import {
-  META_INASISTENCIA,
   indicadores,
   metricasVacias,
   sumarMetricas,
@@ -10,12 +9,6 @@ import {
 function m(parcial: Partial<Metricas>): Metricas {
   return { ...metricasVacias(), ...parcial };
 }
-
-describe("META_INASISTENCIA", () => {
-  it("es el 10 %", () => {
-    expect(META_INASISTENCIA).toBe(0.1);
-  });
-});
 
 describe("sumarMetricas", () => {
   it("suma cada métrica de todas las filas", () => {

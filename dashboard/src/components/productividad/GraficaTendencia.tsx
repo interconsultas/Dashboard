@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import type { EChartsType } from "@/lib/echarts";
 import { opcionesTendencia } from "@/lib/productividad/graficas";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
+import { pctMeta } from "@/lib/metas/indicadores";
 import type { PuntoSerie } from "@/lib/productividad/tipos";
 import { Grafico } from "./Grafico";
 import { Panel, SinDatos } from "./Panel";
@@ -11,11 +11,13 @@ import { Panel, SinDatos } from "./Panel";
 interface Props {
   serie: PuntoSerie[];
   seleccionado: string | null;
+  /** Meta de inasistencia del año del periodo seleccionado (fracción). */
+  meta: number;
   onPeriodo: (clave: string) => void;
 }
 
-export function GraficaTendencia({ serie, seleccionado, onPeriodo }: Props) {
-  const opcion = useMemo(() => opcionesTendencia(serie, seleccionado), [serie, seleccionado]);
+export function GraficaTendencia({ serie, seleccionado, meta, onPeriodo }: Props) {
+  const opcion = useMemo(() => opcionesTendencia(serie, seleccionado, meta), [serie, seleccionado, meta]);
 
   // Los manejadores registrados en ECharts leen siempre la serie vigente
   const actual = useRef({ serie, onPeriodo });
@@ -46,7 +48,7 @@ export function GraficaTendencia({ serie, seleccionado, onPeriodo }: Props) {
   return (
     <Panel
       titulo="Inasistencia por periodo"
-      ayuda={`% de inasistencia (inasistidas ÷ asignadas) contra la meta del ${META_INASISTENCIA * 100} %. Clic en un periodo para filtrar; arrastre abajo para hacer zoom.`}
+      ayuda={`% de inasistencia (inasistidas ÷ asignadas) contra la meta del ${pctMeta(meta)} %. Clic en un periodo para filtrar; arrastre abajo para hacer zoom.`}
     >
       {serie.length === 0 ? (
         <SinDatos>No hay datos para graficar.</SinDatos>

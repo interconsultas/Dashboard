@@ -22,6 +22,8 @@ export interface EncabezadoPdf {
 
 export interface ContenidoPdf {
   tipo: TipoInforme;
+  /** Meta de inasistencia del año (fracción), para los textos del documento. */
+  meta_inasistencia: number;
   encabezado: EncabezadoPdf;
   kpis: KpiPdf[];
   tablas: TablaPdf[];
@@ -49,7 +51,7 @@ export function contenidoPdf(m: ModeloInforme): ContenidoPdf {
   const porId = new Map<string, TablaInforme>(m.tablas.map((t) => [t.id, t]));
   const tablas = TABLAS[m.tipo].flatMap(({ id, titulo, limite }) => {
     const t = porId.get(id);
-    return t ? [prepararTabla(titulo ? { ...t, titulo } : t, { limite })] : [];
+    return t ? [prepararTabla(titulo ? { ...t, titulo } : t, { limite, meta: m.meta_inasistencia })] : [];
   });
 
   return {
@@ -63,7 +65,8 @@ export function contenidoPdf(m: ModeloInforme): ContenidoPdf {
       generado: m.generado,
       archivo: `${m.archivo}.pdf`,
     },
-    kpis: prepararKpis(m.kpis),
+    kpis: prepararKpis(m.kpis, m.meta_inasistencia),
+    meta_inasistencia: m.meta_inasistencia,
     tablas,
     notas: m.notas,
   };

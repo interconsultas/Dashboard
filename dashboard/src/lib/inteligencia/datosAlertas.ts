@@ -8,7 +8,7 @@ import { query } from "@/lib/db";
 import { getCached, setCache } from "@/lib/cache";
 import { SQL_CARGAS } from "@/lib/productividad/sql";
 import { cargasDe, type CargaBD } from "@/lib/productividad/construir";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
+import { metaInasistenciaDe } from "@/lib/metas/consultas";
 import { claveCarga, type Granularidad, type RangoCarga } from "@/lib/productividad/periodos";
 import {
   evaluarAlertas,
@@ -79,12 +79,14 @@ export async function obtenerAlertas(granularidad: Granularidad): Promise<Respue
   const profesionalesDe = (c: RangoCarga | null | undefined) =>
     c ? query<FilaProfesionalPeriodo>(SQL_PROFESIONALES_ALERTA, [granularidad, c.fecha_inicial, c.fecha_final]) : Promise.resolve([]);
 
-  const [areasR, reglas, serviciosR, profesionalesR, profesionalesAnteriorR] = await Promise.all([
+  const [areasR, reglas, serviciosR, profesionalesR, profesionalesAnteriorR, metaVigente] = await Promise.all([
     query<{ nombre: string }>(SQL_AREAS),
     leerReglas(),
     ultima ? query<FilaServicioPeriodo>(SQL_SERIE_SERVICIOS, [granularidad]) : Promise.resolve([]),
     profesionalesDe(ultima),
     profesionalesDe(anterior),
+    // Meta del año del último periodo cargado (lib/metas)
+    metaInasistenciaDe(ultima?.periodo ?? null),
   ]);
 
   const entrada: EntradaAlertas = {
@@ -94,7 +96,7 @@ export async function obtenerAlertas(granularidad: Granularidad): Promise<Respue
     servicios: serviciosR.map(aServicio),
     profesionales: profesionalesR.map(aProfesional),
     reglas,
-    meta: META_INASISTENCIA,
+    meta: metaVigente.valor,
   };
   const resultado = evaluarAlertas(entrada);
 
@@ -114,7 +116,7 @@ export async function obtenerAlertas(granularidad: Granularidad): Promise<Respue
   const respuesta: RespuestaAlertas = {
     ...resultado,
     granularidad,
-    meta: META_INASISTENCIA,
+    meta: metaVigente.valor,
     periodos_cargados: cargas.length,
     min_periodos_proyeccion: MIN_PERIODOS_PROYECCION,
     reglas,

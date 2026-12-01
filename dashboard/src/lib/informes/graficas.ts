@@ -17,14 +17,15 @@ import type {
 } from "@/lib/productividad/tipos";
 
 export type DatosGraficas =
-  | { tipo: "vista"; tendencia: PuntoSerie[]; seleccionado: string | null; embudo: Embudo | null }
-  | { tipo: "mensual"; tendencia: PuntoSerie[]; seleccionado: string | null }
-  | { tipo: "ficha"; tendencia: PuntoSerie[]; seleccionado: string | null; servicios: NodoServicio[] };
+  | { tipo: "vista"; tendencia: PuntoSerie[]; seleccionado: string | null; meta: number; embudo: Embudo | null }
+  | { tipo: "mensual"; tendencia: PuntoSerie[]; seleccionado: string | null; meta: number }
+  | { tipo: "ficha"; tendencia: PuntoSerie[]; seleccionado: string | null; meta: number; servicios: NodoServicio[] };
 
 export const datosGraficasVista = (d: RespuestaProductividad): DatosGraficas => ({
   tipo: "vista",
   tendencia: d.tendencia,
   seleccionado: d.periodo,
+  meta: d.meta_inasistencia,
   embudo: d.embudo,
 });
 
@@ -32,12 +33,14 @@ export const datosGraficasMensual = (d: RespuestaProductividad): DatosGraficas =
   tipo: "mensual",
   tendencia: d.kpis.serie,
   seleccionado: d.periodo,
+  meta: d.meta_inasistencia,
 });
 
 export const datosGraficasFicha = (f: RespuestaFichaProfesional): DatosGraficas => ({
   tipo: "ficha",
   tendencia: f.tendencia,
   seleccionado: f.periodo,
+  meta: f.meta_inasistencia,
   servicios: f.servicios,
 });
 
@@ -62,6 +65,7 @@ const LIENZO_TENDENCIA = { normal: { ancho: 900, alto: 300 }, ancha: { ancho: 13
 function tendencia(
   serie: PuntoSerie[],
   seleccionado: string | null,
+  meta: number,
   enPantalla: string | null,
   lienzo = LIENZO_TENDENCIA.normal
 ): GraficaPdf[] {
@@ -71,7 +75,7 @@ function tendencia(
       id: "tendencia",
       titulo: "Inasistencia por periodo",
       enPantalla,
-      opcion: sinAnimacion(opcionesTendenciaFicha(serie, seleccionado)),
+      opcion: sinAnimacion(opcionesTendenciaFicha(serie, seleccionado, meta)),
       ...lienzo,
     },
   ];
@@ -79,10 +83,10 @@ function tendencia(
 
 /** Gráficas de cada informe, en el orden en que aparecen. */
 export function graficasPdf(d: DatosGraficas): GraficaPdf[] {
-  if (d.tipo === "mensual") return tendencia(d.tendencia, d.seleccionado, null, LIENZO_TENDENCIA.ancha);
+  if (d.tipo === "mensual") return tendencia(d.tendencia, d.seleccionado, d.meta, null, LIENZO_TENDENCIA.ancha);
 
   if (d.tipo === "vista") {
-    const graficas = tendencia(d.tendencia, d.seleccionado, "Tendencia del % de inasistencia");
+    const graficas = tendencia(d.tendencia, d.seleccionado, d.meta, "Tendencia del % de inasistencia");
     if (d.embudo && d.embudo.ofertadas > 0) {
       graficas.push({
         id: "embudo",
@@ -107,5 +111,5 @@ export function graficasPdf(d: DatosGraficas): GraficaPdf[] {
       alto: Math.max(160, d.servicios.length * 38 + 50),
     });
   }
-  return [...graficas, ...tendencia(d.tendencia, d.seleccionado, "Tendencia de inasistencia del profesional")];
+  return [...graficas, ...tendencia(d.tendencia, d.seleccionado, d.meta, "Tendencia de inasistencia del profesional")];
 }

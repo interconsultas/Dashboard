@@ -344,6 +344,7 @@ describe("InteligenciaView › Simulador", () => {
   const ACTUAL = indicadores({ ...metricasVacias(), ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180 });
   const PRODUCTIVIDAD = {
     granularidad: "mensual",
+    meta_inasistencia: 0.1,
     periodos: CONTEXTO.periodos,
     periodo: "202610",
     opciones: {
