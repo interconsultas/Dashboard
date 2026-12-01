@@ -69,16 +69,10 @@ describe("CatalogoAreas", () => {
     expect(JSON.parse(init.body as string)).toEqual({ nombre: "Salud oral", nuevoNombre: "Odontología" });
   });
 
-  it("subir cambia el orden de las áreas editables", async () => {
+  it("no ofrece cambiar el orden de las áreas", () => {
     renderizar();
-    fireEvent.click(within(fila("Salud oral")).getByRole("button", { name: "Subir" }));
-    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    const [, init] = llamada();
-    expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body as string)).toEqual({ orden: ["Salud oral", "Medicina general"] });
-    // La primera no sube y la última editable no baja
-    expect(within(fila("Medicina general")).getByRole("button", { name: "Subir" })).toBeDisabled();
-    expect(within(fila("Salud oral")).getByRole("button", { name: "Bajar" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Subir" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bajar" })).not.toBeInTheDocument();
   });
 
   it("eliminar pide confirmación y solo se permite sin servicios", async () => {

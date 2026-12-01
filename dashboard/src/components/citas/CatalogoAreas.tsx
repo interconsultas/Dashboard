@@ -43,7 +43,7 @@ const muestraCls = "inline-block h-5 w-5 shrink-0 rounded-[5px] border border-bl
 const accionCls = "text-xs font-semibold text-primario hover:underline disabled:text-tinta-3 disabled:no-underline disabled:cursor-not-allowed";
 
 /**
- * Catálogo de áreas de servicio: crear, renombrar, reordenar y eliminar
+ * Catálogo de áreas de servicio: crear, renombrar, cambiar el color y eliminar
  * (solo sin servicios). «Sin clasificar» es protegida y va siempre al final.
  */
 export function CatalogoAreas({ editable, onCambio }: Props) {
@@ -56,7 +56,6 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
   const [error, setError] = useState("");
 
   const areas = data?.areas ?? [];
-  const editables = areas.filter((a) => !a.protegida).map((a) => a.nombre);
 
   async function enviar(url: string, init: RequestInit): Promise<boolean> {
     setError("");
@@ -96,13 +95,6 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
     if (await enviar(API, { method: "PATCH", body: JSON.stringify({ nombre, color }) })) setPintando(null);
   }
 
-  function mover(nombre: string, paso: -1 | 1) {
-    const orden = [...editables];
-    const i = orden.indexOf(nombre);
-    [orden[i], orden[i + paso]] = [orden[i + paso], orden[i]];
-    void enviar(API, { method: "PUT", body: JSON.stringify({ orden }) });
-  }
-
   async function confirmarEliminar() {
     if (!eliminar) return;
     const ok = await enviar(`${API}?nombre=${encodeURIComponent(eliminar.nombre)}`, { method: "DELETE" });
@@ -122,7 +114,6 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
 
       <ul className="divide-y divide-borde">
         {areas.map((a) => {
-          const i = editables.indexOf(a.nombre);
           const enEdicion = renombrando?.nombre === a.nombre;
           return (
             <li key={a.nombre} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
@@ -169,17 +160,6 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
                     </>
                   ) : (
                     <>
-                      <button type="button" className={accionCls} disabled={guardando || i === 0} onClick={() => mover(a.nombre, -1)}>
-                        Subir
-                      </button>
-                      <button
-                        type="button"
-                        className={accionCls}
-                        disabled={guardando || i === editables.length - 1}
-                        onClick={() => mover(a.nombre, 1)}
-                      >
-                        Bajar
-                      </button>
                       <button
                         type="button"
                         className={accionCls}
