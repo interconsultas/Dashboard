@@ -37,8 +37,8 @@ describe("opcionesTendencia", () => {
     expect(o.series[0].markLine.lineStyle.type).toBe("dashed");
   });
 
-  it("tiene zoom deslizante y etiqueta solo el periodo seleccionado", () => {
-    expect(o.dataZoom.map((d: any) => d.type)).toEqual(["slider", "inside"]);
+  it("el zoom es solo con la barra (no captura la rueda ni el trackpad) y etiqueta solo el periodo seleccionado", () => {
+    expect(o.dataZoom.map((d: any) => d.type)).toEqual(["slider"]);
     const fmt = o.series[0].label.formatter;
     expect(fmt({ dataIndex: 2, value: 15 })).toBe("15 %");
     expect(fmt({ dataIndex: 0, value: 10 })).toBe("");
