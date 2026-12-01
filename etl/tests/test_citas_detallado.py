@@ -489,16 +489,16 @@ class TestCargarDetallado:
             {"codigo": "50114", "nombre": "CONSULTA NO PROGRAMADA"},
         ]
 
-    def test_un_servicio_nuevo_recibe_el_area_de_la_regla_y_uno_existente_conserva_la_suya(
+    def test_un_servicio_nuevo_entra_sin_clasificar_y_uno_existente_conserva_su_area(
             self, tmp_path):
         _, _, cur = _cargar(_guardar_texto(tmp_path))
 
         sql = next(s for s, _ in cur.lotes if s.upper().startswith("INSERT INTO SERVICIOS_CITAS"))
         insercion, actualizacion = sql.split("ON CONFLICT")
-        # La regla vive solo en SQL: el área de un servicio nuevo sale de la función,
-        # que cae en «Sin clasificar» si el área de la regla ya no existe (021)
-        assert "area" in insercion
-        assert "area_para_servicio(%(nombre)s)" in insercion
+        # Sin regla de palabras clave: todo servicio nuevo entra en «Sin clasificar»
+        # y el área se asigna en el resultado de la carga
+        assert "'Sin clasificar'" in insercion
+        assert "clasificar_area_servicio" not in sql and "area_para_servicio" not in sql
         # Al actualizar un servicio existente nunca se reclasifica (editada o no)
         assert "area" not in actualizacion
 

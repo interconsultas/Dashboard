@@ -14,16 +14,20 @@ import { PERMISOS_POR_DEFECTO } from "@/lib/acceso";
 import type { AreasServicio } from "@/lib/citas/areas";
 
 const DATOS: AreasServicio = {
-  areas: ["Medicina general", "Salud oral", "Enfermería"],
+  areas: ["Medicina general", "Salud oral", "Enfermería", "Sin clasificar"],
   periodo: 202610,
   servicios: [
     {
       codigo_servicio: "62574", nombre_servicio: "ELECTROCARDIOGRAMA", area: "Medicina general",
-      area_regla: "Enfermería", area_editada: true, ultimo_periodo: 202610, asignadas: 1470,
+      area_editada: true, ultimo_periodo: 202610, asignadas: 1470,
     },
     {
       codigo_servicio: "19", nombre_servicio: "CONSULTA ODONTOLOGICA TRATAMIENTO", area: "Salud oral",
-      area_regla: "Salud oral", area_editada: false, ultimo_periodo: 202610, asignadas: 3312,
+      area_editada: false, ultimo_periodo: 202610, asignadas: 3312,
+    },
+    {
+      codigo_servicio: "990", nombre_servicio: "SERVICIO NUEVO", area: "Sin clasificar",
+      area_editada: false, ultimo_periodo: 202610, asignadas: 12,
     },
   ],
 };
@@ -49,17 +53,16 @@ describe("/admin/citas/areas", () => {
     expect(within(screen.getByRole("navigation", { name: "Ruta" })).getByRole("link", { name: "Citas" })).toHaveAttribute("href", "/admin/citas");
   });
 
-  it("muestra cada servicio con su código, área, asignadas del último mes y si fue editada", () => {
+  it("muestra cada servicio con su código, área y asignadas del último mes", () => {
     render(<RolProvider rol="admin"><AreasServicioPage /></RolProvider>);
 
     const ecg = fila("ELECTROCARDIOGRAMA");
     expect(within(ecg).getByText("62574")).toBeInTheDocument();
     expect(within(ecg).getByText("1.470")).toBeInTheDocument();
     expect(within(ecg).getByLabelText("Área de ELECTROCARDIOGRAMA")).toHaveValue("Medicina general");
-    expect(within(ecg).getByText(/Editada · regla: Enfermería/)).toBeInTheDocument();
-
-    const odonto = fila("CONSULTA ODONTOLOGICA TRATAMIENTO");
-    expect(within(odonto).queryByRole("button", { name: /Restablecer/ })).not.toBeInTheDocument();
+    // Sin regla de palabras clave: ni «regla» ni «Restablecer»
+    expect(screen.queryByText(/regla/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Restablecer/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Oct 2026/)).toBeInTheDocument();
   });
 
@@ -83,17 +86,10 @@ describe("/admin/citas/areas", () => {
     });
   });
 
-  it("restablece un servicio editado a la regla", async () => {
+  it("marca como pendientes los servicios en «Sin clasificar»", () => {
     render(<RolProvider rol="admin"><AreasServicioPage /></RolProvider>);
-
-    fireEvent.click(
-      within(fila("ELECTROCARDIOGRAMA")).getByRole("button", { name: "Restablecer a la regla" })
-    );
-
-    await waitFor(() => expect(mutate).toHaveBeenCalled());
-    const [, init] = mockFetch.mock.calls[0];
-    expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body)).toEqual({ cambios: [{ codigo_servicio: "62574", area: null }] });
+    expect(within(fila("SERVICIO NUEVO")).getByText("Pendiente de clasificar")).toBeInTheDocument();
+    expect(within(fila("ELECTROCARDIOGRAMA")).queryByText("Pendiente de clasificar")).not.toBeInTheDocument();
   });
 
   it("muestra el error del servidor", async () => {
@@ -109,12 +105,11 @@ describe("/admin/citas/areas", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("con Citas en ver queda en solo consulta: sin Guardar, sin Restablecer y áreas bloqueadas", () => {
+  it("con Citas en ver queda en solo consulta: sin Guardar y áreas bloqueadas", () => {
     const permisos = { ...PERMISOS_POR_DEFECTO.direccion_medica, citas: "ver" as const };
     render(<RolProvider rol="direccion_medica" permisos={permisos}><AreasServicioPage /></RolProvider>);
 
     expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Restablecer/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Área de ELECTROCARDIOGRAMA")).toBeDisabled();
     expect(screen.getByText(/solo consulta/i)).toBeInTheDocument();
   });

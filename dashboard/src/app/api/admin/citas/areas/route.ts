@@ -37,7 +37,6 @@ export async function GET() {
 
   const servicios = await query<ServicioArea>(
     `SELECT s.codigo_servicio, s.nombre_servicio, s.area,
-            area_para_servicio(s.nombre_servicio) AS area_regla,
             s.area_editada, s.ultimo_periodo,
             COALESCE(SUM(c.asignadas), 0)::int AS asignadas
      FROM servicios_citas s
@@ -54,8 +53,8 @@ export async function GET() {
 }
 
 /**
- * Cambia el área de uno o varios servicios. Un área marca el servicio como
- * editado (las cargas no lo reclasifican); area null lo restablece a la regla.
+ * Cambia el área de uno o varios servicios (desde Citas › Áreas o desde el
+ * resultado de una carga, para los servicios nuevos en «Sin clasificar»).
  */
 export async function PUT(request: Request) {
   const { error } = await requirePermiso(PERMISOS_API["/api/admin/citas/areas"].PUT);
@@ -90,7 +89,7 @@ export async function PUT(request: Request) {
       return badRequest(`${ref}: el servicio está repetido`);
     }
     vistos.add(codigo);
-    if (fila.area !== null && !(typeof fila.area === "string" && areas.has(fila.area))) {
+    if (!(typeof fila.area === "string" && areas.has(fila.area))) {
       return badRequest(`${ref}: área no válida`);
     }
     cambios.push({ codigo_servicio: codigo, area: fila.area });
@@ -123,8 +122,8 @@ export async function PUT(request: Request) {
   // Un solo UPDATE: el guardado es atómico
   const actualizados = await query<{ codigo_servicio: string }>(
     `UPDATE servicios_citas s SET
-       area = COALESCE(v.area, area_para_servicio(s.nombre_servicio)),
-       area_editada = v.area IS NOT NULL
+       area = v.area,
+       area_editada = TRUE
      FROM (VALUES ${tuplas.join(", ")}) AS v (codigo_servicio, area)
      WHERE s.codigo_servicio = v.codigo_servicio
      RETURNING s.codigo_servicio`,

@@ -56,16 +56,16 @@ describe("/api/admin/citas/areas", () => {
       expect(mockQuery).not.toHaveBeenCalled();
     });
 
-    it("retorna las áreas en orden y cada servicio con su área, la regla y las asignadas del último mes", async () => {
+    it("retorna las áreas en orden y cada servicio con su área y las asignadas del último mes", async () => {
       const servicios = [
         {
           codigo_servicio: "50110", nombre_servicio: "CONSULTA MEDICINA GENERAL",
-          area: "Medicina general", area_regla: "Medicina general", area_editada: false,
+          area: "Medicina general", area_editada: false,
           ultimo_periodo: 202610, asignadas: 120,
         },
         {
           codigo_servicio: "62574", nombre_servicio: "ELECTROCARDIOGRAMA",
-          area: "Medicina general", area_regla: "Enfermería", area_editada: true,
+          area: "Medicina general", area_editada: true,
           ultimo_periodo: 202609, asignadas: 0,
         },
       ];
@@ -98,7 +98,8 @@ describe("/api/admin/citas/areas", () => {
 
       const [sql, params] = mockQuery.mock.calls.find((c) =>
         plano(c[0]).includes("FROM servicios_citas"))!;
-      expect(plano(sql)).toContain("area_para_servicio(s.nombre_servicio) AS area_regla");
+      // Sin regla de palabras clave: no hay área sugerida
+      expect(plano(sql)).not.toMatch(/area_regla|clasificar_area_servicio|area_para_servicio/);
       expect(plano(sql)).toContain("c.granularidad = 'mensual' AND c.periodo = $1");
       expect(params).toEqual([202610]);
     });
@@ -125,33 +126,31 @@ describe("/api/admin/citas/areas", () => {
       expect(mockQuery).not.toHaveBeenCalled();
     });
 
-    it("asigna varias áreas y restablece otras con un único UPDATE parametrizado", async () => {
-      responderPut(["62574", "19", "778"]);
+    it("asigna varias áreas con un único UPDATE parametrizado", async () => {
+      responderPut(["62574", "19"]);
 
       const res = await PUT(
         reqPut({
           cambios: [
             { codigo_servicio: "62574", area: "Enfermería" },
             { codigo_servicio: " 19 ", area: "Salud oral" },
-            { codigo_servicio: "778", area: null },
           ],
         })
       );
 
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ actualizados: 3 });
+      expect(await res.json()).toEqual({ actualizados: 2 });
 
       const updates = mockQuery.mock.calls.filter((c) => plano(c[0]).startsWith("UPDATE"));
       expect(updates).toHaveLength(1);
       const [sql, params] = updates[0];
       const s = plano(sql);
       expect(s).toContain("UPDATE servicios_citas s SET");
-      // null = restablecer: el área vuelve a la regla y deja de estar editada
-      expect(s).toContain("area = COALESCE(v.area, area_para_servicio(s.nombre_servicio))");
-      expect(s).toContain("area_editada = v.area IS NOT NULL");
-      expect(s).toContain("($1::varchar, $2::varchar), ($3::varchar, $4::varchar), ($5::varchar, $6::varchar)");
+      expect(s).toContain("area = v.area");
+      expect(s).toContain("area_editada = TRUE");
+      expect(s).toContain("($1::varchar, $2::varchar), ($3::varchar, $4::varchar)");
       expect(s).not.toContain("Enfermería");
-      expect(params).toEqual(["62574", "Enfermería", "19", "Salud oral", "778", null]);
+      expect(params).toEqual(["62574", "Enfermería", "19", "Salud oral"]);
     });
 
     it.each([
@@ -162,10 +161,12 @@ describe("/api/admin/citas/areas", () => {
       [{ cambios: [{ codigo_servicio: "", area: "Salud oral" }] }, "Fila 1: el código de servicio no es válido"],
       [{ cambios: [{ codigo_servicio: "1".repeat(21), area: "Salud oral" }] }, "Fila 1: el código de servicio no es válido"],
       [
-        { cambios: [{ codigo_servicio: "1", area: "Salud oral" }, { codigo_servicio: "1", area: null }] },
+        { cambios: [{ codigo_servicio: "1", area: "Salud oral" }, { codigo_servicio: "1", area: "Salud oral" }] },
         "Fila 2 (1): el servicio está repetido",
       ],
       [{ cambios: [{ codigo_servicio: "1", area: 3 }] }, "Fila 1 (1): área no válida"],
+      // Ya no existe «restablecer a la regla»: el área es obligatoria
+      [{ cambios: [{ codigo_servicio: "1", area: null }] }, "Fila 1 (1): área no válida"],
       [{ cambios: [{ codigo_servicio: "1" }] }, "Fila 1 (1): área no válida"],
       [{ cambios: [{ codigo_servicio: "1", area: "Cardiología" }] }, "Fila 1 (1): área no válida"],
     ])("rechaza %j sin escribir", async (body, mensaje) => {

@@ -3,8 +3,6 @@ export interface ServicioArea {
   codigo_servicio: string;
   nombre_servicio: string;
   area: string;
-  /** Área que asigna la regla por defecto, o «Sin clasificar» si ya no existe (area_para_servicio). */
-  area_regla: string;
   /** true cuando un administrador eligió el área. */
   area_editada: boolean;
   ultimo_periodo: number;
@@ -20,10 +18,10 @@ export interface AreasServicio {
   servicios: ServicioArea[];
 }
 
-/** Cambio de área de un servicio; area null = restablecer a la regla. */
+/** Cambio de área de un servicio. */
 export interface CambioArea {
   codigo_servicio: string;
-  area: string | null;
+  area: string;
 }
 
 /* ── Catálogo de áreas (021_catalogo_areas.sql) ──────────────── */
@@ -42,6 +40,9 @@ export interface AreaCatalogo {
 export interface RespuestaCatalogoAreas {
   areas: AreaCatalogo[];
 }
+
+/** Área protegida de 021: servicios nuevos pendientes de clasificar. */
+export const AREA_SIN_CLASIFICAR = "Sin clasificar";
 
 /** areas_servicio.nombre es VARCHAR(50). */
 export const MAX_NOMBRE_AREA = 50;

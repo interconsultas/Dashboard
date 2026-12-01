@@ -8,14 +8,11 @@
 --   - areas_servicio.color: color de la paleta de áreas (PALETA_AREAS
 --     en dashboard/src/lib/tema/tokens.ts), único por área. NULL = gris.
 --     La carga inicial da a cada área el color que ya tenía por su orden.
---   - «Sin clasificar» (protegida, al final): destino de los servicios
---     cuya área de la regla ya no existe. Es también el área de los
---     servicios nuevos pendientes de clasificar (#69).
---   - area_para_servicio(nombre): el área de la regla por defecto
---     (clasificar_area_servicio) si sigue en el catálogo; si fue
---     renombrada o eliminada, «Sin clasificar». Así renombrar o borrar
---     un área nunca rompe una carga (FK de servicios_citas.area).
---     La usan el ETL (servicios nuevos) y «Restablecer a la regla».
+--   - «Sin clasificar» (protegida, al final): área de los servicios
+--     nuevos hasta que se les asigne una en el resultado de la carga.
+--   - Se elimina la regla de palabras clave (clasificar_area_servicio de
+--     017): ningún servicio recibe un área automática. Los servicios
+--     existentes conservan la suya.
 --
 -- Depende de 017. No toca las vistas de 006/013/015. Idempotente.
 -- ============================================================
@@ -41,10 +38,6 @@ FROM (
 WHERE a.nombre = n.nombre AND n.pos <= 12
   AND NOT EXISTS (SELECT 1 FROM areas_servicio c WHERE c.color IS NOT NULL);
 
--- $1 y no «nombre»: dentro de la subconsulta «nombre» sería la columna a.nombre
-CREATE OR REPLACE FUNCTION area_para_servicio(nombre TEXT) RETURNS TEXT AS $$
-    SELECT COALESCE(
-        (SELECT a.nombre FROM areas_servicio a WHERE a.nombre = clasificar_area_servicio($1)),
-        'Sin clasificar'
-    )
-$$ LANGUAGE sql STABLE;
+-- Sin regla de palabras clave: el área la elige una persona (#69, #70)
+DROP FUNCTION IF EXISTS area_para_servicio(TEXT);
+DROP FUNCTION IF EXISTS clasificar_area_servicio(TEXT);

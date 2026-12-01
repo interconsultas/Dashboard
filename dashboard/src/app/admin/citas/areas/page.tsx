@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
 import { fmtPeriodo } from "@/lib/periodo";
 import { fmtNumero } from "@/lib/citas/detalle";
-import type { AreasServicio, CambioArea } from "@/lib/citas/areas";
+import { AREA_SIN_CLASIFICAR, type AreasServicio, type CambioArea } from "@/lib/citas/areas";
 import { SkeletonTable } from "@/components/ui/SkeletonCard";
 import { ErrorState } from "@/components/layout/ErrorState";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
@@ -132,7 +132,6 @@ export default function AreasServicioPage() {
                     "Servicio",
                     `Asignadas ${fmtPeriodo(data.periodo)}`,
                     "Área",
-                    "",
                   ].map((h, i) => (
                     <th
                       key={i}
@@ -145,7 +144,7 @@ export default function AreasServicioPage() {
               <tbody>
                 {data.servicios.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="text-center !py-10 text-tinta-3">
+                    <td colSpan={4} className="text-center !py-10 text-tinta-3">
                       No hay servicios cargados
                     </td>
                   </tr>
@@ -175,27 +174,8 @@ export default function AreasServicioPage() {
                           </option>
                         ))}
                       </select>
-                      {f.area_editada && (
-                        <p className="text-xs text-atencion mt-1">
-                          Editada · regla: {f.area_regla}
-                        </p>
-                      )}
-                    </td>
-                    <td>
-                      {editable && f.area_editada && (
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() =>
-                            guardar(
-                              [{ codigo_servicio: f.codigo_servicio, area: null }],
-                              `${f.nombre_servicio}: área restablecida a la regla`
-                            )
-                          }
-                          className="text-xs font-semibold text-primario underline whitespace-nowrap disabled:opacity-60"
-                        >
-                          Restablecer a la regla
-                        </button>
+                      {f.area === AREA_SIN_CLASIFICAR && (
+                        <p className="text-xs text-atencion mt-1">Pendiente de clasificar</p>
                       )}
                     </td>
                   </tr>
@@ -204,9 +184,8 @@ export default function AreasServicioPage() {
             </table>
           </div>
           <p className="text-xs text-tinta-3">
-            Los servicios nuevos reciben el área según su nombre. Un área elegida aquí queda fija:
-            las cargas siguientes no la cambian. «Restablecer a la regla» vuelve a la asignación
-            automática.
+            Los servicios nuevos entran en «Sin clasificar» y su área se asigna en el resultado de la
+            carga o aquí. Un área elegida queda fija: las cargas siguientes no la cambian.
           </p>
         </>
       )}

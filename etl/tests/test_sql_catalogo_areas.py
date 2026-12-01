@@ -1,8 +1,8 @@
 """Tests de 021_catalogo_areas.sql.
 
 La estructura se verifica leyendo el archivo como texto. El comportamiento de
-area_para_servicio se prueba en PostgreSQL dentro de una transacción que se
-revierte; si no hay base de datos esas pruebas se omiten.
+catálogo (protegida y colores) se prueba en PostgreSQL dentro de una
+transacción que se revierte; si no hay base de datos esas pruebas se omiten.
 """
 import re
 from pathlib import Path
@@ -18,7 +18,6 @@ class TestEstructura:
 
     def test_es_idempotente_y_no_borra_datos(self):
         assert "ADD COLUMN IF NOT EXISTS protegida BOOLEAN NOT NULL DEFAULT FALSE" in PLANO
-        assert "CREATE OR REPLACE FUNCTION area_para_servicio(nombre TEXT) RETURNS TEXT" in PLANO
         assert not re.search(r"\bDROP\s+(TABLE|COLUMN)\b", SQL, re.I)
         assert not re.search(r"\bDELETE\b|\bTRUNCATE\b", SQL, re.I)
 
@@ -32,22 +31,17 @@ class TestEstructura:
         # Carga inicial: los colores actuales en el orden actual; la protegida queda sin color (gris)
         assert "WHERE NOT protegida AND color IS NULL" in PLANO
 
-    def test_la_funcion_lee_el_catalogo_y_es_estable(self):
-        # Lee areas_servicio: no puede ser IMMUTABLE
-        assert re.search(r"\$\$ LANGUAGE sql STABLE", PLANO, re.I)
-        assert "'Sin clasificar'" in _sentencia_funcion()
+    def test_elimina_la_regla_de_palabras_clave(self):
+        # Los servicios nuevos entran en «Sin clasificar»; ninguna función asigna áreas
+        assert "DROP FUNCTION IF EXISTS area_para_servicio(TEXT)" in PLANO
+        assert "DROP FUNCTION IF EXISTS clasificar_area_servicio(TEXT)" in PLANO
+        assert "CREATE OR REPLACE FUNCTION" not in PLANO
 
     def test_init_db_ejecuta_021_despues_de_017_y_020(self):
         script = (RAIZ / "docker" / "init-db.sh").read_text(encoding="utf-8")
         assert "/sql/021_catalogo_areas.sql" in script
         assert script.index("/sql/017_areas_servicio.sql") < script.index("/sql/021_catalogo_areas.sql")
         assert script.index("/sql/020_reglas_alerta.sql") < script.index("/sql/021_catalogo_areas.sql")
-
-
-def _sentencia_funcion() -> str:
-    m = re.search(r"CREATE OR REPLACE FUNCTION area_para_servicio.*?\$\$[^;]*;", SQL, re.S)
-    assert m, "no se encontró la función"
-    return m.group(0)
 
 
 @pytest.fixture()
@@ -72,20 +66,6 @@ def cur():
     conn.close()
 
 
-def _area(cur, nombre):
-    cur.execute("SELECT area_para_servicio(%s)", (nombre,))
-    return cur.fetchone()[0]
-
-
-def test_usa_el_area_de_la_regla_si_existe(cur):
-    assert _area(cur, "CONSULTA PSICOLOGIA") == "Psicosocial"
-
-
-def test_area_de_la_regla_renombrada_cae_en_sin_clasificar(cur):
-    cur.execute("UPDATE areas_servicio SET nombre = 'Salud mental' WHERE nombre = 'Psicosocial'")
-    assert _area(cur, "CONSULTA PSICOLOGIA") == "Sin clasificar"
-
-
 def test_sin_clasificar_queda_protegida(cur):
     cur.execute("SELECT protegida FROM areas_servicio WHERE nombre = 'Sin clasificar'")
     assert cur.fetchone()[0] is True
@@ -97,3 +77,8 @@ def test_las_areas_reciben_la_paleta_en_su_orden_y_la_protegida_queda_sin_color(
     assert colores["Medicina general"] == "#2A5299"
     assert colores["Salud oral"] == "#7DB33F"
     assert colores["Sin clasificar"] is None
+
+
+def test_las_funciones_de_la_regla_ya_no_existen(cur):
+    cur.execute("SELECT count(*) FROM pg_proc WHERE proname IN ('clasificar_area_servicio', 'area_para_servicio')")
+    assert cur.fetchone()[0] == 0
