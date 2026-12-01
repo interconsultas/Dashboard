@@ -9,12 +9,16 @@ interface Option {
 }
 
 interface CheckDropdownProps {
+  /** Id del botón, para nombrarlo con un <label htmlFor>. */
+  id?: string;
   options: Option[];
   selected: string[];
   onChange: (value: string) => void;
   onSetAll: (values: string[]) => void;
   placeholder?: string;
   allByDefault?: boolean;
+  /** Se llama al cerrar la lista (clic afuera, Escape o el mismo botón). */
+  onClose?: () => void;
   loading?: boolean;
 }
 
@@ -26,6 +30,7 @@ function normalize(s: string): string {
 }
 
 export default function CheckDropdown({
+  id,
   options,
   selected,
   onChange,
@@ -33,11 +38,20 @@ export default function CheckDropdown({
   placeholder = "Todos",
   allByDefault = false,
   loading = false,
+  onClose,
 }: CheckDropdownProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const abierto = useRef({ open, onClose });
+  abierto.current = { open, onClose };
+
+  function cerrar() {
+    setOpen(false);
+    setSearch("");
+    abierto.current.onClose?.();
+  }
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -58,9 +72,10 @@ export default function CheckDropdown({
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      if (abierto.current.open && ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
         setSearch("");
+        abierto.current.onClose?.();
       }
     }
     document.addEventListener("mousedown", handleClick);
@@ -74,10 +89,7 @@ export default function CheckDropdown({
   }, [open, showSearch]);
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
-      setOpen(false);
-      setSearch("");
-    }
+    if (e.key === "Escape") cerrar();
   }
 
   function handleToggleAll() {
@@ -109,8 +121,10 @@ export default function CheckDropdown({
   return (
     <div ref={ref} className="relative" onKeyDown={handleKeyDown}>
       <button
+        id={id}
         type="button"
-        onClick={() => { setOpen(!open); if (open) setSearch(""); }}
+        aria-expanded={open}
+        onClick={() => (open ? cerrar() : setOpen(true))}
         className={cx(CLASES_CAMPO, "w-full text-left transition-all flex items-center justify-between gap-2")}
       >
         <span className="truncate">{summary}</span>
