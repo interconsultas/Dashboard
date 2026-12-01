@@ -2,14 +2,15 @@
 
 import { useMemo, useRef } from "react";
 import { opcionesArbol } from "@/lib/productividad/graficas";
+import type { ColoresArea } from "@/lib/productividad/presentacion";
 import type { NodoArea } from "@/lib/productividad/tipos";
 import { Grafico } from "./Grafico";
 import { Panel, SinDatos, conPeriodo } from "./Panel";
 
 interface Props {
   arbol: NodoArea[];
-  /** Catálogo de áreas en orden: fija el color de cada una. */
-  areas: string[];
+  /** Color guardado de cada área. */
+  colores: ColoresArea;
   /** Áreas filtradas: una hace zoom a sus servicios; varias muestran solo esas. */
   areasSel: string[];
   /** Servicios filtrados: se resaltan dentro de su área. */
@@ -26,8 +27,8 @@ interface ParamsClic {
   data?: { name?: string; area?: string; codigo?: string };
 }
 
-export function ArbolPerdidas({ arbol, areas, areasSel, serviciosSel = SIN_SELECCION, periodo, onArea, onServicio }: Props) {
-  const opcion = useMemo(() => opcionesArbol(arbol, areas, areasSel, serviciosSel), [arbol, areas, areasSel, serviciosSel]);
+export function ArbolPerdidas({ arbol, colores, areasSel, serviciosSel = SIN_SELECCION, periodo, onArea, onServicio }: Props) {
+  const opcion = useMemo(() => opcionesArbol(arbol, colores, areasSel, serviciosSel), [arbol, colores, areasSel, serviciosSel]);
 
   const actual = useRef({ onArea, onServicio });
   actual.current = { onArea, onServicio };

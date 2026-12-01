@@ -25,6 +25,14 @@ export { ESCALA_SECUENCIAL };
 
 export const FUENTE = FUENTE_TEXTO;
 
+/** Color guardado de cada área (areas_servicio.color); las que no tienen van en gris. */
+export type ColoresArea = Readonly<Record<string, string>>;
+
+export function colorDeArea(area: string, colores: ColoresArea): string {
+  return colores[area] ?? GRIS_NEUTRO;
+}
+
+/** Color por posición en una lista (Inteligencia, que aún no recibe los colores guardados). */
 export function colorArea(area: string, areas: readonly string[]): string {
   const i = areas.indexOf(area);
   // «Sin clasificar» no es una categoría más: siempre gris. Pasadas ocho áreas

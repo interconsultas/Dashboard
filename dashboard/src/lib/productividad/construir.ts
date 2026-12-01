@@ -63,6 +63,8 @@ export interface EntradaProductividad {
   cargas: CargaBD[];
   /** Áreas en el orden de presentación (areas_servicio.orden). */
   areas: string[];
+  /** Color guardado de cada área (areas_servicio.color); las que no tienen, gris. */
+  colores?: Record<string, string>;
   servicios: OpcionServicio[];
   filas: FilaServicioBD[];
   profesionales: FilaProfesionalBD[];
@@ -223,7 +225,7 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
     granularidad: f.granularidad,
     periodos: { mensual: mensuales.map(periodoCarga), semanal: semanales.map(periodoCarga) },
   };
-  const opcionesBase = { areas: [...areas], servicios: [...servicios] };
+  const opcionesBase = { areas: [...areas], colores_area: { ...(e.colores ?? {}) }, servicios: [...servicios] };
 
   if (carga === null) {
     return {

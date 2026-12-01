@@ -3,6 +3,7 @@ import {
   ESCALA_SECUENCIAL,
   celdaCalor,
   colorArea,
+  colorDeArea,
   etiquetaProfesional,
   etiquetaServicio,
   fmtNumero,
@@ -76,5 +77,13 @@ describe("sinAnio", () => {
 describe("etiquetaServicio", () => {
   it("antepone el código al nombre del servicio", () => {
     expect(etiquetaServicio({ codigo: "778", nombre: "TOMA DE MUESTRAS" })).toBe("778 · TOMA DE MUESTRAS");
+  });
+});
+
+describe("colorDeArea", () => {
+  it("usa el color guardado del área; sin color, gris", () => {
+    const colores = { "Salud oral": "#7DB33F" };
+    expect(colorDeArea("Salud oral", colores)).toBe("#7DB33F");
+    expect(colorDeArea("Sin clasificar", colores)).toBe(colorArea("Otra", []));
   });
 });

@@ -68,6 +68,7 @@ function entrada(filtros: Partial<FiltrosProductividad> = {}, extra: Partial<Ent
     carga: resolverCarga(CARGAS, f.granularidad, f.periodo),
     cargas: CARGAS,
     areas: AREAS,
+    colores: { [MG]: "#2A5299" },
     servicios: SERVICIOS,
     filas: FILAS,
     profesionales: PROFESIONALES,
@@ -102,6 +103,7 @@ describe("construirProductividad — periodos y selección", () => {
     expect(r.periodos.semanal.map((p) => p.clave)).toEqual(["2026-10-05"]);
     expect(r.granularidad).toBe("mensual");
     expect(r.periodo).toBe("202610");
+    expect(r.opciones.colores_area).toEqual({ [MG]: "#2A5299" });
   });
 
   it("opciones: áreas en orden, servicios y profesionales de la carga ordenados por nombre", () => {

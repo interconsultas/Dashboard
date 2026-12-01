@@ -5,7 +5,7 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { MatrizDetalle } from "@/components/productividad/MatrizDetalle";
-import { AREAS, RESPUESTA } from "@/test-utils/productividad-fixtures";
+import { COLORES_AREAS, RESPUESTA } from "@/test-utils/productividad-fixtures";
 
 function filas() {
   return within(screen.getByRole("table")).getAllByRole("row").slice(1);
@@ -17,7 +17,7 @@ function primeraCelda() {
 function renderizar(area: string | null = null) {
   const onServicio = jest.fn();
   render(
-    <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} areasSel={area ? [area] : []} etiquetaPeriodo="Octubre 2026" onServicio={onServicio} />
+    <MatrizDetalle matriz={RESPUESTA.matriz} colores={COLORES_AREAS} areasSel={area ? [area] : []} etiquetaPeriodo="Octubre 2026" onServicio={onServicio} />
   );
   return onServicio;
 }
@@ -39,7 +39,7 @@ describe("MatrizDetalle", () => {
 
   it("el título indica el periodo entre paréntesis", () => {
     render(
-      <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} areasSel={[]} etiquetaPeriodo="Octubre 2026" periodo="Oct 2026" onServicio={jest.fn()} />
+      <MatrizDetalle matriz={RESPUESTA.matriz} colores={COLORES_AREAS} areasSel={[]} etiquetaPeriodo="Octubre 2026" periodo="Oct 2026" onServicio={jest.fn()} />
     );
     expect(screen.getByText("Detalle por área y servicio (Oct 2026)")).toBeInTheDocument();
   });
@@ -62,7 +62,7 @@ describe("MatrizDetalle", () => {
 
   it("varias áreas elegidas aparecen desplegadas", () => {
     render(
-      <MatrizDetalle matriz={RESPUESTA.matriz} areas={AREAS} areasSel={["Medicina general", "Salud oral"]} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
+      <MatrizDetalle matriz={RESPUESTA.matriz} colores={COLORES_AREAS} areasSel={["Medicina general", "Salud oral"]} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
     );
     expect(primeraCelda()).toContain("152 · ODONTOLOGIA");
     expect(primeraCelda()).toContain("11 · CONSULTA MEDICINA GENERAL");
@@ -93,7 +93,7 @@ describe("MatrizDetalle", () => {
 
   it("sin filas muestra el estado vacío", () => {
     render(
-      <MatrizDetalle matriz={{ areas: [], total: null }} areas={AREAS} areasSel={[]} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
+      <MatrizDetalle matriz={{ areas: [], total: null }} colores={COLORES_AREAS} areasSel={[]} etiquetaPeriodo="Octubre 2026" onServicio={jest.fn()} />
     );
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByText(/No hay citas/)).toBeInTheDocument();

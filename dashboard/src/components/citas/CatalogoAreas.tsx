@@ -10,6 +10,7 @@ import { Estado } from "@/components/ui/Estado";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { CLASES_CAMPO, cx } from "@/components/ui/clases";
 import { clasesBoton } from "@/components/ui/Boton";
+import { COLORES, PALETA_AREAS } from "@/lib/tema/tokens";
 
 const API = "/api/admin/citas/areas/catalogo";
 
@@ -19,6 +20,25 @@ interface Props {
   /** Se llama tras cada cambio guardado (para recargar la lista de servicios). */
   onCambio: () => void;
 }
+
+/** Nombre de cada color de la paleta de áreas, para lectores de pantalla y el título. */
+const NOMBRES_COLOR: Record<string, string> = {
+  "#2A5299": "Azul",
+  "#7DB33F": "Verde",
+  "#D9669B": "Rosa",
+  "#E0A100": "Ámbar",
+  "#1BA39C": "Turquesa",
+  "#E8833A": "Naranja",
+  "#6A4FB3": "Morado",
+  "#D64545": "Rojo",
+  "#8090FD": "Lavanda",
+  "#863E07": "Café",
+  "#96026D": "Vino",
+  "#0C853D": "Verde bosque",
+};
+const nombreColor = (c: string | null) => (c ? NOMBRES_COLOR[c] ?? c : "Gris");
+
+const muestraCls = "inline-block h-5 w-5 shrink-0 rounded-[5px] border border-black/10";
 
 const accionCls = "text-xs font-semibold text-primario hover:underline disabled:text-tinta-3 disabled:no-underline disabled:cursor-not-allowed";
 
@@ -31,6 +51,7 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
   const [nueva, setNueva] = useState("");
   const [renombrando, setRenombrando] = useState<{ nombre: string; valor: string } | null>(null);
   const [eliminar, setEliminar] = useState<AreaCatalogo | null>(null);
+  const [pintando, setPintando] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
@@ -71,6 +92,10 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
     if (ok) setRenombrando(null);
   }
 
+  async function pintar(nombre: string, color: string) {
+    if (await enviar(API, { method: "PATCH", body: JSON.stringify({ nombre, color }) })) setPintando(null);
+  }
+
   function mover(nombre: string, paso: -1 | 1) {
     const orden = [...editables];
     const i = orden.indexOf(nombre);
@@ -101,6 +126,19 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
           const enEdicion = renombrando?.nombre === a.nombre;
           return (
             <li key={a.nombre} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+              {editable && !a.protegida ? (
+                <button
+                  type="button"
+                  aria-label={`Color de ${a.nombre}: ${nombreColor(a.color)}`}
+                  aria-expanded={pintando === a.nombre}
+                  title="Cambiar color"
+                  className={cx(muestraCls, "cursor-pointer hover:ring-2 hover:ring-primario/40")}
+                  style={{ background: a.color ?? COLORES.referencia }}
+                  onClick={() => setPintando(pintando === a.nombre ? null : a.nombre)}
+                />
+              ) : (
+                <span aria-hidden className={muestraCls} style={{ background: a.color ?? COLORES.referencia }} />
+              )}
               {enEdicion ? (
                 <input
                   aria-label={`Nuevo nombre de ${a.nombre}`}
@@ -162,6 +200,31 @@ export function CatalogoAreas({ editable, onCambio }: Props) {
                     </>
                   )}
                 </span>
+              )}
+
+              {pintando === a.nombre && (
+                <div role="group" aria-label={`Colores para ${a.nombre}`} className="basis-full flex flex-wrap gap-2 pl-9">
+                  {PALETA_AREAS.map((c) => {
+                    const duena = areas.find((x) => x.color === c && x.nombre !== a.nombre);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        aria-label={nombreColor(c)}
+                        aria-pressed={a.color === c}
+                        title={duena ? `Lo usa ${duena.nombre}` : nombreColor(c)}
+                        disabled={guardando || duena !== undefined}
+                        onClick={() => (a.color === c ? setPintando(null) : void pintar(a.nombre, c))}
+                        className={cx(
+                          "h-7 w-7 rounded-[6px] border-2",
+                          a.color === c ? "border-tinta" : "border-transparent",
+                          duena ? "opacity-25 cursor-not-allowed" : "hover:scale-110 transition-transform"
+                        )}
+                        style={{ background: c }}
+                      />
+                    );
+                  })}
+                </div>
               )}
             </li>
           );

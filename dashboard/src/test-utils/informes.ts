@@ -24,6 +24,7 @@ export const PRODUCTIVIDAD: RespuestaProductividad = {
   periodo: "202610",
   opciones: {
     areas: ["Medicina general", "Salud oral"],
+    colores_area: { "Medicina general": "#2A5299", "Salud oral": "#7DB33F" },
     servicios: [
       { codigo: "11", nombre: "CONSULTA", area: "Medicina general" },
       { codigo: "22", nombre: "HIGIENE", area: "Salud oral" },

@@ -11,9 +11,9 @@ jest.mock("swr", () => ({ __esModule: true, default: (...args: unknown[]) => moc
 import { CatalogoAreas } from "@/components/citas/CatalogoAreas";
 
 const AREAS = [
-  { nombre: "Medicina general", orden: 1, protegida: false, servicios: 36 },
-  { nombre: "Salud oral", orden: 2, protegida: false, servicios: 0 },
-  { nombre: "Sin clasificar", orden: 999, protegida: true, servicios: 2 },
+  { nombre: "Medicina general", orden: 1, protegida: false, servicios: 36, color: "#2A5299" },
+  { nombre: "Salud oral", orden: 2, protegida: false, servicios: 0, color: "#7DB33F" },
+  { nombre: "Sin clasificar", orden: 999, protegida: true, servicios: 2, color: null },
 ];
 const mutate = jest.fn();
 const mockFetch = jest.fn();
@@ -93,6 +93,27 @@ describe("CatalogoAreas", () => {
     const [url, init] = llamada();
     expect(url).toBe("/api/admin/citas/areas/catalogo?nombre=Salud%20oral");
     expect(init.method).toBe("DELETE");
+  });
+
+  it("color: la paleta marca el actual, deshabilita los de otras áreas y guarda el elegido", async () => {
+    const { onCambio } = renderizar();
+    fireEvent.click(within(fila("Salud oral")).getByRole("button", { name: "Color de Salud oral: Verde" }));
+    const paleta = screen.getByRole("group", { name: "Colores para Salud oral" });
+    expect(within(paleta).getAllByRole("button")).toHaveLength(12);
+    expect(within(paleta).getByRole("button", { name: "Verde" })).toHaveAttribute("aria-pressed", "true");
+    const azul = within(paleta).getByRole("button", { name: "Azul" });
+    expect(azul).toBeDisabled();
+    expect(azul).toHaveAttribute("title", "Lo usa Medicina general");
+    fireEvent.click(within(paleta).getByRole("button", { name: "Lavanda" }));
+    await waitFor(() => expect(onCambio).toHaveBeenCalled());
+    const [, init] = llamada();
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(init.body as string)).toEqual({ nombre: "Salud oral", color: "#8090FD" });
+  });
+
+  it("color: la protegida va en gris y sin selector", () => {
+    renderizar();
+    expect(within(fila("Sin clasificar")).queryByRole("button", { name: /Color de/ })).not.toBeInTheDocument();
   });
 
   it("muestra el error de la API", async () => {

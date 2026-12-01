@@ -58,6 +58,8 @@ export interface RespuestaProductividad {
   periodo: string | null;
   opciones: {
     areas: string[];
+    /** Color guardado de cada área (solo las que tienen; las demás van en gris). */
+    colores_area: Record<string, string>;
     servicios: OpcionServicio[];
     /** Profesionales con filas en la carga seleccionada (para el buscador). */
     profesionales: { documento: string; nombre: string }[];

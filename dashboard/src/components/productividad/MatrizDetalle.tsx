@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import type { Indicadores } from "@/lib/productividad/metricas";
-import { celdaCalor, colorArea, fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
+import { celdaCalor, colorDeArea, fmtNumero, fmtPct, type ColoresArea } from "@/lib/productividad/presentacion";
 import type { NodoArea, NodoServicio, RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Panel, SinDatos, conPeriodo } from "./Panel";
 
@@ -26,7 +26,8 @@ const COLUMNAS: { clave: ClaveOrden; titulo: string }[] = [
 
 interface Props {
   matriz: RespuestaProductividad["matriz"];
-  areas: string[];
+  /** Color guardado de cada área. */
+  colores: ColoresArea;
   /** Áreas filtradas: aparecen desplegadas. */
   areasSel: string[];
   etiquetaPeriodo: string;
@@ -80,7 +81,7 @@ function Celdas({ f, rInas, rDisp }: { f: Indicadores; rInas: [number, number]; 
 
 /* ── Component ──────────────────────────────────── */
 
-export function MatrizDetalle({ matriz, areas, areasSel, etiquetaPeriodo, periodo, onServicio }: Props) {
+export function MatrizDetalle({ matriz, colores, areasSel, etiquetaPeriodo, periodo, onServicio }: Props) {
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [orden, setOrden] = useState<{ clave: ClaveOrden; dir: 1 | -1 }>({ clave: "perdidas", dir: -1 });
 
@@ -168,7 +169,7 @@ export function MatrizDetalle({ matriz, areas, areasSel, etiquetaPeriodo, period
                             className="inline-flex items-center font-semibold"
                           >
                             <span className="inline-block w-4 text-tinta-3" aria-hidden="true">{abierta ? "▾" : "▸"}</span>
-                            <span className="inline-block w-2.5 h-2.5 rounded-[3px] mr-2" style={{ background: colorArea(g.area, areas) }} aria-hidden="true" />
+                            <span className="inline-block w-2.5 h-2.5 rounded-[3px] mr-2" style={{ background: colorDeArea(g.area, colores) }} aria-hidden="true" />
                             {g.area}
                           </button>{" "}
                           <span className="font-normal text-tinta-3">

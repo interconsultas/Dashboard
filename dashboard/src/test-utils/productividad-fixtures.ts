@@ -7,6 +7,12 @@ export function met(ofertadas: number, asignadas: number, inasistidas: number, d
 }
 
 export const AREAS = ["Medicina general", "Salud oral", "Enfermería"];
+/** Color guardado de cada área (areas_servicio.color). */
+export const COLORES_AREAS: Record<string, string> = {
+  "Medicina general": "#2A5299",
+  "Salud oral": "#7DB33F",
+  "Enfermería": "#D9669B",
+};
 
 export const SERVICIOS = [
   { codigo: "11", nombre: "CONSULTA MEDICINA GENERAL", area: "Medicina general" },
@@ -47,6 +53,7 @@ export const RESPUESTA: RespuestaProductividad = {
   periodo: "202610",
   opciones: {
     areas: AREAS,
+    colores_area: COLORES_AREAS,
     servicios: SERVICIOS,
     profesionales: [
       { documento: "1053", nombre: "PROFESIONAL UNO" },
