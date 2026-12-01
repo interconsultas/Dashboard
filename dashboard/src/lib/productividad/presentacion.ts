@@ -74,24 +74,6 @@ export function etiquetaServicio(s: { codigo: string; nombre: string }): string 
   return `${s.codigo} · ${s.nombre}`;
 }
 
-function normalizar(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-}
-
-/** Documento del profesional que corresponde exactamente al texto, o null. */
-export function buscarProfesional(texto: string, opciones: readonly OpcionProfesional[]): string | null {
-  const t = normalizar(texto);
-  if (!t) return null;
-  const encontrado =
-    opciones.find((p) => normalizar(etiquetaProfesional(p)) === t) ??
-    opciones.find((p) => p.documento === t) ??
-    (() => {
-      const porNombre = opciones.filter((p) => normalizar(p.nombre) === t);
-      return porNombre.length === 1 ? porNombre[0] : undefined;
-    })();
-  return encontrado?.documento ?? null;
-}
-
 /** Etiqueta del periodo sin el año final: "Sep 2026" → "Sep" (para "vs Sep"). */
 export function sinAnio(etiqueta: string): string {
   return etiqueta.replace(/\s+\d{4}$/, "");
