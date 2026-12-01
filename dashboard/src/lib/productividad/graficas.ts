@@ -100,10 +100,8 @@ export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | nu
       min: 0,
       axisLabel: { formatter: (v: number) => `${v} %` },
     },
-    dataZoom: [
-      { type: "slider", height: 18, bottom: 6, handleSize: 14 },
-      { type: "inside" },
-    ],
+    // Solo la barra: un zoom "inside" captura la rueda y el trackpad, y la página parece trabarse al hacer scroll
+    dataZoom: [{ type: "slider", height: 18, bottom: 6, handleSize: 14 }],
     series: [
       {
         type: "line",
