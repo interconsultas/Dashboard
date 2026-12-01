@@ -37,7 +37,7 @@ export async function GET() {
 
   const servicios = await query<ServicioArea>(
     `SELECT s.codigo_servicio, s.nombre_servicio, s.area,
-            clasificar_area_servicio(s.nombre_servicio) AS area_regla,
+            area_para_servicio(s.nombre_servicio) AS area_regla,
             s.area_editada, s.ultimo_periodo,
             COALESCE(SUM(c.asignadas), 0)::int AS asignadas
      FROM servicios_citas s
@@ -123,7 +123,7 @@ export async function PUT(request: Request) {
   // Un solo UPDATE: el guardado es atómico
   const actualizados = await query<{ codigo_servicio: string }>(
     `UPDATE servicios_citas s SET
-       area = COALESCE(v.area, clasificar_area_servicio(s.nombre_servicio)),
+       area = COALESCE(v.area, area_para_servicio(s.nombre_servicio)),
        area_editada = v.area IS NOT NULL
      FROM (VALUES ${tuplas.join(", ")}) AS v (codigo_servicio, area)
      WHERE s.codigo_servicio = v.codigo_servicio

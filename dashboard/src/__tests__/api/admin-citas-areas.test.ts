@@ -98,7 +98,7 @@ describe("/api/admin/citas/areas", () => {
 
       const [sql, params] = mockQuery.mock.calls.find((c) =>
         plano(c[0]).includes("FROM servicios_citas"))!;
-      expect(plano(sql)).toContain("clasificar_area_servicio(s.nombre_servicio) AS area_regla");
+      expect(plano(sql)).toContain("area_para_servicio(s.nombre_servicio) AS area_regla");
       expect(plano(sql)).toContain("c.granularidad = 'mensual' AND c.periodo = $1");
       expect(params).toEqual([202610]);
     });
@@ -147,7 +147,7 @@ describe("/api/admin/citas/areas", () => {
       const s = plano(sql);
       expect(s).toContain("UPDATE servicios_citas s SET");
       // null = restablecer: el área vuelve a la regla y deja de estar editada
-      expect(s).toContain("area = COALESCE(v.area, clasificar_area_servicio(s.nombre_servicio))");
+      expect(s).toContain("area = COALESCE(v.area, area_para_servicio(s.nombre_servicio))");
       expect(s).toContain("area_editada = v.area IS NOT NULL");
       expect(s).toContain("($1::varchar, $2::varchar), ($3::varchar, $4::varchar), ($5::varchar, $6::varchar)");
       expect(s).not.toContain("Enfermería");

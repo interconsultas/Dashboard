@@ -29,10 +29,12 @@ class TestEstructura:
         assert not re.search(r"\bDROP\s+(TABLE|COLUMN)\b", SQL, re.I)
         assert not re.search(r"\bDELETE\b|\bTRUNCATE\b", SQL, re.I)
 
-    def test_siembra_las_areas_en_orden(self):
+    def test_siembra_las_areas_en_orden_solo_con_el_catalogo_vacio(self):
         valores = re.findall(r"\('([^']+)',\s*(\d+)\)", SQL)
         assert [(n, int(o)) for n, o in valores] == [(a, i + 1) for i, a in enumerate(AREAS)]
-        assert "ON CONFLICT (nombre) DO UPDATE SET orden = EXCLUDED.orden" in PLANO
+        # Volver a ejecutar 017 no revive áreas renombradas o eliminadas en la app (021)
+        assert "WHERE NOT EXISTS (SELECT 1 FROM areas_servicio)" in PLANO
+        assert "ON CONFLICT" not in PLANO.split("INSERT INTO areas_servicio")[1].split(";")[0]
 
     def test_area_es_obligatoria_y_referencia_el_catalogo_de_areas(self):
         assert "REFERENCES areas_servicio (nombre) ON UPDATE CASCADE" in PLANO

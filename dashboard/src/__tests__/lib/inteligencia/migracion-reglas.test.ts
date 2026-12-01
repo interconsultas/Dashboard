@@ -36,6 +36,6 @@ describe("020_reglas_alerta.sql", () => {
   });
 
   it("init-db.sh la ejecuta justo después de 019", () => {
-    expect(INIT).toMatch(/019_inteligencia\.sql \\\s*\n\s*\/sql\/020_reglas_alerta\.sql; do/);
+    expect(INIT).toMatch(/019_inteligencia\.sql \\\s*\n\s*\/sql\/020_reglas_alerta\.sql\b/);
   });
 });

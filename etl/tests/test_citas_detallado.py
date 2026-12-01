@@ -495,9 +495,10 @@ class TestCargarDetallado:
 
         sql = next(s for s, _ in cur.lotes if s.upper().startswith("INSERT INTO SERVICIOS_CITAS"))
         insercion, actualizacion = sql.split("ON CONFLICT")
-        # La regla vive solo en SQL: el área de un servicio nuevo sale de la función
+        # La regla vive solo en SQL: el área de un servicio nuevo sale de la función,
+        # que cae en «Sin clasificar» si el área de la regla ya no existe (021)
         assert "area" in insercion
-        assert "clasificar_area_servicio(%(nombre)s)" in insercion
+        assert "area_para_servicio(%(nombre)s)" in insercion
         # Al actualizar un servicio existente nunca se reclasifica (editada o no)
         assert "area" not in actualizacion
 
