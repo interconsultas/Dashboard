@@ -37,6 +37,16 @@ export interface PropsSegmentadores {
 
 /* ── Helpers ─────────────────────────────────────── */
 
+/** Chips de valores que se muestran sin resumir; con más, cada filtro se agrupa. */
+const MAX_CHIPS = 5;
+
+interface Chip {
+  clave: string;
+  texto: string;
+  quitar?: () => void;
+  verFicha?: () => void;
+}
+
 /** Elegir todas las opciones equivale a no filtrar: así la URL no arrastra listas largas. */
 function normalizar(seleccion: readonly string[], opciones: readonly string[]): string[] {
   return opciones.length > 0 && opciones.every((o) => seleccion.includes(o)) ? [] : [...seleccion];
@@ -131,28 +141,57 @@ export function Segmentadores({
     [opciones.profesionales]
   );
 
-  const chips: { clave: string; texto: string; quitar?: () => void; verFicha?: () => void }[] = [];
+  const [detalle, setDetalle] = useState(false);
+
   const periodoSel = listaPeriodos.find((p) => p.clave === periodo);
+  const grupos: { clave: string; plural: string; quitarTodos: () => void; chips: Chip[] }[] = [
+    {
+      clave: "area",
+      plural: "áreas",
+      quitarTodos: () => onAreas([]),
+      chips: filtros.areas.map((a) => ({ clave: `area-${a}`, texto: a, quitar: () => onAreas(filtros.areas.filter((x) => x !== a)) })),
+    },
+    {
+      clave: "servicio",
+      plural: "servicios",
+      quitarTodos: () => onServicios([]),
+      chips: filtros.servicios.map((codigo) => {
+        const sv = opciones.servicios.find((x) => x.codigo === codigo);
+        return {
+          clave: `servicio-${codigo}`,
+          texto: sv ? etiquetaServicio(sv) : codigo,
+          quitar: () => onServicios(filtros.servicios.filter((x) => x !== codigo)),
+        };
+      }),
+    },
+    {
+      clave: "profesional",
+      plural: "profesionales",
+      quitarTodos: () => onProfesionales([]),
+      chips: filtros.profesionales.map((documento) => {
+        const p = opciones.profesionales.find((x) => x.documento === documento);
+        return {
+          clave: `profesional-${documento}`,
+          texto: p?.nombre ?? documento,
+          quitar: () => onProfesionales(filtros.profesionales.filter((x) => x !== documento)),
+          verFicha: onVerFicha && (() => onVerFicha(documento)),
+        };
+      }),
+    },
+  ];
+  // Con muchos valores, cada filtro se resume en un chip ("23 profesionales") hasta pedir el detalle
+  const totalValores = grupos.reduce((n, g) => n + g.chips.length, 0);
+  const colapsable = totalValores > MAX_CHIPS;
+  const resumido = colapsable && !detalle;
+
+  const chips: Chip[] = [];
   if (periodoSel) chips.push({ clave: "periodo", texto: periodoSel.etiqueta_larga });
-  for (const a of filtros.areas) {
-    chips.push({ clave: `area-${a}`, texto: a, quitar: () => onAreas(filtros.areas.filter((x) => x !== a)) });
-  }
-  for (const codigo of filtros.servicios) {
-    const sv = opciones.servicios.find((x) => x.codigo === codigo);
-    chips.push({
-      clave: `servicio-${codigo}`,
-      texto: sv ? etiquetaServicio(sv) : codigo,
-      quitar: () => onServicios(filtros.servicios.filter((x) => x !== codigo)),
-    });
-  }
-  for (const documento of filtros.profesionales) {
-    const p = opciones.profesionales.find((x) => x.documento === documento);
-    chips.push({
-      clave: `profesional-${documento}`,
-      texto: p?.nombre ?? documento,
-      quitar: () => onProfesionales(filtros.profesionales.filter((x) => x !== documento)),
-      verFicha: onVerFicha && (() => onVerFicha(documento)),
-    });
+  for (const g of grupos) {
+    if (resumido && g.chips.length > 1) {
+      chips.push({ clave: `${g.clave}-resumen`, texto: `${g.chips.length} ${g.plural}`, quitar: g.quitarTodos });
+    } else {
+      chips.push(...g.chips);
+    }
   }
 
   return (
@@ -258,6 +297,18 @@ export function Segmentadores({
             )}
           </li>
         ))}
+        {colapsable && (
+          <li>
+            <button
+              type="button"
+              aria-expanded={detalle}
+              onClick={() => setDetalle(!detalle)}
+              className="text-xs font-bold text-primario underline decoration-primario/40 underline-offset-2 hover:decoration-primario"
+            >
+              {detalle ? "Ocultar detalle" : `Ver detalle (${totalValores})`}
+            </button>
+          </li>
+        )}
       </ul>
     </div>
   );
