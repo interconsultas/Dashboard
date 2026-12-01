@@ -8,6 +8,7 @@
  */
 import {
   cargasDe,
+  ventana,
   coincide,
   serie,
   type CargaBD,
@@ -76,7 +77,8 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
     nombre: propias[0]?.nombre ?? masReciente.nombre,
     area_principal: propias[0]?.area_principal ?? null,
     granularidad: f.granularidad,
-    tendencia: serie(cargas, e.filas, f),
+    // Los últimos 12 periodos hasta el seleccionado (sin carga: hasta el más reciente)
+    tendencia: serie(ventana(cargas, cargas.findIndex((c) => c.fecha_inicial === e.carga?.fecha_inicial)), e.filas, f),
   };
 
   if (e.carga === null) {

@@ -135,3 +135,21 @@ describe("construirFicha", () => {
     expect(f.actual).toBeNull();
   });
 });
+
+describe("construirFicha — ventana de periodos", () => {
+  const MESES: CargaBD[] = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.UTC(2025, 8 + i, 1));
+    const ini = d.toISOString().slice(0, 10);
+    const fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    return { granularidad: "mensual", periodo: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1, fecha_inicial: ini, fecha_final: fin };
+  });
+  const filas = MESES.map((c) => fila(c.fecha_inicial, "11", met(100, 10)));
+
+  it("la tendencia del profesional muestra los últimos 12 periodos hasta el seleccionado", () => {
+    const f = construirFicha(entrada({ cargas: MESES, carga: MESES[13], filas }))!;
+    expect(f.tendencia).toHaveLength(12);
+    expect(f.tendencia[11].clave).toBe("202610");
+    const antiguo = construirFicha(entrada({ cargas: MESES, carga: MESES[3], filas }))!;
+    expect(antiguo.tendencia.map((p) => p.clave)).toEqual(["202509", "202510", "202511", "202512"]);
+  });
+});
