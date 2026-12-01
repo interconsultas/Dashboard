@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { opcionesSparkline } from "@/lib/productividad/graficas";
 import { META_INASISTENCIA, variacion, type Indicadores } from "@/lib/productividad/metricas";
+import { MIN_ASIGNADAS_DESTACADO, documentosDestacados } from "@/lib/productividad/profesionales";
 import { fmtNumero, fmtPct, fmtVariacion } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { TarjetaKpi } from "@/components/ui/TarjetaKpi";
@@ -12,8 +13,10 @@ import { Grafico } from "./Grafico";
 interface Props {
   kpis: RespuestaProductividad["kpis"];
   profesionales: RespuestaProductividad["profesionales"];
-  /** Etiqueta del periodo anterior ("Sep 2026"), para "vs …". */
+  /** Etiqueta del periodo anterior ("Sep"), para "vs …". */
   etiquetaAnterior: string | null;
+  /** Filtra el tablero por esos profesionales (top positivo: los destacados). */
+  onFiltrarProfesionales?: (documentos: string[]) => void;
 }
 
 type Sentido = "neutral" | "subir_es_malo";
@@ -73,6 +76,36 @@ function PctInasistencia({ pct }: { pct: number | null }) {
   );
 }
 
+/**
+ * Profesionales en meta. Con destacados, es un botón que filtra el tablero por
+ * ellos (top positivo); el criterio es el mismo del conteo (documentosDestacados).
+ */
+function EnMeta({
+  profesionales,
+  onFiltrar,
+}: {
+  profesionales: RespuestaProductividad["profesionales"];
+  onFiltrar?: (documentos: string[]) => void;
+}) {
+  const titulo = `Con ${MIN_ASIGNADAS_DESTACADO} o más citas asignadas e inasistencia menor al ${META_PCT} %`;
+  const texto = (
+    <>
+      {fmtNumero(profesionales.destacados)} en meta (&lt;&nbsp;{META_PCT}&nbsp;%)
+    </>
+  );
+  if (!onFiltrar || profesionales.destacados === 0) return <span title={titulo}>{texto}</span>;
+  return (
+    <button
+      type="button"
+      title={`${titulo}. Clic para filtrar el tablero por ellos`}
+      onClick={() => onFiltrar(documentosDestacados(profesionales.lista))}
+      className="font-semibold text-primario underline decoration-primario/40 underline-offset-2 hover:decoration-primario"
+    >
+      {texto}
+    </button>
+  );
+}
+
 /* Íconos de los indicadores (trazo, 24×24) */
 const trazo = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const ICONOS = {
@@ -92,7 +125,7 @@ function Sparkline({ titulo, valores, etiquetas, fmt }: { titulo: string; valore
 
 /* ── Component ──────────────────────────────────── */
 
-export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
+export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, onFiltrarProfesionales }: Props) {
   const actual = kpis.actual;
   const anterior = kpis.anterior;
   const etiquetas = kpis.serie.map((p) => p.etiqueta);
@@ -158,11 +191,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior }: Props) {
       titulo: "Profesionales con agenda",
       icono: ICONOS.personas,
       valor: fmtNumero(profesionales.con_agenda),
-      detalle: (
-        <span title={`Con 50 o más citas asignadas e inasistencia menor al ${META_PCT} %`}>
-          {fmtNumero(profesionales.destacados)} en meta (&lt;&nbsp;{META_PCT}&nbsp;%)
-        </span>
-      ),
+      detalle: <EnMeta profesionales={profesionales} onFiltrar={onFiltrarProfesionales} />,
     },
   ];
 

@@ -1,6 +1,7 @@
 import {
   MIN_ASIGNADAS_DISPERSION,
   MIN_ASIGNADAS_PERCENTIL,
+  documentosDestacados,
   ejeMaximoLog,
   elegiblesDispersion,
   mediana,
@@ -124,5 +125,12 @@ describe("percentilInasistencia", () => {
   it("redondea al entero", () => {
     const tres = [0.1, 0.2, 0.3].map((v) => ({ asignadas: 60, pct_inasistencia: v }));
     expect(percentilInasistencia({ asignadas: 60, pct_inasistencia: 0.1 }, tres)).toBe(67);
+  });
+});
+
+describe("documentosDestacados", () => {
+  it("50 o más asignadas e inasistencia menor al 10 %", () => {
+    // 1: 8 % · 2: < 50 asignadas · 3: justo 10 % (no cumple) · 4: 9,5 %
+    expect(documentosDestacados([p("1", 50, 4), p("2", 49, 0), p("3", 100, 10), p("4", 200, 19)])).toEqual(["1", "4"]);
   });
 });

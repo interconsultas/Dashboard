@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 jest.mock("@/components/productividad/Grafico", () => ({
@@ -83,6 +83,36 @@ describe("TarjetasKpi", () => {
 
   it("las cinco métricas llevan sparkline", () => {
     expect(screen.getAllByRole("img")).toHaveLength(5);
+  });
+});
+
+describe("TarjetasKpi — top positivo", () => {
+  const prof = (documento: string, asignadas: number, inasistidas: number) => ({
+    documento,
+    nombre: `PROFESIONAL ${documento}`,
+    area_principal: "Medicina general",
+    ...indicadores(met(asignadas, asignadas, inasistidas, 0)),
+  });
+  const profesionales = { con_agenda: 3, destacados: 2, lista: [prof("1", 100, 5), prof("2", 80, 40), prof("3", 60, 3)] };
+
+  it("el texto de destacados filtra el tablero por esos profesionales", () => {
+    const onFiltrar = jest.fn();
+    render(<TarjetasKpi kpis={RESPUESTA.kpis} profesionales={profesionales} etiquetaAnterior="Sep" onFiltrarProfesionales={onFiltrar} />);
+    fireEvent.click(within(tile("Profesionales con agenda")).getByRole("button", { name: /2 en meta/ }));
+    expect(onFiltrar).toHaveBeenCalledWith(["1", "3"]);
+  });
+
+  it("sin destacados no hay botón", () => {
+    render(
+      <TarjetasKpi
+        kpis={RESPUESTA.kpis}
+        profesionales={{ con_agenda: 1, destacados: 0, lista: [prof("2", 80, 40)] }}
+        etiquetaAnterior="Sep"
+        onFiltrarProfesionales={jest.fn()}
+      />
+    );
+    expect(within(tile("Profesionales con agenda")).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(tile("Profesionales con agenda")).getByText(/0 en meta/)).toBeInTheDocument();
   });
 });
 
