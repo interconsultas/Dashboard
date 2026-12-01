@@ -1,4 +1,5 @@
 import {
+  VENTANA_PERIODOS,
   construirProductividad,
   resolverCarga,
   type CargaBD,
@@ -174,8 +175,8 @@ describe("construirProductividad — KPIs", () => {
 });
 
 describe("construirProductividad — semántica de filtros por visual", () => {
-  it("tendencia: todos los periodos, respeta área/servicio pero no el periodo", () => {
-    const r = construirProductividad(entrada({ periodo: "202608", servicios: ["11"], areas: [MG] }));
+  it("tendencia: los periodos hasta el seleccionado, respeta área/servicio", () => {
+    const r = construirProductividad(entrada({ servicios: ["11"], areas: [MG] }));
     expect(r.tendencia.map((p) => p.clave)).toEqual(["202608", "202609", "202610"]);
     expect(r.tendencia.map((p) => p.pct_inasistencia)).toEqual([0.1, 0.25, 0.2]);
   });
@@ -190,8 +191,8 @@ describe("construirProductividad — semántica de filtros por visual", () => {
     expect(r.embudo).toEqual({ ofertadas: 60, asignadas: 50, atendidas: 35, disponibles: 10, inasistidas: 15 });
   });
 
-  it("mapa de calor: área × periodo, respeta servicio pero no área ni periodo", () => {
-    const r = construirProductividad(entrada({ areas: [SO], periodo: "202608" }));
+  it("mapa de calor: área × periodo hasta el seleccionado, respeta servicio pero no área", () => {
+    const r = construirProductividad(entrada({ areas: [SO] }));
     expect(r.mapa_calor.areas).toEqual(AREAS);
     expect(r.mapa_calor.periodos.map((p) => p.clave)).toEqual(["202608", "202609", "202610"]);
     expect(r.mapa_calor.celdas).toContainEqual({ area: MG, clave: "202610", pct_inasistencia: 0.19, inasistidas: 38, asignadas: 200 });
@@ -233,6 +234,39 @@ describe("construirProductividad — semántica de filtros por visual", () => {
     expect(r.matriz.areas).toEqual([]);
     expect(r.kpis.actual).toMatchObject({ asignadas: 0 });
     expect(r.arbol.length).toBeGreaterThan(0);
+  });
+});
+
+describe("construirProductividad — ventana de periodos", () => {
+  // 14 meses: sep 2025 … oct 2026, con citas en todos
+  const MESES = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.UTC(2025, 8 + i, 1));
+    const ini = d.toISOString().slice(0, 10);
+    const fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    return { granularidad: "mensual" as const, periodo: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1, fecha_inicial: ini, fecha_final: fin };
+  });
+  const filas = MESES.map((c) => fila(c.fecha_inicial, "11", met(100, 90, 9, 10)));
+  const con = (periodo: string | null) =>
+    construirProductividad(entrada({ periodo }, { cargas: MESES, carga: resolverCarga(MESES, "mensual", periodo), filas }));
+
+  it("la tendencia y el mapa de calor muestran los últimos 12 periodos hasta el seleccionado", () => {
+    const r = con(null);
+    expect(VENTANA_PERIODOS).toBe(12);
+    expect(r.tendencia.map((p) => p.clave)).toEqual(MESES.slice(2).map((c) => String(c.periodo)));
+    expect(r.mapa_calor.periodos.map((p) => p.clave)).toEqual(MESES.slice(2).map((c) => String(c.periodo)));
+    expect(r.mapa_calor.celdas.every((c) => r.mapa_calor.periodos.some((p) => p.clave === c.clave))).toBe(true);
+    expect(r.kpis.serie).toHaveLength(12);
+  });
+
+  it("con un mes antiguo la ventana termina en ese mes", () => {
+    const r = con("202602");
+    expect(r.tendencia.map((p) => p.clave)).toEqual(["202509", "202510", "202511", "202512", "202601", "202602"]);
+    expect(r.tendencia[r.tendencia.length - 1].clave).toBe("202602");
+    expect(r.mapa_calor.periodos).toHaveLength(6);
+  });
+
+  it("el selector de periodos sigue ofreciendo todos los meses cargados", () => {
+    expect(con(null).periodos.mensual).toHaveLength(14);
   });
 });
 

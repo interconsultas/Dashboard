@@ -33,8 +33,14 @@ import type {
   RespuestaProductividad,
 } from "./tipos";
 
-/** Puntos de las sparklines de los KPIs. */
-export const PERIODOS_SPARKLINE = 12;
+/** Periodos que muestran las series en el tiempo (tendencia, mapa de calor, sparklines, ficha). */
+export const VENTANA_PERIODOS = 12;
+
+/** Los últimos VENTANA_PERIODOS elementos hasta `idx` inclusive (idx < 0: hasta el final). */
+export function ventana<T>(lista: readonly T[], idx: number): T[] {
+  const fin = idx < 0 ? lista.length : idx + 1;
+  return lista.slice(Math.max(0, fin - VENTANA_PERIODOS), fin);
+}
 
 export type CargaBD = RangoCarga;
 
@@ -262,9 +268,9 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
       actual: sinClave(actual),
       anterior: anterior ? sinClave(anterior) : null,
       periodo_anterior: anterior ? anterior.clave : null,
-      serie: tendencia.slice(Math.max(0, idx + 1 - PERIODOS_SPARKLINE), idx + 1),
+      serie: ventana(tendencia, idx),
     },
-    tendencia,
+    tendencia: ventana(tendencia, idx),
     embudo: {
       ofertadas: actual.ofertadas,
       asignadas: actual.asignadas,
@@ -274,8 +280,8 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
     },
     mapa_calor: {
       areas: [...areas],
-      periodos: cargas.map((c) => ({ clave: claveCarga(c), etiqueta: etiquetaCarga(c) })),
-      celdas: mapaCalor(areas, cargas, e.filas, f),
+      periodos: ventana(cargas, idx).map((c) => ({ clave: claveCarga(c), etiqueta: etiquetaCarga(c) })),
+      celdas: mapaCalor(areas, ventana(cargas, idx), e.filas, f),
     },
     arbol: nodosArea(areas, delPeriodo, (i) => i.perdidas > 0),
     matriz: {
