@@ -154,6 +154,47 @@ describe("Segmentadores", () => {
     expect(h.onProfesionales).toHaveBeenCalledWith([]);
   });
 
+  describe("chips con muchos filtros", () => {
+    const muchos = {
+      ...FILTROS_VACIOS,
+      areas: ["Medicina general", "Salud oral", "Enfermería"],
+      servicios: ["11", "12"],
+      profesionales: ["1053"],
+    };
+
+    it("más de 5 valores: resume cada filtro en un chip y ofrece ver el detalle", () => {
+      renderizar({ filtros: muchos });
+      const chips = screen.getByRole("list", { name: "Filtros activos" });
+      expect(within(chips).getByText("3 áreas")).toBeInTheDocument();
+      expect(within(chips).getByText("2 servicios")).toBeInTheDocument();
+      expect(within(chips).queryByText("Salud oral")).not.toBeInTheDocument();
+      // Un filtro con un solo valor no se resume
+      expect(within(chips).getByText("PROFESIONAL UNO")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ver detalle (6)" })).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("la × del resumen quita todo ese filtro", () => {
+      const h = renderizar({ filtros: muchos });
+      fireEvent.click(screen.getByRole("button", { name: "Quitar 3 áreas" }));
+      expect(h.onAreas).toHaveBeenCalledWith([]);
+    });
+
+    it("Ver detalle despliega los chips individuales y Ocultar detalle los vuelve a resumir", () => {
+      renderizar({ filtros: muchos });
+      fireEvent.click(screen.getByRole("button", { name: "Ver detalle (6)" }));
+      const chips = screen.getByRole("list", { name: "Filtros activos" });
+      expect(within(chips).getByText("Salud oral")).toBeInTheDocument();
+      expect(within(chips).queryByText("3 áreas")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Ocultar detalle" }));
+      expect(within(chips).getByText("3 áreas")).toBeInTheDocument();
+    });
+
+    it("con 5 valores o menos no hay resumen ni botón de detalle", () => {
+      renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Medicina general", "Salud oral"] } });
+      expect(screen.queryByRole("button", { name: /Ver detalle/ })).not.toBeInTheDocument();
+    });
+  });
+
   it("Limpiar filtros", () => {
     const h = renderizar({ filtros: { ...FILTROS_VACIOS, areas: ["Salud oral"] } });
     fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
