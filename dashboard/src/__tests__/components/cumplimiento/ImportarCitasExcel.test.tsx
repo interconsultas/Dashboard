@@ -16,6 +16,13 @@ const RESULTADO = {
   sin_cedula: [],
 };
 
+// La clasificación de servicios nuevos se prueba en su propio test
+jest.mock("@/components/citas/ClasificarServiciosNuevos", () => ({
+  ClasificarServiciosNuevos: ({ servicios }: { servicios: { codigo: string }[] }) => (
+    <div data-testid="clasificar-servicios-nuevos">{servicios.map((s) => s.codigo).join(",")}</div>
+  ),
+}));
+
 const mockFetch = jest.fn();
 
 function responder(body: unknown, ok = true) {
@@ -287,38 +294,28 @@ describe("ImportarCitasExcel", () => {
       expect(onImportado).toHaveBeenCalledWith([]);
     });
 
-    it("informa los servicios nuevos con un conteo y la lista colapsada, sin estilo de advertencia", async () => {
-      responder({
-        ...DETALLADO,
-        servicios_nuevos: [
-          { codigo: "50110", nombre: "CONSULTA MEDICINA GENERAL" },
-          { codigo: "50120", nombre: "CONSULTA PEDIATRIA" },
-        ],
-      });
+    it("con servicios nuevos ofrece asignarles el área en el mismo resultado", async () => {
+      const nuevos = [
+        { codigo: "50110", nombre: "CONSULTA MEDICINA GENERAL" },
+        { codigo: "50120", nombre: "CONSULTA PEDIATRIA" },
+      ];
+      responder({ ...DETALLADO, servicios_nuevos: nuevos });
       renderImportar();
 
       seleccionarArchivo(archivo("detallado.xls"));
 
-      const aviso = (await screen.findByText("2 servicios nuevos en el catálogo"))
-        .closest("[data-aviso]") as HTMLElement;
-      expect(aviso).toHaveAttribute("data-aviso", "info");
-      expect(aviso).not.toHaveClass("bg-amber-50");
-      const items = within(aviso).getAllByRole("listitem");
-      expect(items[0]).toHaveTextContent("50110 — CONSULTA MEDICINA GENERAL");
-      expect(items[0]).not.toBeVisible();
-      expect(aviso.querySelector("details")).not.toHaveAttribute("open");
+      const clasificar = await screen.findByTestId("clasificar-servicios-nuevos");
+      expect(clasificar).toHaveTextContent("50110,50120");
     });
 
-    it("usa el singular cuando hay un solo servicio nuevo", async () => {
-      responder({
-        ...DETALLADO,
-        servicios_nuevos: [{ codigo: "50110", nombre: "CONSULTA MEDICINA GENERAL" }],
-      });
+    it("sin servicios nuevos no ofrece clasificar", async () => {
+      responder(DETALLADO);
       renderImportar();
 
       seleccionarArchivo(archivo("detallado.xls"));
 
-      expect(await screen.findByText("1 servicio nuevo en el catálogo")).toBeInTheDocument();
+      await screen.findByText(/Informe detallado cargado/);
+      expect(screen.queryByTestId("clasificar-servicios-nuevos")).not.toBeInTheDocument();
     });
 
     it("explica que los profesionales fuera de Profesionales no se miden en cumplimiento, con la lista colapsada", async () => {
