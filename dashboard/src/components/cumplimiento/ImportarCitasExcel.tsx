@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { fmtPeriodo } from "@/lib/periodo";
+import { ClasificarServiciosNuevos } from "@/components/citas/ClasificarServiciosNuevos";
 
 /** Resultado del Excel de citas por médico (una columna por mes). */
 interface ResultadoExcel {
@@ -100,22 +101,7 @@ function ResumenDetallado({ resultado }: { resultado: ResultadoDetallado }) {
           : "Las cargas semanales no modifican las citas atendidas del mes."}
       </p>
 
-      {resultado.servicios_nuevos.length > 0 && (
-        <div data-aviso="info" className={infoCls}>
-          <p className="font-semibold">
-            {plural(
-              resultado.servicios_nuevos.length,
-              "servicio nuevo en el catálogo",
-              "servicios nuevos en el catálogo"
-            )}
-          </p>
-          <ListaColapsable etiqueta="Ver servicios">
-            {resultado.servicios_nuevos.map((s) => (
-              <li key={s.codigo}>{`${s.codigo} — ${s.nombre}`}</li>
-            ))}
-          </ListaColapsable>
-        </div>
-      )}
+      {resultado.servicios_nuevos.length > 0 && <ClasificarServiciosNuevos servicios={resultado.servicios_nuevos} />}
 
       {resultado.sin_catalogo.length > 0 && (
         <div data-aviso="info" className={infoCls}>
