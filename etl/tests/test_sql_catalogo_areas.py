@@ -26,6 +26,12 @@ class TestEstructura:
         assert re.search(r"INSERT INTO areas_servicio \(nombre, orden, protegida\) VALUES \('Sin clasificar', 999, TRUE\)", PLANO)
         assert "ON CONFLICT (nombre) DO UPDATE SET protegida = TRUE" in PLANO
 
+    def test_cada_area_guarda_su_color_sin_repetir(self):
+        assert "ADD COLUMN IF NOT EXISTS color VARCHAR(7)" in PLANO
+        assert re.search(r"CREATE UNIQUE INDEX IF NOT EXISTS \w+ ON areas_servicio \(color\) WHERE color IS NOT NULL", PLANO)
+        # Carga inicial: los colores actuales en el orden actual; la protegida queda sin color (gris)
+        assert "WHERE NOT protegida AND color IS NULL" in PLANO
+
     def test_la_funcion_lee_el_catalogo_y_es_estable(self):
         # Lee areas_servicio: no puede ser IMMUTABLE
         assert re.search(r"\$\$ LANGUAGE sql STABLE", PLANO, re.I)
@@ -83,3 +89,11 @@ def test_area_de_la_regla_renombrada_cae_en_sin_clasificar(cur):
 def test_sin_clasificar_queda_protegida(cur):
     cur.execute("SELECT protegida FROM areas_servicio WHERE nombre = 'Sin clasificar'")
     assert cur.fetchone()[0] is True
+
+
+def test_las_areas_reciben_la_paleta_en_su_orden_y_la_protegida_queda_sin_color(cur):
+    cur.execute("SELECT nombre, color FROM areas_servicio ORDER BY orden, nombre")
+    colores = dict(cur.fetchall())
+    assert colores["Medicina general"] == "#2A5299"
+    assert colores["Salud oral"] == "#7DB33F"
+    assert colores["Sin clasificar"] is None

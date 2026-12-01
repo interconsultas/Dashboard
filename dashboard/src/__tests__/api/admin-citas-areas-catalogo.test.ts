@@ -12,9 +12,9 @@ const mockRequirePermiso = requirePermiso as jest.MockedFunction<typeof requireP
 
 const ADMIN_USER = { id: "1", email: "admin@ips.local", rol: "admin" as const, regional: null };
 const CATALOGO = [
-  { nombre: "Medicina general", orden: 1, protegida: false, servicios: 36 },
-  { nombre: "Salud oral", orden: 2, protegida: false, servicios: 0 },
-  { nombre: "Sin clasificar", orden: 999, protegida: true, servicios: 0 },
+  { nombre: "Medicina general", orden: 1, protegida: false, servicios: 36, color: "#2A5299" },
+  { nombre: "Salud oral", orden: 2, protegida: false, servicios: 0, color: "#7DB33F" },
+  { nombre: "Sin clasificar", orden: 999, protegida: true, servicios: 0, color: null },
 ];
 
 const plano = (sql: string) => sql.replace(/\s+/g, " ").trim();
@@ -80,9 +80,10 @@ describe("/api/admin/citas/areas/catalogo", () => {
       const res = await POST(req({ nombre: " Salud mental " }));
       expect(res.status).toBe(201);
       const [sql, params] = escritura()!;
-      expect(sql).toContain("INSERT INTO areas_servicio (nombre, orden)");
+      expect(sql).toContain("INSERT INTO areas_servicio (nombre, orden, color)");
       expect(sql).toContain("MAX(orden) FILTER (WHERE NOT protegida)");
-      expect(params).toEqual(["Salud mental"]);
+      // Recibe el primer color libre de la paleta
+      expect(params).toEqual(["Salud mental", "#D9669B"]);
     });
 
     it("rechaza un nombre que ya existe sin importar mayúsculas", async () => {
@@ -114,6 +115,26 @@ describe("/api/admin/citas/areas/catalogo", () => {
       ["el área protegida", { nombre: "Sin clasificar", nuevoNombre: "X" }, 409],
       ["un nombre de otra área", { nombre: "Salud oral", nuevoNombre: "medicina general" }, 409],
       ["un nombre inválido", { nombre: "Salud oral", nuevoNombre: " " }, 400],
+    ])("rechaza %s", async (_caso, body, status) => {
+      expect((await PATCH(req(body))).status).toBe(status);
+      expect(escritura()).toBeUndefined();
+    });
+  });
+
+  describe("PATCH (color)", () => {
+    it("cambia el color a uno libre de la paleta", async () => {
+      const res = await PATCH(req({ nombre: "Salud oral", color: "#8090FD" }));
+      expect(res.status).toBe(200);
+      const [sql, params] = escritura()!;
+      expect(sql).toContain("UPDATE areas_servicio SET color = $2 WHERE nombre = $1 AND NOT protegida");
+      expect(params).toEqual(["Salud oral", "#8090FD"]);
+    });
+
+    it.each([
+      ["un color fuera de la paleta", { nombre: "Salud oral", color: "#123456" }, 400],
+      ["el color de otra área", { nombre: "Salud oral", color: "#2A5299" }, 409],
+      ["cambiar el color de la protegida", { nombre: "Sin clasificar", color: "#8090FD" }, 409],
+      ["un cambio sin nombre ni color", { nombre: "Salud oral" }, 400],
     ])("rechaza %s", async (_caso, body, status) => {
       expect((await PATCH(req(body))).status).toBe(status);
       expect(escritura()).toBeUndefined();

@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { requirePermiso } from "@/lib/middleware-roles";
 import { PERMISOS_API } from "@/lib/acceso";
 import { validarNombreArea, type AreaCatalogo, type RespuestaCatalogoAreas } from "@/lib/citas/areas";
+import { PALETA_AREAS } from "@/lib/tema/tokens";
 
 /**
  * Catálogo de áreas de servicio (021_catalogo_areas.sql): crear, renombrar,
@@ -22,10 +23,10 @@ const mismaClave = (a: string, b: string) => a.toLocaleLowerCase("es") === b.toL
 
 async function leerCatalogo(): Promise<AreaCatalogo[]> {
   const filas = await query<AreaCatalogo>(
-    `SELECT a.nombre, a.orden, a.protegida, COUNT(s.codigo_servicio)::int AS servicios
+    `SELECT a.nombre, a.orden, a.protegida, a.color, COUNT(s.codigo_servicio)::int AS servicios
      FROM areas_servicio a
      LEFT JOIN servicios_citas s ON s.area = a.nombre
-     GROUP BY a.nombre, a.orden, a.protegida
+     GROUP BY a.nombre, a.orden, a.protegida, a.color
      ORDER BY a.orden, a.nombre`
   );
   return filas.map((f) => ({ ...f, orden: Number(f.orden), servicios: Number(f.servicios) }));
@@ -43,7 +44,9 @@ export async function GET() {
   return NextResponse.json(body);
 }
 
-/** Crea un área al final de las no protegidas. */
+const esColorDePaleta = (c: unknown): c is string => typeof c === "string" && (PALETA_AREAS as readonly string[]).includes(c);
+
+/** Crea un área al final de las no protegidas, con el primer color libre de la paleta. */
 export async function POST(request: Request) {
   const { error } = await requirePermiso(PERMISOS.POST!);
   if (error) return error;
@@ -56,43 +59,64 @@ export async function POST(request: Request) {
     return respuesta(`Ya existe el área «${valido.nombre}»`, 409);
   }
 
+  const usados = new Set(catalogo.map((a) => a.color));
+  const color = PALETA_AREAS.find((c) => !usados.has(c)) ?? null;
   const creadas = await query<{ nombre: string }>(
-    `INSERT INTO areas_servicio (nombre, orden)
-     SELECT $1, COALESCE(MAX(orden) FILTER (WHERE NOT protegida), 0) + 1 FROM areas_servicio
+    `INSERT INTO areas_servicio (nombre, orden, color)
+     SELECT $1, COALESCE(MAX(orden) FILTER (WHERE NOT protegida), 0) + 1, $2 FROM areas_servicio
      WHERE NOT EXISTS (SELECT 1 FROM areas_servicio WHERE lower(nombre) = lower($1))
      RETURNING nombre`,
-    [valido.nombre]
+    [valido.nombre, color]
   );
   if (creadas.length === 0) return respuesta(`Ya existe el área «${valido.nombre}»`, 409);
   return NextResponse.json({ nombre: valido.nombre }, { status: 201 });
 }
 
-/** Renombra un área no protegida. */
+/** Renombra un área no protegida o cambia su color (`nuevoNombre` y/o `color`). */
 export async function PATCH(request: Request) {
   const { error } = await requirePermiso(PERMISOS.PATCH!);
   if (error) return error;
 
   const body = await cuerpo(request);
   const actual = typeof body?.nombre === "string" ? body.nombre : "";
-  const valido = validarNombreArea(body?.nuevoNombre);
-  if ("error" in valido) return respuesta(valido.error, 400);
+  const cambiaNombre = body?.nuevoNombre !== undefined;
+  const cambiaColor = body?.color !== undefined;
+  if (!cambiaNombre && !cambiaColor) return respuesta("Indique el nuevo nombre o el color", 400);
+
+  const valido = cambiaNombre ? validarNombreArea(body?.nuevoNombre) : null;
+  if (valido && "error" in valido) return respuesta(valido.error, 400);
+  if (cambiaColor && !esColorDePaleta(body?.color)) return respuesta("El color no es de la paleta de áreas", 400);
 
   const catalogo = await leerCatalogo();
   const area = catalogo.find((a) => a.nombre === actual);
   if (!area) return respuesta("El área no existe", 404);
-  if (area.protegida) return respuesta(`«${area.nombre}» no se puede renombrar`, 409);
-  if (catalogo.some((a) => a.nombre !== actual && mismaClave(a.nombre, valido.nombre))) {
+  if (area.protegida) return respuesta(`«${area.nombre}» no se puede modificar`, 409);
+  if (valido && catalogo.some((a) => a.nombre !== actual && mismaClave(a.nombre, valido.nombre))) {
     return respuesta(`Ya existe el área «${valido.nombre}»`, 409);
   }
+  const color = cambiaColor ? (body!.color as string) : null;
+  const duena = color ? catalogo.find((a) => a.nombre !== actual && a.color === color) : undefined;
+  if (duena) return respuesta(`El color ya lo usa «${duena.nombre}»`, 409);
 
-  const renombradas = await query<{ nombre: string }>(
-    `UPDATE areas_servicio SET nombre = $2 WHERE nombre = $1 AND NOT protegida
-       AND NOT EXISTS (SELECT 1 FROM areas_servicio o WHERE lower(o.nombre) = lower($2) AND o.nombre <> $1)
-     RETURNING nombre`,
-    [actual, valido.nombre]
-  );
-  if (renombradas.length === 0) return respuesta("El área cambió mientras tanto; recargue e intente de nuevo", 409);
-  return NextResponse.json({ nombre: valido.nombre });
+  if (color) {
+    const pintadas = await query<{ nombre: string }>(
+      `UPDATE areas_servicio SET color = $2 WHERE nombre = $1 AND NOT protegida
+         AND NOT EXISTS (SELECT 1 FROM areas_servicio o WHERE o.color = $2 AND o.nombre <> $1)
+       RETURNING nombre`,
+      [actual, color]
+    );
+    if (pintadas.length === 0) return respuesta("El área cambió mientras tanto; recargue e intente de nuevo", 409);
+  }
+  if (valido) {
+    const renombradas = await query<{ nombre: string }>(
+      `UPDATE areas_servicio SET nombre = $2 WHERE nombre = $1 AND NOT protegida
+         AND NOT EXISTS (SELECT 1 FROM areas_servicio o WHERE lower(o.nombre) = lower($2) AND o.nombre <> $1)
+       RETURNING nombre`,
+      [actual, valido.nombre]
+    );
+    if (renombradas.length === 0) return respuesta("El área cambió mientras tanto; recargue e intente de nuevo", 409);
+  }
+  return NextResponse.json({ nombre: valido ? valido.nombre : actual, color: color ?? area.color });
 }
 
 /** Reordena las áreas no protegidas: `orden` debe traerlas todas, una vez cada una. */

@@ -35,6 +35,8 @@ export interface AreaCatalogo {
   /** «Sin clasificar»: no se puede renombrar ni eliminar. */
   protegida: boolean;
   servicios: number;
+  /** Color de la paleta de áreas; null = gris. */
+  color: string | null;
 }
 
 export interface RespuestaCatalogoAreas {

@@ -95,6 +95,21 @@ export const PALETA_CATEGORICA = [
 ] as const;
 
 /**
+ * Colores que se pueden asignar a las áreas de servicio (Citas › Áreas): los 8
+ * categóricos y 4 más, elegidos por máxima distancia perceptual (OKLab, visión
+ * normal y simulada) a los demás. Pasan luminosidad y saturación del
+ * validador; con más de 8 algunos pares se acercan, por eso las áreas siempre
+ * llevan su nombre visible. 021_catalogo_areas.sql usa esta misma lista.
+ */
+export const PALETA_AREAS = [
+  ...PALETA_CATEGORICA,
+  "#8090FD",
+  "#863E07",
+  "#96026D",
+  "#0C853D",
+] as const;
+
+/**
  * Escala secuencial de un solo tono (formato condicional, embudo, Pareto):
  * sale del azul del logo (#2A5299, paso 5) interpolando en OKLCH con el mismo
  * tono, de claro a oscuro. Luminosidad estrictamente decreciente (lo verifica
