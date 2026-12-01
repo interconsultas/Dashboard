@@ -313,6 +313,13 @@ export const PERMISOS_API = {
   "/api/admin/citas-atendidas/importar": { POST: editar("citas") },
   "/api/admin/citas/detalle": { GET: ver("citas", "cumplimiento") },
   "/api/admin/citas/areas": { GET: ver("citas"), PUT: editar("citas") },
+  "/api/admin/citas/areas/catalogo": {
+    GET: ver("citas"),
+    POST: editar("citas"),
+    PATCH: editar("citas"),
+    PUT: editar("citas"),
+    DELETE: editar("citas"),
+  },
   "/api/carga/historial": { GET: ver("carga") },
   "/api/carga/validacion/[jobId]": { GET: ver("carga") },
   "/api/carga/preview/[jobId]": { GET: ver("carga") },

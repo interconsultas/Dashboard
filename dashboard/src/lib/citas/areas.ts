@@ -3,8 +3,6 @@ export interface ServicioArea {
   codigo_servicio: string;
   nombre_servicio: string;
   area: string;
-  /** Área que asigna la regla por defecto (clasificar_area_servicio). */
-  area_regla: string;
   /** true cuando un administrador eligió el área. */
   area_editada: boolean;
   ultimo_periodo: number;
@@ -20,8 +18,41 @@ export interface AreasServicio {
   servicios: ServicioArea[];
 }
 
-/** Cambio de área de un servicio; area null = restablecer a la regla. */
+/** Cambio de área de un servicio. */
 export interface CambioArea {
   codigo_servicio: string;
-  area: string | null;
+  area: string;
+}
+
+/* ── Catálogo de áreas (021_catalogo_areas.sql) ──────────────── */
+
+/** Área del catálogo con la cantidad de servicios asignados. */
+export interface AreaCatalogo {
+  nombre: string;
+  orden: number;
+  /** «Sin clasificar»: no se puede renombrar ni eliminar. */
+  protegida: boolean;
+  servicios: number;
+  /** Color de la paleta de áreas; null = gris. */
+  color: string | null;
+}
+
+export interface RespuestaCatalogoAreas {
+  areas: AreaCatalogo[];
+}
+
+/** Área protegida de 021: servicios nuevos pendientes de clasificar. */
+export const AREA_SIN_CLASIFICAR = "Sin clasificar";
+
+/** areas_servicio.nombre es VARCHAR(50). */
+export const MAX_NOMBRE_AREA = 50;
+
+/** Nombre de área recortado y válido (1 a 50 caracteres, sin saltos de línea). */
+export function validarNombreArea(valor: unknown): { nombre: string } | { error: string } {
+  if (typeof valor !== "string") return { error: "El nombre del área es obligatorio" };
+  const nombre = valor.trim();
+  if (nombre === "") return { error: "El nombre del área es obligatorio" };
+  if (nombre.length > MAX_NOMBRE_AREA) return { error: `El nombre del área admite hasta ${MAX_NOMBRE_AREA} caracteres` };
+  if (/[\r\n\t]/.test(nombre)) return { error: "El nombre del área no puede tener saltos de línea" };
+  return { nombre };
 }

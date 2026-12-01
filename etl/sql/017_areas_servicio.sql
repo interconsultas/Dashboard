@@ -22,7 +22,11 @@ CREATE TABLE IF NOT EXISTS areas_servicio (
     orden   INT NOT NULL
 );
 
-INSERT INTO areas_servicio (nombre, orden) VALUES
+-- Solo con el catálogo vacío: desde 021 las áreas se editan en la app y
+-- volver a ejecutar este archivo no debe revivir las renombradas o eliminadas.
+INSERT INTO areas_servicio (nombre, orden)
+SELECT v.nombre, v.orden
+FROM (VALUES
     ('Medicina general', 1),
     ('Salud oral', 2),
     ('Laboratorio y tamizajes', 3),
@@ -31,7 +35,8 @@ INSERT INTO areas_servicio (nombre, orden) VALUES
     ('Nutrición', 6),
     ('Vacunación', 7),
     ('Psicosocial', 8)
-ON CONFLICT (nombre) DO UPDATE SET orden = EXCLUDED.orden;
+) AS v (nombre, orden)
+WHERE NOT EXISTS (SELECT 1 FROM areas_servicio);
 
 -- Reglas por defecto. Los patrones empiezan en inicio de palabra (\m) y
 -- DIU e INTERNA además terminan en fin de palabra (\M), para que no
