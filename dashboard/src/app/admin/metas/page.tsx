@@ -17,6 +17,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { SkeletonTable } from "@/components/ui/SkeletonCard";
 import { ErrorState } from "@/components/layout/ErrorState";
 import { usePuedeEditar } from "@/components/layout/RolContext";
+import { MetaInasistencia } from "@/components/metas/MetaInasistencia";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
 import { clasesBoton } from "@/components/ui/Boton";
 import { CLASES_CAMPO, cx } from "@/components/ui/clases";
@@ -265,6 +266,8 @@ export default function MetasPage() {
           </>
         }
       />
+
+      <MetaInasistencia anio={anio} editable={editable} />
 
       {errorCarga && !data ? (
         <ErrorState

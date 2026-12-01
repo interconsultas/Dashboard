@@ -37,6 +37,12 @@ describe("/admin/metas — edición solo para admin (como el PUT de la API)", ()
     expect(screen.getAllByRole("textbox")[0]).not.toHaveAttribute("readonly");
   });
 
+  it("muestra la sección de la meta de inasistencia del año, editable para admin", () => {
+    renderComo("admin", <MetasPage />);
+    expect(screen.getByRole("heading", { name: "Meta de inasistencia" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar meta" })).toBeInTheDocument();
+  });
+
   it("con Metas en editar (permiso configurado) cualquier rol edita", () => {
     renderComo("coordinador", <MetasPage />, "editar");
 
@@ -51,6 +57,8 @@ describe("/admin/metas — edición solo para admin (como el PUT de la API)", ()
     expect(screen.queryByRole("button", { name: "+ Agregar año" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copiar metas del año anterior" })).not.toBeInTheDocument();
     for (const celda of screen.getAllByRole("textbox")) expect(celda).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Guardar meta" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Meta de inasistencia/)).toBeDisabled();
     expect(screen.getByText(/solo lectura/i)).toBeInTheDocument();
     // Puede seguir cambiando de año y abrir el mapeo de programas
     expect(screen.getByRole("combobox", { name: "Año" })).toBeEnabled();
