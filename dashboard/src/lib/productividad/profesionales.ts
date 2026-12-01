@@ -2,8 +2,11 @@
  * Cálculos sobre los totales por profesional (dispersograma, Pareto de
  * citas perdidas y percentil de la ficha). Funciones puras.
  */
+import { META_INASISTENCIA } from "./metricas";
 import type { ResumenProfesional } from "./tipos";
 
+/** Profesionales con al menos estas asignadas cuentan como destacados (top positivo). */
+export const MIN_ASIGNADAS_DESTACADO = 50;
 /** El dispersograma solo dibuja profesionales con al menos estas asignadas. */
 export const MIN_ASIGNADAS_DISPERSION = 20;
 /** Para el percentil cuentan como pares quienes tienen al menos estas asignadas. */
@@ -112,4 +115,19 @@ export function percentilInasistencia(profesional: ValorInasistencia, pares: rea
     .map((p) => p.pct_inasistencia as number);
   if (valores.length === 0) return null;
   return Math.round((100 * valores.filter((v) => v > propio).length) / valores.length);
+}
+
+/* ── Destacados (top positivo) ──────────────── */
+
+/**
+ * Documentos de los profesionales destacados: 50 o más citas asignadas e
+ * inasistencia bajo la meta. Lo usan el conteo de la tarjeta y el filtro del
+ * top positivo, para que nunca difieran.
+ */
+export function documentosDestacados(
+  lista: readonly { documento: string; asignadas: number; pct_inasistencia: number | null }[]
+): string[] {
+  return lista
+    .filter((p) => p.asignadas >= MIN_ASIGNADAS_DESTACADO && p.pct_inasistencia !== null && p.pct_inasistencia < META_INASISTENCIA)
+    .map((p) => p.documento);
 }

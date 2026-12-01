@@ -38,7 +38,8 @@ jest.mock("@/components/productividad/FichaProfesional", () => ({
 
 import ProductividadView from "@/components/productividad/ProductividadView";
 import { RolProvider } from "@/components/layout/RolContext";
-import { RESPUESTA } from "@/test-utils/productividad-fixtures";
+import { RESPUESTA, met } from "@/test-utils/productividad-fixtures";
+import { indicadores } from "@/lib/productividad/metricas";
 
 function swr(estado: { data?: unknown; error?: unknown; isLoading?: boolean }) {
   mockUseSWR.mockReturnValue({ data: undefined, error: undefined, isLoading: false, isValidating: false, mutate: jest.fn(), ...estado });
@@ -89,6 +90,19 @@ describe("ProductividadView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "11 · CONSULTA MEDICINA GENERAL" }));
     expect(ultimaUrl().getAll("servicio")).toEqual(["152", "11"]);
     expect(ultimaUrl().getAll("area")).toEqual([]);
+  });
+
+  it("clic en los profesionales en meta filtra el tablero por ellos (top positivo)", () => {
+    const prof = (documento: string, asignadas: number, inasistidas: number) => ({
+      documento,
+      nombre: `PROFESIONAL ${documento}`,
+      area_principal: "Medicina general",
+      ...indicadores(met(asignadas, asignadas, inasistidas, 0)),
+    });
+    swr({ data: { ...RESPUESTA, profesionales: { con_agenda: 2, destacados: 1, lista: [prof("1053", 100, 5), prof("2077", 80, 40)] } } });
+    render(<ProductividadView />);
+    fireEvent.click(screen.getByRole("button", { name: /1 en meta/ }));
+    expect(ultimaUrl().getAll("profesional")).toEqual(["1053"]);
   });
 
   it("clic en una celda del mapa de calor filtra área y periodo", () => {

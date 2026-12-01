@@ -16,7 +16,6 @@
  */
 import type { FiltrosProductividad, OpcionServicio } from "./filtros";
 import {
-  META_INASISTENCIA,
   indicadores,
   metricasVacias,
   sumarMetricas,
@@ -24,6 +23,7 @@ import {
   type Metricas,
 } from "./metricas";
 import { claveCarga, etiquetaCarga, etiquetaLargaCarga, type Granularidad, type RangoCarga } from "./periodos";
+import { documentosDestacados } from "./profesionales";
 import type {
   CeldaCalor,
   NodoArea,
@@ -33,8 +33,6 @@ import type {
   RespuestaProductividad,
 } from "./tipos";
 
-/** Profesionales con al menos estas asignadas cuentan para "destacados". */
-export const MIN_ASIGNADAS_DESTACADO = 50;
 /** Puntos de las sparklines de los KPIs. */
 export const PERIODOS_SPARKLINE = 12;
 
@@ -284,9 +282,7 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
     },
     profesionales: {
       con_agenda: lista.length,
-      destacados: lista.filter(
-        (p) => p.asignadas >= MIN_ASIGNADAS_DESTACADO && p.pct_inasistencia !== null && p.pct_inasistencia < META_INASISTENCIA
-      ).length,
+      destacados: documentosDestacados(lista).length,
       lista,
     },
   };
