@@ -34,13 +34,24 @@ const DATOS: AreasServicio = {
 
 const fila = (nombre: string) => screen.getByText(nombre).closest("tr") as HTMLElement;
 
+const CATALOGO = [
+  { nombre: "Medicina general", orden: 1, protegida: false, servicios: 2 },
+  { nombre: "Salud oral", orden: 2, protegida: false, servicios: 0 },
+  { nombre: "Sin clasificar", orden: 999, protegida: true, servicios: 0 },
+];
+
 describe("/admin/citas/areas", () => {
   const mutate = jest.fn();
   const mockFetch = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseSWR.mockReturnValue({ data: DATOS, error: undefined, isLoading: false, mutate });
+    // La página consulta los servicios y el catálogo de áreas
+    mockUseSWR.mockImplementation((clave: string) =>
+      clave === "/api/admin/citas/areas/catalogo"
+        ? { data: { areas: CATALOGO }, error: undefined, isLoading: false, mutate: jest.fn() }
+        : { data: DATOS, error: undefined, isLoading: false, mutate }
+    );
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({ actualizados: 1 }) });
     global.fetch = mockFetch as unknown as typeof fetch;
   });
@@ -51,6 +62,14 @@ describe("/admin/citas/areas", () => {
     expect(mockUseSWR.mock.calls[0][0]).toBe("/api/admin/citas/areas");
     expect(screen.getByRole("heading", { level: 1, name: "Áreas de servicio" })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Ruta" })).getByRole("link", { name: "Citas" })).toHaveAttribute("href", "/admin/citas");
+  });
+
+  it("muestra el catálogo de áreas y, tras un cambio, recarga los servicios", async () => {
+    render(<RolProvider rol="admin"><AreasServicioPage /></RolProvider>);
+    expect(screen.getByRole("heading", { name: "Catálogo de áreas" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Nueva área"), { target: { value: "Salud mental" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar área" }));
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
   });
 
   it("muestra cada servicio con su código, área y asignadas del último mes", () => {

@@ -3,6 +3,7 @@
  * el cliente). La paleta categórica pasa el validador de daltonismo; las
  * etiquetas visibles y la matriz cubren el contraste de los tonos claros.
  */
+import { AREA_SIN_CLASIFICAR } from "@/lib/citas/areas";
 import { COLORES, ESCALA_SECUENCIAL, FUENTE_TEXTO, PALETA_CATEGORICA, PASO_TINTA_CLARA } from "@/lib/tema/tokens";
 
 /* ── Colores (salen de los tokens de diseño: lib/tema/tokens) ── */
@@ -26,6 +27,9 @@ export const FUENTE = FUENTE_TEXTO;
 
 export function colorArea(area: string, areas: readonly string[]): string {
   const i = areas.indexOf(area);
+  // «Sin clasificar» no es una categoría más: siempre gris. Pasadas ocho áreas
+  // también gris (nunca un noveno color generado); se distinguen por su nombre.
+  if (area === AREA_SIN_CLASIFICAR) return GRIS_NEUTRO;
   return i >= 0 && i < COLORES_AREA.length ? COLORES_AREA[i] : GRIS_NEUTRO;
 }
 
