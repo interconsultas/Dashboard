@@ -18,13 +18,13 @@ import { SimuladorPalancas } from "@/components/inteligencia/SimuladorPalancas";
 import { SimuladorResultados } from "@/components/inteligencia/SimuladorResultados";
 import { limitesPalancas, palancasBase, resultadoBase, simular, type Palancas } from "@/lib/inteligencia/simulador";
 
-const BASE = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10 };
+const BASE = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10, meta: 0.1 };
 const REAL = palancasBase(BASE);
 
 function renderPalancas(palancas: Palancas = REAL) {
   const props = { onCambiar: jest.fn(), onRestablecer: jest.fn(), onLlevarMeta: jest.fn() };
   render(
-    <SimuladorPalancas palancas={palancas} real={REAL} limites={limitesPalancas(BASE)} profesionalesBase={10} {...props} />
+    <SimuladorPalancas palancas={palancas} real={REAL} limites={limitesPalancas(BASE)} profesionalesBase={10} meta={0.1} {...props} />
   );
   return props;
 }

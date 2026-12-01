@@ -3,7 +3,6 @@
  * importan echarts (los degradados van como objetos planos), así que se
  * prueban sin canvas.
  */
-import { META_INASISTENCIA } from "./metricas";
 import {
   AZUL_SERIE,
   ESCALA_SECUENCIAL,
@@ -24,7 +23,6 @@ import type { Embudo, NodoArea, NodoServicio, PuntoSerie, ResumenProfesional, Re
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- los parámetros de los formatters de ECharts no tienen un tipo útil */
 
-const META_PCT = META_INASISTENCIA * 100;
 
 // Tipografía, tintas, ejes, rejilla y caja del tooltip vienen del tema único
 // (lib/tema/graficas). Aquí solo van colores con significado.
@@ -80,7 +78,9 @@ export function opcionesSparkline(valores: (number | null)[], etiquetas: string[
 
 /* ── Tendencia ──────────────────────────────── */
 
-export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | null) {
+/** `meta`: meta de inasistencia del año del periodo seleccionado (fracción). */
+export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | null, meta: number) {
+  const metaPct = enPuntos(meta) as number;
   const idx = serie.findIndex((p) => p.clave === seleccionado);
   const etiquetas = serie.map((p) => p.etiqueta);
   return {
@@ -123,8 +123,8 @@ export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | nu
           symbol: "none",
           silent: true,
           lineStyle: { type: "dashed", color: COLORES.referencia, width: 2 },
-          label: { formatter: `Meta ${META_PCT} %`, color: TINTA_3, position: "insideEndTop" },
-          data: [{ yAxis: META_PCT }],
+          label: { formatter: `Meta ${fmtPuntos(metaPct)}`, color: TINTA_3, position: "insideEndTop" },
+          data: [{ yAxis: metaPct }],
         },
         markArea:
           idx >= 0
@@ -523,7 +523,7 @@ export function opcionesServiciosFicha(servicios: NodoServicio[]) {
 }
 
 /** Tendencia del % de inasistencia del profesional: la del tablero, sin zoom. */
-export function opcionesTendenciaFicha(serie: PuntoSerie[], seleccionado: string | null) {
-  const { dataZoom: _zoom, ...base } = opcionesTendencia(serie, seleccionado);
+export function opcionesTendenciaFicha(serie: PuntoSerie[], seleccionado: string | null, meta: number) {
+  const { dataZoom: _zoom, ...base } = opcionesTendencia(serie, seleccionado, meta);
   return { ...base, grid: { left: 46, right: 24, top: 24, bottom: 28 } };
 }

@@ -205,6 +205,7 @@ export function informeVista(
 
   return {
     tipo: "vista",
+    meta_inasistencia: datos.meta_inasistencia,
     titulo: "Productividad de la agenda",
     subtitulo: "Oferta, asignación, inasistencia y citas perdidas por área, servicio y profesional",
     periodo: periodo?.etiqueta_larga ?? null,
@@ -355,6 +356,7 @@ export function informeMensual(
 
   return {
     tipo: "mensual",
+    meta_inasistencia: datos.meta_inasistencia,
     titulo: "Informe mensual de citas",
     subtitulo: "Indicadores de la agenda, prioridades y proyección para gerencia y líderes",
     periodo: periodo?.etiqueta_larga ?? null,
@@ -383,6 +385,7 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
 
   return {
     tipo: "ficha",
+    meta_inasistencia: ficha.meta_inasistencia,
     titulo: "Ficha del profesional",
     subtitulo: [ficha.nombre, `CC ${ficha.documento}`, ficha.area_principal].filter(Boolean).join(" · "),
     periodo: ficha.etiqueta_periodo,

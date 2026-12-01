@@ -9,12 +9,13 @@ describe("datos de las gráficas del informe", () => {
       tipo: "vista",
       tendencia: PRODUCTIVIDAD.tendencia,
       seleccionado: "202610",
+      meta: 0.1,
       embudo: EMBUDO,
     });
   });
 
   it("mensual: la serie de 12 periodos de los indicadores", () => {
-    expect(datosGraficasMensual(PRODUCTIVIDAD)).toEqual({ tipo: "mensual", tendencia: PRODUCTIVIDAD.kpis.serie, seleccionado: "202610" });
+    expect(datosGraficasMensual(PRODUCTIVIDAD)).toEqual({ tipo: "mensual", tendencia: PRODUCTIVIDAD.kpis.serie, seleccionado: "202610", meta: 0.1 });
   });
 
   it("ficha: servicios y tendencia del profesional", () => {
@@ -22,6 +23,7 @@ describe("datos de las gráficas del informe", () => {
       tipo: "ficha",
       tendencia: FICHA.tendencia,
       seleccionado: "202610",
+      meta: 0.1,
       servicios: FICHA.servicios,
     });
   });
@@ -41,8 +43,8 @@ describe("graficasPdf", () => {
   });
 
   it("vista: sin embudo ni tendencia no hay gráficas", () => {
-    expect(graficasPdf({ tipo: "vista", tendencia: [], seleccionado: null, embudo: null })).toEqual([]);
-    expect(graficasPdf({ tipo: "vista", tendencia: [], seleccionado: null, embudo: { ...EMBUDO, ofertadas: 0 } })).toEqual([]);
+    expect(graficasPdf({ tipo: "vista", tendencia: [], seleccionado: null, meta: 0.1, embudo: null })).toEqual([]);
+    expect(graficasPdf({ tipo: "vista", tendencia: [], seleccionado: null, meta: 0.1, embudo: { ...EMBUDO, ofertadas: 0 } })).toEqual([]);
   });
 
   it("mensual: solo la tendencia, que no está en pantalla", () => {

@@ -53,6 +53,8 @@ export interface Embudo {
 
 export interface RespuestaProductividad {
   granularidad: Granularidad;
+  /** Meta de inasistencia del año del periodo seleccionado (fracción; lib/metas). */
+  meta_inasistencia: number;
   periodos: { mensual: PeriodoCarga[]; semanal: PeriodoCarga[] };
   /** Clave del periodo seleccionado; null si no hay cargas de la granularidad. */
   periodo: string | null;
@@ -90,6 +92,8 @@ export interface RespuestaProductividad {
 /** Contrato de GET /api/productividad/profesional (ficha individual). */
 export interface RespuestaFichaProfesional {
   documento: string;
+  /** Meta de inasistencia del año del periodo seleccionado (fracción). */
+  meta_inasistencia: number;
   nombre: string;
   /** Área principal en el periodo seleccionado; null si no tuvo agenda. */
   area_principal: string | null;

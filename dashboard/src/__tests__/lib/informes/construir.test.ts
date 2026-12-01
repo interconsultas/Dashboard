@@ -54,6 +54,11 @@ describe("informeVista", () => {
     ]);
   });
 
+  it("el informe lleva la meta de inasistencia del año del periodo", () => {
+    expect(informeVista({ ...PRODUCTIVIDAD, meta_inasistencia: 0.08 }, FILTROS_VACIOS, GENERADO).meta_inasistencia).toBe(0.08);
+    expect(informeFicha({ ...FICHA, meta_inasistencia: 0.07 }, GENERADO).meta_inasistencia).toBe(0.07);
+  });
+
   it("con varios valores por filtro los lista separados por coma", () => {
     const filtrada = informeVista(
       PRODUCTIVIDAD,

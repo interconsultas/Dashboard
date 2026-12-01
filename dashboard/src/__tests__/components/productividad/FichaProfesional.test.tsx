@@ -47,6 +47,7 @@ const actual = indicadores({
 
 const FICHA: RespuestaFichaProfesional = {
   documento: "1053",
+  meta_inasistencia: 0.1,
   nombre: "PROFESIONAL UNO",
   area_principal: "Medicina general",
   granularidad: "mensual",

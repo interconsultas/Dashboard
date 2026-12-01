@@ -69,7 +69,7 @@ export function FichaProfesional({ documento, filtros, onCerrar }: Props) {
   }, []);
 
   const opcionServicios = useMemo(() => (data ? opcionesServiciosFicha(data.servicios) : null), [data]);
-  const opcionTendencia = useMemo(() => (data ? opcionesTendenciaFicha(data.tendencia, data.periodo) : null), [data]);
+  const opcionTendencia = useMemo(() => (data ? opcionesTendenciaFicha(data.tendencia, data.periodo, data.meta_inasistencia) : null), [data]);
 
   const a = data?.actual;
   const { descargando, error: errorDescarga, descargar } = useDescarga();

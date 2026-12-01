@@ -1,7 +1,7 @@
 import { opcionesComparacion, METRICAS_GRAFICA } from "@/lib/inteligencia/graficaSimulador";
 import { compararEscenario, palancasBase, resultadoBase, simular } from "@/lib/inteligencia/simulador";
 
-const BASE = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10 };
+const BASE = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10, meta: 0.1 };
 
 describe("opcionesComparacion", () => {
   const comparacion = compararEscenario(

@@ -13,10 +13,12 @@
  * Las citas se redondean a enteros. Con las palancas por defecto
  * (palancasBase) el escenario reproduce exactamente la realidad.
  */
-import { META_INASISTENCIA, type Indicadores } from "@/lib/productividad/metricas";
+import type { Indicadores } from "@/lib/productividad/metricas";
 
-/** Valor al que lleva "Llevar a la meta": el máximo de un dígito (9,9 %). */
-export const OBJETIVO_META_INASISTENCIA = 0.099;
+/** Valor al que lleva "Llevar a la meta": justo bajo la meta (9,9 % con una meta de 10 %). */
+export function objetivoMetaInasistencia(meta: number): number {
+  return Number((meta - 0.001).toFixed(4));
+}
 
 /* ── Tipos ──────────────────────────────────── */
 
@@ -27,6 +29,8 @@ export interface BaseSimulador {
   inasistidas: number;
   /** Profesionales con agenda en el filtro. */
   profesionales: number;
+  /** Meta de inasistencia del año del periodo (fracción). */
+  meta: number;
 }
 
 export interface Palancas {
@@ -50,6 +54,8 @@ export interface Rango {
 export type LimitesPalancas = Record<ClavePalanca, Rango>;
 
 export interface ResultadoSimulador {
+  /** Meta de inasistencia con la que se evalúa (fracción). */
+  meta: number;
   profesionales: number;
   ofertadas: number;
   asignadas: number;
@@ -64,7 +70,7 @@ export interface ResultadoSimulador {
   oferta_por_profesional: number | null;
   /** perdidas ÷ oferta por profesional. */
   profesionales_equivalentes_perdidos: number | null;
-  /** Inasistencia en la meta (≤ 10 % con citas enteras); null sin asignadas. */
+  /** Inasistencia bajo la meta del año (con citas enteras); null sin asignadas. */
   cumple_meta: boolean | null;
   /** Inasistencias que habría que evitar para llegar a la meta. */
   inasistencias_a_evitar: number;
@@ -110,9 +116,10 @@ function recortar(v: number, r: Rango): number {
 
 /* ── Base y palancas ────────────────────────── */
 
-export function baseDesdeIndicadores(ind: Indicadores | null, profesionales: number): BaseSimulador | null {
+export function baseDesdeIndicadores(ind: Indicadores | null, profesionales: number, meta: number): BaseSimulador | null {
   if (!ind) return null;
   return {
+    meta,
     ofertadas: ind.ofertadas,
     disponibles: ind.disponibles,
     asignadas: ind.asignadas,
@@ -163,6 +170,7 @@ export function palancasIguales(a: Palancas, b: Palancas): boolean {
 /* ── Resultados ─────────────────────────────── */
 
 function resultado(
+  meta: number,
   profesionales: number,
   ofertadas: number,
   disponibles: number,
@@ -171,10 +179,11 @@ function resultado(
 ): ResultadoSimulador {
   const perdidas = inasistidas + disponibles;
   const ofertaPorProfesional = razon(ofertadas, profesionales);
-  // Meta de un dígito: estrictamente por debajo del 10 %, igual que en Productividad.
-  // Mayor número entero de inasistidas con inasistidas ÷ asignadas < META.
-  const permitidas = Math.max(0, Math.ceil(asignadas * META_INASISTENCIA) - 1);
+  // Estrictamente por debajo de la meta, igual que en Productividad.
+  // Mayor número entero de inasistidas con inasistidas ÷ asignadas < meta.
+  const permitidas = Math.max(0, Math.ceil(asignadas * meta) - 1);
   return {
+    meta,
     profesionales,
     ofertadas,
     asignadas,
@@ -186,13 +195,13 @@ function resultado(
     pct_disponibilidad: razon(disponibles, ofertadas),
     oferta_por_profesional: ofertaPorProfesional,
     profesionales_equivalentes_perdidos: ofertaPorProfesional ? perdidas / ofertaPorProfesional : null,
-    cumple_meta: asignadas > 0 ? inasistidas / asignadas < META_INASISTENCIA : null,
+    cumple_meta: asignadas > 0 ? inasistidas / asignadas < meta : null,
     inasistencias_a_evitar: Math.max(0, inasistidas - permitidas),
   };
 }
 
 export function resultadoBase(b: BaseSimulador): ResultadoSimulador {
-  return resultado(b.profesionales, b.ofertadas, b.disponibles, b.asignadas, b.inasistidas);
+  return resultado(b.meta, b.profesionales, b.ofertadas, b.disponibles, b.asignadas, b.inasistidas);
 }
 
 export function simular(b: BaseSimulador, palancas: Palancas): ResultadoSimulador {
@@ -203,7 +212,7 @@ export function simular(b: BaseSimulador, palancas: Palancas): ResultadoSimulado
   const disponibles = Math.round(ofertadas * p.pctDisponibilidad);
   const asignadas = ofertadas - disponibles;
   const inasistidas = Math.round(asignadas * p.pctInasistencia);
-  return resultado(profesionales, ofertadas, disponibles, asignadas, inasistidas);
+  return resultado(b.meta, profesionales, ofertadas, disponibles, asignadas, inasistidas);
 }
 
 export function compararEscenario(

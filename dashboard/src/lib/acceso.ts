@@ -306,6 +306,7 @@ export const PERMISOS_API = {
   "/api/inteligencia/reglas": { GET: ver("inteligencia"), PUT: editar("inteligencia") },
   "/api/admin/metas": { GET: ver("metas"), PUT: editar("metas") },
   "/api/admin/metas/programas": { GET: ver("metas"), PUT: editar("metas") },
+  "/api/admin/metas/indicadores": { GET: ver("metas"), PUT: editar("metas") },
   "/api/admin/medicos": { GET: ver("profesionales", "cumplimiento"), POST: editar("profesionales") },
   "/api/admin/medicos/[id]": { PATCH: editar("profesionales"), DELETE: editar("profesionales") },
   "/api/admin/medicos/importar": { POST: editar("profesionales") },

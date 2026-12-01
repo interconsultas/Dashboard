@@ -13,7 +13,6 @@
  */
 import ExcelJS from "exceljs";
 import { COLORES } from "@/lib/tema/tokens";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
 import { BANDAS_INASISTENCIA, umbralInasistencia } from "./semaforo";
 import type { ColumnaInforme, KpiInforme, ModeloInforme, TablaInforme, TipoColumna, ValorCelda } from "./modelo";
 
@@ -40,13 +39,13 @@ const FORMATO_PUNTOS = '+0.0" pp";-0.0" pp";0.0" pp"';
 const relleno = (color: string): ExcelJS.FillPattern => ({ type: "pattern", pattern: "solid", fgColor: { argb: color } });
 const fuente = (extra: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({ name: FUENTE, size: 11, color: { argb: TINTA }, ...extra });
 
-function semaforo(ws: ExcelJS.Worksheet, ref: string, celda: string) {
+function semaforo(ws: ExcelJS.Worksheet, ref: string, celda: string, meta: number) {
   ws.addConditionalFormatting({
     ref,
     rules: BANDAS_INASISTENCIA.map((b, i) => {
       const condiciones = [`ISNUMBER(${celda})`];
-      if (b.desde !== null) condiciones.push(`${celda}>=${umbralInasistencia(b.desde)}`);
-      if (b.hasta !== null) condiciones.push(`${celda}<${umbralInasistencia(b.hasta)}`);
+      if (b.desde !== null) condiciones.push(`${celda}>=${umbralInasistencia(b.desde, meta)}`);
+      if (b.hasta !== null) condiciones.push(`${celda}<${umbralInasistencia(b.hasta, meta)}`);
       return {
         type: "expression",
         priority: i + 1,
@@ -131,7 +130,7 @@ function hojaResumen(wb: ExcelJS.Workbook, m: ModeloInforme, logo: Buffer | null
   const fin = r - 1;
   for (const k of m.kpis.filter((x) => x.semaforo)) {
     const n = filaKpi.get(k.clave)!;
-    semaforo(ws, `B${n}:C${n}`, `B${n}`);
+    semaforo(ws, `B${n}:C${n}`, `B${n}`, m.meta_inasistencia);
   }
   for (let n = inicio + 1; n <= fin; n++) {
     ws.getRow(n).eachCell({ includeEmpty: true }, (c) => {
@@ -183,7 +182,7 @@ function escribirKpi(ws: ExcelJS.Worksheet, n: number, k: KpiInforme, filaKpi: M
 
 /* ── Hojas de tabla ───────────────────────────── */
 
-function hojaTabla(wb: ExcelJS.Workbook, t: TablaInforme) {
+function hojaTabla(wb: ExcelJS.Workbook, t: TablaInforme, meta: number) {
   const ws = wb.addWorksheet(t.titulo.slice(0, 31), { views: [{ state: "frozen", ySplit: 1 }] });
   const cols = t.columnas;
   const letras = new Map(cols.map((c, i) => [c.clave, ws.getColumn(i + 1).letter]));
@@ -241,7 +240,7 @@ function hojaTabla(wb: ExcelJS.Workbook, t: TablaInforme) {
     ws.getColumn(j + 1).width = anchoDe(c, t.filas.map((f) => f[c.clave] ?? null));
     if (c.semaforo && t.filas.length > 0) {
       const l = ws.getColumn(j + 1).letter;
-      semaforo(ws, `${l}2:${l}${ultima}`, `${l}2`);
+      semaforo(ws, `${l}2:${l}${ultima}`, `${l}2`, meta);
     }
   });
 
@@ -262,7 +261,7 @@ export async function construirLibro(m: ModeloInforme, logo: Buffer | null): Pro
   wb.calcProperties = { fullCalcOnLoad: true };
 
   hojaResumen(wb, m, logo);
-  for (const t of m.tablas) hojaTabla(wb, t);
+  for (const t of m.tablas) hojaTabla(wb, t, m.meta_inasistencia);
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

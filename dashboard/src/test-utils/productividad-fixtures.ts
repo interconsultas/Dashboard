@@ -51,6 +51,7 @@ export const RESPUESTA: RespuestaProductividad = {
   granularidad: "mensual",
   periodos: PERIODOS,
   periodo: "202610",
+  meta_inasistencia: 0.1,
   opciones: {
     areas: AREAS,
     colores_area: COLORES_AREAS,

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { META_INASISTENCIA } from "@/lib/productividad/metricas";
+import { pctMeta } from "@/lib/metas/indicadores";
 import { fmtNumero } from "@/lib/productividad/presentacion";
 import { palancasIguales, type ClavePalanca, type LimitesPalancas, type Palancas } from "@/lib/inteligencia/simulador";
 
@@ -10,6 +10,8 @@ interface Props {
   real: Palancas;
   limites: LimitesPalancas;
   profesionalesBase: number;
+  /** Meta de inasistencia del año (fracción). */
+  meta: number;
   onCambiar: (clave: ClavePalanca, valor: number) => void;
   /** null = todas. */
   onRestablecer: (clave: ClavePalanca | null) => void;
@@ -30,7 +32,7 @@ const fmtPct1 = (v: number) => `${(v * 100).toLocaleString("es-CO", { minimumFra
 const conSigno = (v: number, sufijo: string) =>
   `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("es-CO", { maximumFractionDigits: 1 })}${sufijo}`;
 
-function definiciones(profesionalesBase: number): DefPalanca[] {
+function definiciones(profesionalesBase: number, meta: number): DefPalanca[] {
   return [
     {
       clave: "deltaProfesionales",
@@ -59,7 +61,7 @@ function definiciones(profesionalesBase: number): DefPalanca[] {
     {
       clave: "pctInasistencia",
       etiqueta: "% inasistencia objetivo",
-      ayuda: `Citas asignadas a las que el paciente no asiste. Meta: ${META_INASISTENCIA * 100} %.`,
+      ayuda: `Citas asignadas a las que el paciente no asiste. Meta: ${pctMeta(meta)} %.`,
       porcentaje: true,
       paso: 0.1,
       fmtValor: fmtPct1,
@@ -164,8 +166,8 @@ function Palanca({
 /* ── Component ──────────────────────────────────── */
 
 /** Controles del simulador: un deslizador con campo numérico por palanca. */
-export function SimuladorPalancas({ palancas, real, limites, profesionalesBase, onCambiar, onRestablecer, onLlevarMeta }: Props) {
-  const defs = definiciones(profesionalesBase);
+export function SimuladorPalancas({ palancas, real, limites, profesionalesBase, meta, onCambiar, onRestablecer, onLlevarMeta }: Props) {
+  const defs = definiciones(profesionalesBase, meta);
   const textoReal = (d: DefPalanca) =>
     d.clave === "deltaProfesionales"
       ? `Real: ${fmtNumero(profesionalesBase)} ${profesionalesBase === 1 ? "profesional" : "profesionales"}` +
@@ -175,7 +177,7 @@ export function SimuladorPalancas({ palancas, real, limites, profesionalesBase, 
       : d.clave === "deltaOferta"
         ? "Real: oferta actual"
         : `Real: ${fmtPct1(real[d.clave])}`;
-  const enMeta = palancas.pctInasistencia < META_INASISTENCIA;
+  const enMeta = palancas.pctInasistencia < meta;
 
   return (
     <section aria-label="Palancas del escenario" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-4">
@@ -208,7 +210,7 @@ export function SimuladorPalancas({ palancas, real, limites, profesionalesBase, 
         disabled={enMeta}
         className="mt-3 w-full rounded-control bg-primario px-3 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
       >
-        Llevar a la meta (menos del {META_INASISTENCIA * 100} % de inasistencia)
+        Llevar a la meta (menos del {pctMeta(meta)} % de inasistencia)
       </button>
     </section>
   );

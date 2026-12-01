@@ -41,6 +41,7 @@ const PROFESIONALES = [
 function mockBD(opciones: { cargas?: unknown[] } = {}) {
   mockQuery.mockImplementation((async (sql: string) => {
     const s = plano(sql);
+    if (s.includes("FROM metas_indicadores")) return [{ anio: 2026, valor: "0.0800" }];
     if (s.includes("SELECT nombre, color FROM areas_servicio")) return [{ nombre: "Medicina general", color: "#2A5299" }, { nombre: "Salud oral", color: null }];
     if (s.includes("FROM areas_servicio ORDER BY")) return [{ nombre: "Medicina general" }, { nombre: "Salud oral" }];
     if (s.includes("SELECT DISTINCT granularidad")) return opciones.cargas ?? CARGAS;
@@ -151,6 +152,8 @@ describe("GET /api/productividad", () => {
       expect(body.arbol[0]).toMatchObject({ area: "Medicina general", perdidas: 37 });
       // Colores guardados por área (sin color = no viene: gris en el tablero)
       expect(body.opciones.colores_area).toEqual({ "Medicina general": "#2A5299" });
+      // Meta del año del periodo seleccionado (2026)
+      expect(body.meta_inasistencia).toBe(0.08);
       expect(body.matriz.total).toMatchObject({ asignadas: 100 });
       expect(body.profesionales).toMatchObject({ con_agenda: 1, destacados: 0 });
     });

@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { opcionesSparkline } from "@/lib/productividad/graficas";
-import { META_INASISTENCIA, variacion, type Indicadores } from "@/lib/productividad/metricas";
+import { variacion, type Indicadores } from "@/lib/productividad/metricas";
+import { pctMeta } from "@/lib/metas/indicadores";
 import { MIN_ASIGNADAS_DESTACADO, documentosDestacados } from "@/lib/productividad/profesionales";
 import { fmtNumero, fmtPct, fmtVariacion } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
@@ -15,6 +16,8 @@ interface Props {
   profesionales: RespuestaProductividad["profesionales"];
   /** Etiqueta del periodo anterior ("Sep"), para "vs …". */
   etiquetaAnterior: string | null;
+  /** Meta de inasistencia del año del periodo (fracción). */
+  meta: number;
   /** Filtra el tablero por esos profesionales (top positivo: los destacados). */
   onFiltrarProfesionales?: (documentos: string[]) => void;
 }
@@ -53,18 +56,16 @@ function TextoDelta({ delta, etiquetaAnterior }: { delta: Delta; etiquetaAnterio
   );
 }
 
-const META_PCT = META_INASISTENCIA * 100;
-
 /**
  * % de inasistencia como insignia de meta: ícono y color según la meta, con el
  * estado en texto para lectores de pantalla y al pasar el mouse. Va en la fila
  * de detalle para no competir por ancho con el número de la tarjeta.
  */
-function PctInasistencia({ pct }: { pct: number | null }) {
+function PctInasistencia({ pct, meta }: { pct: number | null; meta: number }) {
   if (pct === null) return <>— inasistencia</>;
-  const cumple = pct < META_INASISTENCIA;
+  const cumple = pct < meta;
   const tono: TonoEstado = cumple ? "bien" : "atencion";
-  const texto = cumple ? `En meta (menos del ${META_PCT} %)` : `Sobre la meta del ${META_PCT} %`;
+  const texto = cumple ? `En meta (menos del ${pctMeta(meta)} %)` : `Sobre la meta del ${pctMeta(meta)} %`;
   return (
     <span title={texto}>
       <Estado tono={tono}>
@@ -82,15 +83,17 @@ function PctInasistencia({ pct }: { pct: number | null }) {
  */
 function EnMeta({
   profesionales,
+  meta,
   onFiltrar,
 }: {
   profesionales: RespuestaProductividad["profesionales"];
+  meta: number;
   onFiltrar?: (documentos: string[]) => void;
 }) {
-  const titulo = `Con ${MIN_ASIGNADAS_DESTACADO} o más citas asignadas e inasistencia menor al ${META_PCT} %`;
+  const titulo = `Con ${MIN_ASIGNADAS_DESTACADO} o más citas asignadas e inasistencia menor al ${pctMeta(meta)} %`;
   const texto = (
     <>
-      {fmtNumero(profesionales.destacados)} en meta (&lt;&nbsp;{META_PCT}&nbsp;%)
+      {fmtNumero(profesionales.destacados)} en meta (&lt;&nbsp;{pctMeta(meta)}&nbsp;%)
     </>
   );
   if (!onFiltrar || profesionales.destacados === 0) return <span title={titulo}>{texto}</span>;
@@ -98,7 +101,7 @@ function EnMeta({
     <button
       type="button"
       title={`${titulo}. Clic para filtrar el tablero por ellos`}
-      onClick={() => onFiltrar(documentosDestacados(profesionales.lista))}
+      onClick={() => onFiltrar(documentosDestacados(profesionales.lista, meta))}
       className="font-semibold text-primario underline decoration-primario/40 underline-offset-2 hover:decoration-primario"
     >
       {texto}
@@ -125,7 +128,7 @@ function Sparkline({ titulo, valores, etiquetas, fmt }: { titulo: string; valore
 
 /* ── Component ──────────────────────────────────── */
 
-export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, onFiltrarProfesionales }: Props) {
+export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFiltrarProfesionales }: Props) {
   const actual = kpis.actual;
   const anterior = kpis.anterior;
   const etiquetas = kpis.serie.map((p) => p.etiqueta);
@@ -167,7 +170,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, onFiltrarPr
       titulo: "Citas inasistidas",
       valor: fmtNumero(actual.inasistidas),
       icono: ICONOS.ausente,
-      detalle: <PctInasistencia pct={actual.pct_inasistencia} />,
+      detalle: <PctInasistencia pct={actual.pct_inasistencia} meta={meta} />,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_inasistencia, fmtPctSerie),
     },
@@ -191,7 +194,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, onFiltrarPr
       titulo: "Profesionales con agenda",
       icono: ICONOS.personas,
       valor: fmtNumero(profesionales.con_agenda),
-      detalle: <EnMeta profesionales={profesionales} onFiltrar={onFiltrarProfesionales} />,
+      detalle: <EnMeta profesionales={profesionales} meta={meta} onFiltrar={onFiltrarProfesionales} />,
     },
   ];
 

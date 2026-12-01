@@ -35,14 +35,15 @@ beforeEach(() => {
 describe("GraficaTendencia", () => {
   it("clic en un punto selecciona ese periodo", () => {
     const onPeriodo = jest.fn();
-    render(<GraficaTendencia serie={RESPUESTA.tendencia} seleccionado="202610" onPeriodo={onPeriodo} />);
+    render(<GraficaTendencia serie={RESPUESTA.tendencia} seleccionado="202610" meta={0.08} onPeriodo={onPeriodo} />);
     expect(screen.getByText("Inasistencia por periodo")).toBeInTheDocument();
+    expect(screen.getByText(/contra la meta del 8 %/)).toBeInTheDocument();
     clic("Tendencia del % de inasistencia", { dataIndex: 0 });
     expect(onPeriodo).toHaveBeenCalledWith("202609");
   });
 
   it("sin periodos muestra el estado vacío", () => {
-    render(<GraficaTendencia serie={[]} seleccionado={null} onPeriodo={jest.fn()} />);
+    render(<GraficaTendencia serie={[]} seleccionado={null} meta={0.1} onPeriodo={jest.fn()} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText(/No hay datos/)).toBeInTheDocument();
   });

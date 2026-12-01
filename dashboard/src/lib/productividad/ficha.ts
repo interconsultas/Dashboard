@@ -16,6 +16,7 @@ import {
   type FilaServicioBD,
 } from "./construir";
 import type { FiltrosProductividad } from "./filtros";
+import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
 import { indicadores, sumarMetricas, type Metricas } from "./metricas";
 import { claveCarga, etiquetaLargaCarga } from "./periodos";
 import { MIN_ASIGNADAS_PERCENTIL, percentilInasistencia } from "./profesionales";
@@ -35,6 +36,8 @@ export interface EntradaFicha {
   filas: FilaFichaBD[];
   /** Todos los profesionales × servicio de la carga seleccionada. */
   pares: FilaProfesionalBD[];
+  /** Meta de inasistencia del año del periodo seleccionado; por defecto 10 %. */
+  metaInasistencia?: number;
 }
 
 const FILTRO_AREA_SERVICIO = { area: true, servicio: true };
@@ -74,6 +77,7 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
   const masReciente = [...e.filas].sort((a, b) => b.fecha_inicial.localeCompare(a.fecha_inicial))[0];
   const identidad = {
     documento: e.documento,
+    meta_inasistencia: e.metaInasistencia ?? META_INASISTENCIA_POR_DEFECTO,
     nombre: propias[0]?.nombre ?? masReciente.nombre,
     area_principal: propias[0]?.area_principal ?? null,
     granularidad: f.granularidad,

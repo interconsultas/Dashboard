@@ -29,8 +29,8 @@ export interface Semaforo {
 }
 
 /** Semáforo del % de inasistencia contra la meta; null sin valor. */
-export function semaforoInasistencia(valor: number | null): Semaforo | null {
-  const b = bandaInasistencia(valor);
+export function semaforoInasistencia(valor: number | null, meta: number): Semaforo | null {
+  const b = bandaInasistencia(valor, meta);
   return b ? { etiqueta: b.etiqueta, fondo: b.fondo, tinta: b.tinta } : null;
 }
 
@@ -117,9 +117,9 @@ function pesoDe(c: ColumnaInforme): number {
   return c.semaforo ? 1.25 : 1;
 }
 
-function celda(c: ColumnaInforme, valor: ValorCelda | undefined): CeldaPdf {
+function celda(c: ColumnaInforme, valor: ValorCelda | undefined, meta: number): CeldaPdf {
   const texto = fmtValor(c.tipo, valor);
-  const s = c.semaforo && typeof valor === "number" ? semaforoInasistencia(valor) : null;
+  const s = c.semaforo && typeof valor === "number" ? semaforoInasistencia(valor, meta) : null;
   return s ? { texto, semaforo: s } : { texto };
 }
 
@@ -127,7 +127,7 @@ function celda(c: ColumnaInforme, valor: ValorCelda | undefined): CeldaPdf {
  * Tabla lista para pintar. Con `limite` se queda con las primeras filas (el
  * modelo ya llega ordenado), sin totales —serían de una parte— y lo aclara.
  */
-export function prepararTabla(t: TablaInforme, opciones: { limite?: number } = {}): TablaPdf {
+export function prepararTabla(t: TablaInforme, opciones: { limite?: number; meta: number }): TablaPdf {
   const recortada = opciones.limite !== undefined && t.filas.length > opciones.limite;
   const filas = recortada ? t.filas.slice(0, opciones.limite) : t.filas;
   const total = recortada ? null : filaTotales(t);
@@ -138,8 +138,8 @@ export function prepararTabla(t: TablaInforme, opciones: { limite?: number } = {
       ? `Se muestran ${fmtNumero(filas.length)} de ${fmtNumero(t.filas.length)} filas; el listado completo está en el Excel.`
       : t.nota,
     columnas: t.columnas.map((c) => ({ etiqueta: c.etiqueta, alineacion: c.tipo === "texto" ? "izquierda" : "derecha", peso: pesoDe(c) })),
-    filas: filas.map((f) => t.columnas.map((c) => celda(c, f[c.clave]))),
-    total: total ? t.columnas.map((c) => celda(c, total[c.clave])) : null,
+    filas: filas.map((f) => t.columnas.map((c) => celda(c, f[c.clave], opciones.meta))),
+    total: total ? t.columnas.map((c) => celda(c, total[c.clave], opciones.meta)) : null,
   };
 }
 
@@ -153,12 +153,12 @@ export interface KpiPdf {
   semaforo: Semaforo | null;
 }
 
-export function prepararKpis(kpis: readonly KpiInforme[]): KpiPdf[] {
+export function prepararKpis(kpis: readonly KpiInforme[], meta: number): KpiPdf[] {
   return kpis.map((k) => ({
     clave: k.clave,
     etiqueta: k.etiqueta,
     valor: fmtValor(k.tipo, k.valor),
     variacion: fmtVariacionKpi(k),
-    semaforo: k.semaforo ? semaforoInasistencia(k.valor) : null,
+    semaforo: k.semaforo ? semaforoInasistencia(k.valor, meta) : null,
   }));
 }
