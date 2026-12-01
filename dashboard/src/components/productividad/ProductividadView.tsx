@@ -213,7 +213,7 @@ export default function ProductividadView() {
             <div className="xl:col-span-5 min-w-0">
               <ArbolPerdidas
                 arbol={data.arbol}
-                areas={data.opciones.areas}
+                colores={data.opciones.colores_area}
                 areasSel={filtros.areas}
                 serviciosSel={filtros.servicios}
                 periodo={periodoSel?.etiqueta}
@@ -234,7 +234,7 @@ export default function ProductividadView() {
 
           <MatrizDetalle
             matriz={data.matriz}
-            areas={data.opciones.areas}
+            colores={data.opciones.colores_area}
             areasSel={filtros.areas}
             etiquetaPeriodo={periodoSel?.etiqueta_larga ?? ""}
             periodo={periodoSel?.etiqueta}

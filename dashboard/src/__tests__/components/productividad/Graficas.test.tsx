@@ -19,7 +19,7 @@ import { GraficaTendencia } from "@/components/productividad/GraficaTendencia";
 import { GraficaEmbudo } from "@/components/productividad/GraficaEmbudo";
 import { MapaCalor } from "@/components/productividad/MapaCalor";
 import { ArbolPerdidas } from "@/components/productividad/ArbolPerdidas";
-import { AREAS, RESPUESTA } from "@/test-utils/productividad-fixtures";
+import { COLORES_AREAS, RESPUESTA } from "@/test-utils/productividad-fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function clic(etiqueta: string, params: unknown) {
@@ -84,7 +84,7 @@ describe("ArbolPerdidas", () => {
   function renderizar(area: string | null = null) {
     const onArea = jest.fn();
     const onServicio = jest.fn();
-    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} areasSel={area ? [area] : []} onArea={onArea} onServicio={onServicio} />);
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} colores={COLORES_AREAS} areasSel={area ? [area] : []} onArea={onArea} onServicio={onServicio} />);
     return { onArea, onServicio };
   }
 
@@ -108,13 +108,13 @@ describe("ArbolPerdidas", () => {
   });
 
   it("el título indica el periodo entre paréntesis", () => {
-    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} areasSel={[]} periodo="Oct 2026" onArea={jest.fn()} onServicio={jest.fn()} />);
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} colores={COLORES_AREAS} areasSel={[]} periodo="Oct 2026" onArea={jest.fn()} onServicio={jest.fn()} />);
     expect(screen.getByText("Citas perdidas por área y servicio (Oct 2026)")).toBeInTheDocument();
   });
 
   it("con varias áreas elegidas el botón de volver las nombra", () => {
     const onArea = jest.fn();
-    render(<ArbolPerdidas arbol={RESPUESTA.arbol} areas={AREAS} areasSel={["Salud oral", "Enfermería"]} onArea={onArea} onServicio={jest.fn()} />);
+    render(<ArbolPerdidas arbol={RESPUESTA.arbol} colores={COLORES_AREAS} areasSel={["Salud oral", "Enfermería"]} onArea={onArea} onServicio={jest.fn()} />);
     expect(screen.getByText("Salud oral, Enfermería")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /todas las áreas/i }));
     expect(onArea).toHaveBeenCalledWith(null);
@@ -126,7 +126,7 @@ describe("ArbolPerdidas", () => {
   });
 
   it("sin citas perdidas muestra el estado vacío", () => {
-    render(<ArbolPerdidas arbol={[]} areas={AREAS} areasSel={[]} onArea={jest.fn()} onServicio={jest.fn()} />);
+    render(<ArbolPerdidas arbol={[]} colores={COLORES_AREAS} areasSel={[]} onArea={jest.fn()} onServicio={jest.fn()} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });

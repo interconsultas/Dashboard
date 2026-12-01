@@ -13,9 +13,10 @@ import {
   TINTA,
   TINTA_2,
   TINTA_3,
-  colorArea,
+  colorDeArea,
   fmtNumero,
   fmtPct,
+  type ColoresArea,
 } from "./presentacion";
 import { COLORES, PASO_TINTA_CLARA } from "@/lib/tema/tokens";
 import { umbralesDispersion, TOP_PARETO, type FilaPareto } from "./profesionales";
@@ -264,7 +265,7 @@ export function opcionesCalor(mapa: RespuestaProductividad["mapa_calor"], areasS
 
 export function opcionesArbol(
   arbol: NodoArea[],
-  areas: readonly string[],
+  colores: ColoresArea,
   areasSeleccionadas: readonly string[],
   serviciosSeleccionados: readonly string[] = []
 ) {
@@ -286,12 +287,12 @@ export function opcionesArbol(
   const nodoArea = areasSeleccionadas.length === 1 ? arbol.find((a) => a.area === areasSeleccionadas[0]) : undefined;
   const visibles = areasSeleccionadas.length > 1 ? arbol.filter((a) => areasSeleccionadas.includes(a.area)) : arbol;
   const datos = nodoArea
-    ? nodoArea.servicios.map((s) => hoja(s, colorArea(nodoArea.area, areas)))
+    ? nodoArea.servicios.map((s) => hoja(s, colorDeArea(nodoArea.area, colores)))
     : visibles.map((a) => ({
         name: a.area,
         area: a.area,
         value: a.perdidas,
-        itemStyle: { color: colorArea(a.area, areas) },
+        itemStyle: { color: colorDeArea(a.area, colores) },
         children: a.servicios.map((s) => hoja(s)),
       }));
 

@@ -3,6 +3,7 @@ import {
   ESCALA_SECUENCIAL,
   celdaCalor,
   colorArea,
+  colorDeArea,
   etiquetaProfesional,
   etiquetaServicio,
   fmtNumero,
@@ -41,6 +42,12 @@ describe("colorArea", () => {
     expect(colorArea("Enfermería", areas)).toBe(colorArea("Enfermería", areas.slice()));
   });
 
+  it("«Sin clasificar» va siempre en gris, aunque esté entre las primeras ocho", () => {
+    const pocas = ["Medicina general", "Sin clasificar"];
+    expect(COLORES_AREA).not.toContain(colorArea("Sin clasificar", pocas));
+    expect(colorArea("Sin clasificar", pocas)).toBe(colorArea("Otra", pocas));
+  });
+
   it("un área desconocida usa gris neutro", () => {
     expect(colorArea("Otra", areas)).toMatch(/^#/);
     expect(COLORES_AREA).not.toContain(colorArea("Otra", areas));
@@ -70,5 +77,13 @@ describe("sinAnio", () => {
 describe("etiquetaServicio", () => {
   it("antepone el código al nombre del servicio", () => {
     expect(etiquetaServicio({ codigo: "778", nombre: "TOMA DE MUESTRAS" })).toBe("778 · TOMA DE MUESTRAS");
+  });
+});
+
+describe("colorDeArea", () => {
+  it("usa el color guardado del área; sin color, gris", () => {
+    const colores = { "Salud oral": "#7DB33F" };
+    expect(colorDeArea("Salud oral", colores)).toBe("#7DB33F");
+    expect(colorDeArea("Sin clasificar", colores)).toBe(colorArea("Otra", []));
   });
 });

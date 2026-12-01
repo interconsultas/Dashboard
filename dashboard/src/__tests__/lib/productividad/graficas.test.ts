@@ -102,6 +102,8 @@ describe("opcionesCalor", () => {
 });
 
 describe("opcionesArbol", () => {
+  // Color guardado de cada área; C no tiene (gris)
+  const COLORES = { A: "#111111", B: "#222222" };
   const nodo = (area: string): NodoArea => ({
     area,
     ...indicadores({ ...metricasVacias(), inasistidas: 5, disponibles: 5, asignadas: 50, ofertadas: 60 }),
@@ -109,24 +111,29 @@ describe("opcionesArbol", () => {
   });
 
   it("color por área del catálogo y hojas con su código", () => {
-    const o: any = opcionesArbol([nodo("B")], ["A", "B"], []);
-    expect(o.series[0].data[0].itemStyle.color).toBe(COLORES_AREA[1]);
+    const o: any = opcionesArbol([nodo("B")], COLORES, []);
+    expect(o.series[0].data[0].itemStyle.color).toBe(COLORES.B);
     expect(o.series[0].data[0].value).toBe(10);
     expect(o.series[0].data[0].children[0]).toMatchObject({ name: "CONSULTA", value: 10, codigo: "11" });
     expect(o.series[0].leafDepth).toBe(1);
   });
 
   it("con un área seleccionada dibuja solo sus servicios, sin zoom ni miga de pan", () => {
-    const o: any = opcionesArbol([nodo("A"), nodo("B")], ["A", "B"], ["B"]);
+    const o: any = opcionesArbol([nodo("A"), nodo("B")], COLORES, ["B"]);
     expect(o.series[0].data).toHaveLength(1);
     expect(o.series[0].data[0]).toMatchObject({ name: "CONSULTA", codigo: "11", value: 10 });
-    expect(o.series[0].data[0].itemStyle.color).toBe(COLORES_AREA[1]);
+    expect(o.series[0].data[0].itemStyle.color).toBe(COLORES.B);
     expect(o.series[0].nodeClick).toBe(false);
     expect(o.series[0].breadcrumb.show).toBe(false);
   });
 
+  it("un área sin color guardado va en gris", () => {
+    const o: any = opcionesArbol([nodo("C")], COLORES, []);
+    expect(Object.values(COLORES)).not.toContain(o.series[0].data[0].itemStyle.color);
+  });
+
   it("con varias áreas elegidas dibuja solo esas áreas con sus servicios", () => {
-    const o: any = opcionesArbol([nodo("A"), nodo("B"), nodo("C")], ["A", "B", "C"], ["A", "C"]);
+    const o: any = opcionesArbol([nodo("A"), nodo("B"), nodo("C")], COLORES, ["A", "C"]);
     expect(o.series[0].data.map((d: any) => d.name)).toEqual(["A", "C"]);
     expect(o.series[0].data[0].children[0]).toMatchObject({ codigo: "11" });
   });
@@ -136,7 +143,7 @@ describe("opcionesArbol", () => {
       ...nodo("A"),
       servicios: [nodo("A").servicios[0], { ...nodo("A").servicios[0], codigo: "12", nombre: "CONTROL" }],
     };
-    const o: any = opcionesArbol([area], ["A"], ["A"], ["12"]);
+    const o: any = opcionesArbol([area], COLORES, ["A"], ["12"]);
     const [consulta, control] = o.series[0].data;
     expect(control.itemStyle.opacity).toBe(1);
     expect(consulta.itemStyle.opacity).toBeLessThan(1);

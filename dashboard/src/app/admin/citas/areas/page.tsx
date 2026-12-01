@@ -12,6 +12,7 @@ import { SkeletonTable } from "@/components/ui/SkeletonCard";
 import { ErrorState } from "@/components/layout/ErrorState";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
 import { clasesBoton } from "@/components/ui/Boton";
+import { CatalogoAreas } from "@/components/citas/CatalogoAreas";
 
 const API = "/api/admin/citas/areas";
 
@@ -101,6 +102,9 @@ export default function AreasServicioPage() {
           </>
         }
       />
+
+      {/* Un cambio en el catálogo (p. ej. renombrar) cambia las áreas de los servicios */}
+      <CatalogoAreas editable={editable} onCambio={() => void mutate()} />
 
       {errorCarga && !data ? (
         <ErrorState

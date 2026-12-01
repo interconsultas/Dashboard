@@ -27,6 +27,12 @@ export async function leerAreas(): Promise<string[]> {
   );
 }
 
+/** Color guardado de cada área; las que no tienen no aparecen (van en gris). */
+async function leerColoresAreas(): Promise<Record<string, string>> {
+  const filas = await query<{ nombre: string; color: string | null }>(`SELECT nombre, color FROM areas_servicio`);
+  return Object.fromEntries(filas.filter((f) => f.color !== null).map((f) => [f.nombre, f.color as string]));
+}
+
 async function leerCargas() {
   return (await query<CargaBD>(SQL_CARGAS)).map((c) => ({ ...c, periodo: Number(c.periodo) }));
 }
@@ -48,7 +54,7 @@ export async function consultarProductividad(
     filtroProfesional = `AND v.documento = ANY($${paramsFilas.length}::bigint[])`;
   }
 
-  const [cargas, serviciosR, filasR] = await Promise.all([
+  const [cargas, serviciosR, filasR, colores] = await Promise.all([
     leerCargas(),
     query<OpcionServicio>(
       `SELECT s.codigo_servicio AS codigo, s.nombre_servicio AS nombre, s.area
@@ -70,6 +76,7 @@ export async function consultarProductividad(
        GROUP BY v.fecha_inicial, v.codigo_servicio, v.nombre_servicio, v.area`,
       paramsFilas
     ),
+    leerColoresAreas(),
   ]);
 
   const carga = resolverCarga(cargas, filtros.granularidad, filtros.periodo);
@@ -89,6 +96,7 @@ export async function consultarProductividad(
     carga,
     cargas,
     areas: [...areas],
+    colores,
     servicios: serviciosR,
     filas: filasR.map(conNumeros),
     profesionales: profesionalesR.map(conNumeros),
