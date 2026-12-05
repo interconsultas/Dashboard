@@ -280,6 +280,34 @@ describe("proyeccion_sobre_meta y proyecciones", () => {
     expect(a.historia.map((h) => h.valor)).toEqual([0.1, null, 0.1, 0.1]);
     expect(a.inasistencia!.periodos).toBe(3);
   });
+
+  describe("con el mes en curso incompleto", () => {
+    const parcial: RangoCarga = { periodo: 202611, fecha_inicial: "2026-11-01", fecha_final: "2026-11-12" };
+    const servicios = [
+      ...serieArea("Psicosocial", "890", [0.08, 0.1, 0.12, 0.14]),
+      fila(202611, "Psicosocial", "890", 400, 0.3), // 12 días: pocas asignadas
+    ];
+    const evaluar = () => evaluarAlertas(entrada({ cargas: [...CARGAS, parcial], servicios }));
+
+    it("proyecta el mes en curso completo, no el siguiente", () => {
+      const { siguiente } = evaluar();
+      expect(siguiente).toMatchObject({ clave: "202611", etiqueta_larga: "Noviembre 2026" });
+    });
+
+    it("proyecta solo con los meses completos", () => {
+      const psico = evaluar().proyeccion.areas.find((a) => a.id === "Psicosocial")!;
+      expect(psico.historia.map((h) => h.clave)).toEqual(["202607", "202608", "202609", "202610"]);
+      expect(psico.asignadas!.valor).toBe(1000);
+      expect(psico.inasistencia!.valor).toBeCloseTo(0.16);
+    });
+
+    it("la alerta de proyección enlaza al mes en curso", () => {
+      const lista = deRegla(evaluar().alertas, "proyeccion_sobre_meta");
+      expect(lista).toHaveLength(1);
+      expect(lista[0].mensaje).toContain("para Noviembre 2026");
+      expect(lista[0].enlace).toBe("/dashboard/productividad?periodo=202611&area=Psicosocial");
+    });
+  });
 });
 
 /* ── Orden y casos vacíos ─────────────────────── */
