@@ -22,7 +22,7 @@
  *      (0,25 pp por periodo en porcentajes; 1 % del promedio en cantidades).
  *   Los porcentajes se recortan a [0, 1] y las cantidades a ≥ 0 (enteras).
  */
-import type { IdentidadCarga, RangoCarga } from "@/lib/productividad/periodos";
+import { esCargaParcial, type IdentidadCarga, type RangoCarga } from "@/lib/productividad/periodos";
 
 export const VENTANA_PROYECCION = 6;
 export const MIN_PERIODOS_PROYECCION = 3;
@@ -126,13 +126,36 @@ function periodoDe(f: Date): number {
   return f.getUTCFullYear() * 100 + f.getUTCMonth() + 1;
 }
 
-/** Periodo siguiente al cargado: el mes siguiente completo (también desde un mes en curso). */
+/** Periodo siguiente al cargado: el mes siguiente completo. */
 export function siguienteCarga(c: RangoCarga): RangoCarga {
   const anio = Math.floor(c.periodo / 100);
   const mes = c.periodo % 100; // 1..12; el siguiente es índice `mes` en base 0
   const inicio = new Date(Date.UTC(anio, mes, 1));
   const fin = new Date(Date.UTC(anio, mes + 1, 0));
   return { periodo: periodoDe(inicio), fecha_inicial: aIso(inicio), fecha_final: aIso(fin) };
+}
+
+/**
+ * Mes que se proyecta desde la última carga: si está completa, el siguiente;
+ * si es un mes en curso (acumulado parcial), ese mismo mes completo, que se
+ * proyecta solo con los meses completos anteriores (ver cargasParaProyectar).
+ */
+export function cargaAProyectar(ultima: RangoCarga): RangoCarga {
+  if (!esCargaParcial(ultima)) return siguienteCarga(ultima);
+  const anio = Math.floor(ultima.periodo / 100);
+  const mes = ultima.periodo % 100;
+  const fin = new Date(Date.UTC(anio, mes, 0));
+  return { periodo: ultima.periodo, fecha_inicial: ultima.fecha_inicial, fecha_final: aIso(fin) };
+}
+
+/**
+ * Cargas que alimentan la proyección: sin el mes en curso si la última carga
+ * es parcial, porque sus conteos (unos días del mes) arrastrarían el
+ * pronóstico hacia abajo.
+ */
+export function cargasParaProyectar(cargas: readonly RangoCarga[]): readonly RangoCarga[] {
+  const ultima = cargas[cargas.length - 1];
+  return ultima && esCargaParcial(ultima) ? cargas.slice(0, -1) : cargas;
 }
 
 /** Índice del mes: dos periodos son consecutivos si difieren en 1. */

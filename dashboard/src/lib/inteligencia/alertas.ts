@@ -24,7 +24,14 @@ import { periodoCarga } from "@/lib/productividad/construir";
 import { claveCarga, etiquetaCarga, etiquetaLargaCarga, type RangoCarga } from "@/lib/productividad/periodos";
 import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import type { PeriodoCarga } from "@/lib/productividad/tipos";
-import { proyectarCantidad, proyectarPct, secuenciaCarga, siguienteCarga, type Proyeccion } from "./proyeccion";
+import {
+  cargaAProyectar,
+  cargasParaProyectar,
+  proyectarCantidad,
+  proyectarPct,
+  secuenciaCarga,
+  type Proyeccion,
+} from "./proyeccion";
 import { CLAVES_REGLAS, type ClaveRegla, type Gravedad, type ReglaAlerta } from "./reglas";
 
 /** Servicios con proyección en el panel (los de más asignadas en el último periodo). */
@@ -356,7 +363,8 @@ export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
   const servicios = agrupar(e.servicios, (f) => f.codigo_servicio, (f) => f.nombre_servicio);
   const porArea = agrupar(e.servicios, (f) => f.area, (f) => f.area);
 
-  const areas = e.areas.map((a) => serieProyectada(e.cargas, porArea.get(a) ?? { id: a, nombre: a, porPeriodo: new Map() }, a));
+  const base = cargasParaProyectar(e.cargas);
+  const areas = e.areas.map((a) => serieProyectada(base, porArea.get(a) ?? { id: a, nombre: a, porPeriodo: new Map() }, a));
   const ultima = e.cargas[e.cargas.length - 1];
 
   if (!ultima) {
@@ -368,9 +376,9 @@ export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
     .filter((x) => x.asignadas > 0)
     .sort((a, b) => b.asignadas - a.asignadas || a.g.nombre.localeCompare(b.g.nombre, "es"))
     .slice(0, MAX_SERVICIOS_PROYECTADOS)
-    .map((x) => serieProyectada(e.cargas, x.g, x.g.area));
+    .map((x) => serieProyectada(base, x.g, x.g.area));
 
-  const sig = siguienteCarga(ultima);
+  const sig = cargaAProyectar(ultima);
   const siguiente = { clave: claveCarga(sig), etiqueta: etiquetaCarga(sig), etiqueta_larga: etiquetaLargaCarga(sig) };
 
   const ctx: Contexto = {
