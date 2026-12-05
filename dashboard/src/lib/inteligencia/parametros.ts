@@ -2,7 +2,7 @@
  * Parámetros de GET /api/inteligencia/grafo y estado de la página en la URL
  * (`?nodo=tipo:clave&periodo=...`). Módulo puro: lo usan la API y el cliente.
  */
-import { esClavePeriodo, GRANULARIDADES, type Granularidad } from "@/lib/productividad/periodos";
+import { esClavePeriodo } from "@/lib/productividad/periodos";
 import { esClaveValida, esTipoObjeto, parseIdNodo, type TipoObjeto } from "./ontologia";
 import type { Palancas } from "./simulador";
 
@@ -20,8 +20,7 @@ const MAX_BUSQUEDA = 80;
 
 export interface ParametrosGrafo {
   modo: Modo;
-  granularidad: Granularidad;
-  /** Clave del periodo (YYYYMM o fecha inicial ISO); null = la carga más reciente. */
+  /** Clave del periodo (YYYYMM); null = la carga más reciente. */
   periodo: string | null;
   tipo: TipoObjeto | null;
   id: string | null;
@@ -29,7 +28,8 @@ export interface ParametrosGrafo {
   limite: number;
 }
 
-const PARAMETROS = ["modo", "granularidad", "periodo", "tipo", "id", "q", "limite"] as const;
+/** Parámetros de un solo valor; cualquier otro (p. ej. `granularidad` de enlaces anteriores al #59) se ignora. */
+const PARAMETROS = ["modo", "periodo", "tipo", "id", "q", "limite"] as const;
 
 function texto(params: URLSearchParams, clave: string): string | null {
   const v = params.get(clave)?.trim();
@@ -49,25 +49,13 @@ export function validarParametrosGrafo(
     return { error: "El modo debe ser esquema, vecindario o buscar" };
   }
 
-  const gran = texto(params, "granularidad") ?? "mensual";
-  if (!(GRANULARIDADES as readonly string[]).includes(gran)) {
-    return { error: "La granularidad debe ser mensual o semanal" };
-  }
-  const granularidad = gran as Granularidad;
-
   const periodo = texto(params, "periodo");
-  if (periodo !== null && !esClavePeriodo(granularidad, periodo)) {
-    return {
-      error:
-        granularidad === "mensual"
-          ? "El periodo debe tener el formato AAAAMM"
-          : "La semana debe ser una fecha AAAA-MM-DD",
-    };
+  if (periodo !== null && !esClavePeriodo(periodo)) {
+    return { error: "El periodo debe tener el formato AAAAMM" };
   }
 
   const base: ParametrosGrafo = {
     modo: modo as Modo,
-    granularidad,
     periodo,
     tipo: null,
     id: null,
@@ -105,7 +93,6 @@ export function validarParametrosGrafo(
 /* ── Estado de la página ────────────────────── */
 
 export interface EstadoInteligencia {
-  granularidad: Granularidad;
   periodo: string | null;
   /** Nodo seleccionado "tipo:clave"; null = vista del modelo (esquema). */
   nodo: string | null;
@@ -113,12 +100,10 @@ export interface EstadoInteligencia {
 
 /** Lectura tolerante para el cliente: lo no válido vuelve al valor por defecto. */
 export function leerEstado(params: URLSearchParams): EstadoInteligencia {
-  const granularidad: Granularidad = params.get("granularidad") === "semanal" ? "semanal" : "mensual";
   const periodo = texto(params, "periodo");
   const nodo = params.get("nodo");
   return {
-    granularidad,
-    periodo: periodo !== null && esClavePeriodo(granularidad, periodo) ? periodo : null,
+    periodo: periodo !== null && esClavePeriodo(periodo) ? periodo : null,
     nodo: nodo !== null && parseIdNodo(nodo) !== null ? nodo : null,
   };
 }
@@ -126,7 +111,6 @@ export function leerEstado(params: URLSearchParams): EstadoInteligencia {
 /** Query string con solo lo que no es por defecto (sin "?"). */
 export function queryEstado(e: EstadoInteligencia): string {
   const params = new URLSearchParams();
-  if (e.granularidad !== "mensual") params.set("granularidad", e.granularidad);
   if (e.periodo) params.set("periodo", e.periodo);
   if (e.nodo) params.set("nodo", e.nodo);
   return params.toString();
@@ -141,28 +125,18 @@ export function leerPestana(params: URLSearchParams): Pestana {
   return p === "simulador" || p === "alertas" ? p : "mapa";
 }
 
-/** Alertas: solo la granularidad; siempre se evalúa el último periodo cargado. */
-export interface EstadoAlertas {
-  granularidad: Granularidad;
+/** Alertas: solo la pestaña; siempre se evalúa el último mes cargado. */
+export function queryEstadoAlertas(): string {
+  return new URLSearchParams({ pestana: "alertas" }).toString();
 }
 
-export function leerEstadoAlertas(params: URLSearchParams): EstadoAlertas {
-  return { granularidad: params.get("granularidad") === "semanal" ? "semanal" : "mensual" };
-}
-
-export function queryEstadoAlertas(e: EstadoAlertas): string {
-  const params = new URLSearchParams({ pestana: "alertas" });
-  if (e.granularidad !== "mensual") params.set("granularidad", e.granularidad);
-  return params.toString();
-}
-
-/** Query string (sin "?") para abrir otra pestaña conservando granularidad y periodo. */
-export function queryPestana(p: Pestana, ctx: { granularidad: Granularidad; periodo: string | null }): string {
-  if (p === "alertas") return queryEstadoAlertas({ granularidad: ctx.granularidad });
+/** Query string (sin "?") para abrir otra pestaña conservando el periodo. */
+export function queryPestana(p: Pestana, ctx: { periodo: string | null }): string {
+  if (p === "alertas") return queryEstadoAlertas();
   if (p === "simulador") {
-    return queryEstadoSimulador({ granularidad: ctx.granularidad, periodo: ctx.periodo, area: null, servicio: null, palancas: {} });
+    return queryEstadoSimulador({ periodo: ctx.periodo, area: null, servicio: null, palancas: {} });
   }
-  return queryEstado({ granularidad: ctx.granularidad, periodo: ctx.periodo, nodo: null });
+  return queryEstado({ periodo: ctx.periodo, nodo: null });
 }
 
 /**
@@ -173,7 +147,6 @@ export function queryPestana(p: Pestana, ctx: { granularidad: Granularidad; peri
  * se conservan como metas absolutas.
  */
 export interface EstadoSimulador {
-  granularidad: Granularidad;
   periodo: string | null;
   area: string | null;
   /** codigo_servicio */
@@ -195,7 +168,6 @@ const PALANCAS_URL: { clave: keyof Palancas; param: string; porcentaje: boolean;
 ];
 
 export function leerEstadoSimulador(params: URLSearchParams): EstadoSimulador {
-  const granularidad: Granularidad = params.get("granularidad") === "semanal" ? "semanal" : "mensual";
   const periodo = texto(params, "periodo");
   const area = texto(params, "area");
   const servicio = texto(params, "servicio");
@@ -208,8 +180,7 @@ export function leerEstadoSimulador(params: URLSearchParams): EstadoSimulador {
     palancas[clave] = porcentaje ? n / 100 : n;
   }
   return {
-    granularidad,
-    periodo: periodo !== null && esClavePeriodo(granularidad, periodo) ? periodo : null,
+    periodo: periodo !== null && esClavePeriodo(periodo) ? periodo : null,
     area: area !== null && area.length <= MAX_AREA ? area : null,
     servicio: servicio !== null && RE_SERVICIO.test(servicio) ? servicio : null,
     palancas,
@@ -219,7 +190,6 @@ export function leerEstadoSimulador(params: URLSearchParams): EstadoSimulador {
 /** Query string del simulador (sin "?"), con la pestaña y lo que no es por defecto. */
 export function queryEstadoSimulador(e: EstadoSimulador): string {
   const params = new URLSearchParams({ pestana: "simulador" });
-  if (e.granularidad !== "mensual") params.set("granularidad", e.granularidad);
   if (e.periodo) params.set("periodo", e.periodo);
   if (e.area) params.set("area", e.area);
   if (e.servicio) params.set("servicio", e.servicio);

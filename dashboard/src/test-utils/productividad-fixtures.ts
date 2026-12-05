@@ -1,6 +1,6 @@
 /** Datos de prueba compartidos por los tests de componentes de productividad. */
 import { indicadores, metricasVacias, type Metricas } from "@/lib/productividad/metricas";
-import type { NodoArea, RespuestaProductividad } from "@/lib/productividad/tipos";
+import type { NodoArea, PeriodoCarga, RespuestaProductividad } from "@/lib/productividad/tipos";
 
 export function met(ofertadas: number, asignadas: number, inasistidas: number, disponibles: number): Metricas {
   return { ...metricasVacias(), ofertadas, asignadas, inasistidas, disponibles };
@@ -36,19 +36,15 @@ export const NODOS: NodoArea[] = [
   },
 ];
 
-export const PERIODOS = {
-  mensual: [
-    { clave: "202609", etiqueta: "Sep 2026", etiqueta_larga: "Septiembre 2026", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-    { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
-  ],
-  semanal: [],
-};
+export const PERIODOS: PeriodoCarga[] = [
+  { clave: "202609", etiqueta: "Sep 2026", etiqueta_larga: "Septiembre 2026", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30", parcial: false, corte: null },
+  { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31", parcial: false, corte: null },
+];
 
 const actual = indicadores(met(280, 250, 53, 30));
 const anterior = indicadores(met(110, 90, 20, 20));
 
 export const RESPUESTA: RespuestaProductividad = {
-  granularidad: "mensual",
   periodos: PERIODOS,
   periodo: "202610",
   meta_inasistencia: 0.1,
@@ -65,6 +61,7 @@ export const RESPUESTA: RespuestaProductividad = {
     actual,
     anterior,
     periodo_anterior: "202609",
+    parcial: false,
     serie: [
       { clave: "202609", etiqueta: "Sep 2026", ...anterior },
       { clave: "202610", etiqueta: "Oct 2026", ...actual },
@@ -83,4 +80,16 @@ export const RESPUESTA: RespuestaProductividad = {
   arbol: NODOS,
   matriz: { areas: NODOS, total: actual },
   profesionales: { con_agenda: 12, destacados: 3, lista: [] },
+};
+
+/** Octubre en curso: cargado del 1 al 12. */
+export const RESPUESTA_PARCIAL: RespuestaProductividad = {
+  ...RESPUESTA,
+  periodos: [PERIODOS[0], { ...PERIODOS[1], fecha_final: "2026-10-12", parcial: true, corte: "acumulado al 12 oct" }],
+  kpis: {
+    ...RESPUESTA.kpis,
+    parcial: true,
+    serie: RESPUESTA.kpis.serie.map((p, i) => ({ ...p, parcial: i === 1 })),
+  },
+  tendencia: RESPUESTA.tendencia.map((p, i) => ({ ...p, parcial: i === 1 })),
 };

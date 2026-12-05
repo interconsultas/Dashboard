@@ -77,7 +77,7 @@ describe("GET /api/informes/excel", () => {
     );
     expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="Productividad_Octubre_2026.xlsx"');
     expect(mockProductividad).toHaveBeenCalledWith(
-      { granularidad: "mensual", periodo: "202610", areas: ["Salud oral"], servicios: ["22"], profesionales: [] },
+      { periodo: "202610", areas: ["Salud oral"], servicios: ["22"], profesionales: [] },
       ["Medicina general", "Salud oral"]
     );
     expect(await hojas(res)).toEqual(["Resumen", "Por área", "Por servicio", "Por profesional", "Tendencia"]);
@@ -88,17 +88,18 @@ describe("GET /api/informes/excel", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("Informe_mensual_Octubre_2026.xlsx");
     expect(mockProductividad).toHaveBeenCalledWith(
-      { granularidad: "mensual", periodo: "202610", areas: [], servicios: [], profesionales: [] },
+      { periodo: "202610", areas: [], servicios: [], profesionales: [] },
       expect.any(Array)
     );
-    expect(mockAlertas).toHaveBeenCalledWith("mensual");
+    expect(mockAlertas).toHaveBeenCalledWith();
     expect(await hojas(res)).toContain("Prioridades");
   });
 
-  it("mensual: en granularidad semanal toma el último mes", async () => {
-    await GET(req("tipo=mensual&granularidad=semanal&periodo=2026-10-05"));
+  it("mensual: ignora la granularidad de enlaces anteriores", async () => {
+    const res = await GET(req("tipo=mensual&granularidad=semanal&periodo=202609"));
+    expect(res.status).toBe(200);
     expect(mockProductividad).toHaveBeenCalledWith(
-      expect.objectContaining({ granularidad: "mensual", periodo: null }),
+      { periodo: "202609", areas: [], servicios: [], profesionales: [] },
       expect.any(Array)
     );
   });

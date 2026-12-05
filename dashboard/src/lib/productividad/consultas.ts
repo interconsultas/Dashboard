@@ -47,12 +47,12 @@ export async function consultarProductividad(
   const cached = getCached<RespuestaProductividad>(cacheStr);
   if (cached) return cached;
 
-  // Filas por carga × servicio de la granularidad; el profesional se filtra aquí
-  const paramsFilas: unknown[] = [filtros.granularidad];
+  // Filas por carga (mes) × servicio; el profesional se filtra aquí
+  const paramsFilas: unknown[] = [];
   let filtroProfesional = "";
   if (filtros.profesionales.length > 0) {
     paramsFilas.push(filtros.profesionales);
-    filtroProfesional = `AND v.documento = ANY($${paramsFilas.length}::bigint[])`;
+    filtroProfesional = `WHERE v.documento = ANY($${paramsFilas.length}::bigint[])`;
   }
 
   const [cargas, serviciosR, filasR, colores] = await Promise.all([
@@ -63,35 +63,27 @@ export async function consultarProductividad(
        JOIN areas_servicio a ON a.nombre = s.area
        WHERE EXISTS (
          SELECT 1 FROM citas_profesional_servicio c
-         WHERE c.codigo_servicio = s.codigo_servicio AND c.granularidad = $1
+         WHERE c.codigo_servicio = s.codigo_servicio
        )
-       ORDER BY a.orden, s.nombre_servicio`,
-      [filtros.granularidad]
+       ORDER BY a.orden, s.nombre_servicio`
     ),
     query<FilaServicioBD>(
       `SELECT v.fecha_inicial, v.codigo_servicio, v.nombre_servicio, v.area,
               ${SUMAS}
        FROM v_citas_area v
-       WHERE v.granularidad = $1
-         ${filtroProfesional}
+       ${filtroProfesional}
        GROUP BY v.fecha_inicial, v.codigo_servicio, v.nombre_servicio, v.area`,
       paramsFilas
     ),
     leerColoresAreas(),
   ]);
 
-  const carga = resolverCarga(cargas, filtros.granularidad, filtros.periodo);
+  const carga = resolverCarga(cargas, filtros.periodo);
   const meta = await metaInasistenciaDe(carga?.periodo ?? null);
 
   // Profesionales × servicio de la carga seleccionada, con su área principal
   const profesionalesR =
-    carga === null
-      ? []
-      : await query<FilaProfesionalBD>(SQL_PROFESIONALES_CARGA, [
-          carga.granularidad,
-          carga.fecha_inicial,
-          carga.fecha_final,
-        ]);
+    carga === null ? [] : await query<FilaProfesionalBD>(SQL_PROFESIONALES_CARGA, [carga.periodo]);
 
   const result = construirProductividad({
     filtros,
@@ -129,23 +121,17 @@ export async function consultarFicha(
               MAX(v.nombre_profesional) AS nombre,
               ${SUMAS}
        FROM v_citas_area v
-       WHERE v.granularidad = $1 AND v.documento = $2
+       WHERE v.documento = $1
        GROUP BY v.fecha_inicial, v.codigo_servicio, v.nombre_servicio, v.area`,
-      [filtros.granularidad, documento]
+      [documento]
     ),
   ]);
   if (filasR.length === 0) return null;
 
-  const carga = resolverCarga(cargas, filtros.granularidad, filtros.periodo);
+  const carga = resolverCarga(cargas, filtros.periodo);
   const meta = await metaInasistenciaDe(carga?.periodo ?? null);
   const paresR =
-    carga === null
-      ? []
-      : await query<FilaProfesionalBD>(SQL_PROFESIONALES_CARGA, [
-          carga.granularidad,
-          carga.fecha_inicial,
-          carga.fecha_final,
-        ]);
+    carga === null ? [] : await query<FilaProfesionalBD>(SQL_PROFESIONALES_CARGA, [carga.periodo]);
 
   const result = construirFicha({
     filtros,

@@ -43,6 +43,7 @@ describe("/admin/citas", () => {
     detalle = {
       periodo: 202610,
       periodos: [],
+      carga: null,
       profesionales: [],
       totales: {
         profesionales: 0, creadas: 0, bloqueadas: 0, ofertadas: 0, disponibles: 0, asignadas: 0,

@@ -1,53 +1,64 @@
 import {
   claveCarga,
+  esCargaParcial,
   esClavePeriodo,
   etiquetaCarga,
+  etiquetaConCorte,
+  etiquetaCorte,
   etiquetaLargaCarga,
 } from "@/lib/productividad/periodos";
 
-describe("claveCarga", () => {
-  it("mensual: el periodo YYYYMM", () => {
-    expect(claveCarga({ granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01" })).toBe("202610");
-  });
+const mes = { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" };
+const enCurso = { periodo: 202612, fecha_inicial: "2026-12-01", fecha_final: "2026-12-12" };
 
-  it("semanal: la fecha inicial ISO", () => {
-    expect(claveCarga({ granularidad: "semanal", periodo: 202610, fecha_inicial: "2026-10-05" })).toBe("2026-10-05");
+describe("claveCarga", () => {
+  it("es el periodo YYYYMM, también para un mes en curso", () => {
+    expect(claveCarga(mes)).toBe("202610");
+    expect(claveCarga(enCurso)).toBe("202612");
   });
 });
 
 describe("esClavePeriodo", () => {
   it.each([
-    ["mensual", "202610", true],
-    ["mensual", "202613", false],
-    ["mensual", "2026-10-01", false],
-    ["mensual", "20261", false],
-    ["semanal", "2026-10-05", true],
-    ["semanal", "2026-02-30", false],
-    ["semanal", "2026-1-5", false],
-    ["semanal", "202610", false],
-    ["semanal", "2026-10-05'; DROP TABLE x", false],
-  ] as const)("%s %s → %s", (granularidad, clave, esperado) => {
-    expect(esClavePeriodo(granularidad, clave)).toBe(esperado);
+    ["202610", true],
+    ["202613", false],
+    ["2026-10-01", false],
+    ["20261", false],
+    ["202610'; DROP TABLE x", false],
+  ] as const)("%s → %s", (clave, esperado) => {
+    expect(esClavePeriodo(clave)).toBe(esperado);
   });
 });
 
 describe("etiquetas", () => {
-  const mes = { granularidad: "mensual" as const, periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" };
-  const semana = { granularidad: "semanal" as const, periodo: 202610, fecha_inicial: "2026-10-05", fecha_final: "2026-10-11" };
-  const cruzaMes = { granularidad: "semanal" as const, periodo: 202610, fecha_inicial: "2026-10-26", fecha_final: "2026-11-01" };
-
-  it("mensual corta y larga", () => {
+  it("corta y larga del mes", () => {
     expect(etiquetaCarga(mes)).toBe("Oct 2026");
     expect(etiquetaLargaCarga(mes)).toBe("Octubre 2026");
+    expect(etiquetaLargaCarga(enCurso)).toBe("Diciembre 2026");
+  });
+});
+
+describe("mes en curso (carga parcial)", () => {
+  it.each([
+    [mes, false],
+    [enCurso, true],
+    [{ periodo: 202602, fecha_inicial: "2026-02-01", fecha_final: "2026-02-28" }, false],
+    [{ periodo: 202802, fecha_inicial: "2028-02-01", fecha_final: "2028-02-28" }, true],
+    [{ periodo: 202802, fecha_inicial: "2028-02-01", fecha_final: "2028-02-29" }, false],
+  ])("%o → parcial %s", (carga, esperado) => {
+    expect(esCargaParcial(carga)).toBe(esperado);
   });
 
-  it("semanal: rango de días", () => {
-    expect(etiquetaCarga(semana)).toBe("5–11 oct");
-    expect(etiquetaLargaCarga(semana)).toBe("5–11 oct 2026");
+  it("la marca de corte solo existe si el mes está incompleto", () => {
+    expect(etiquetaCorte(enCurso)).toBe("acumulado al 12 dic");
+    expect(etiquetaCorte({ ...enCurso, fecha_final: "2026-12-05" })).toBe("acumulado al 5 dic");
+    expect(etiquetaCorte(mes)).toBeNull();
   });
 
-  it("semanal que cruza el mes muestra ambos meses", () => {
-    expect(etiquetaCarga(cruzaMes)).toBe("26 oct–1 nov");
-    expect(etiquetaLargaCarga(cruzaMes)).toBe("26 oct–1 nov 2026");
+  it("une la etiqueta del mes y la marca de corte", () => {
+    expect(etiquetaConCorte({ etiqueta_larga: "Diciembre 2026", corte: "acumulado al 12 dic" })).toBe(
+      "Diciembre 2026 · acumulado al 12 dic"
+    );
+    expect(etiquetaConCorte({ etiqueta_larga: "Octubre 2026", corte: null })).toBe("Octubre 2026");
   });
 });

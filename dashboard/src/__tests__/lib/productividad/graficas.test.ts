@@ -43,6 +43,15 @@ describe("opcionesTendencia", () => {
     expect(m.series[0].markLine.label.formatter).toBe("Meta 8,5 %");
   });
 
+  it("un mes en curso se dibuja con un punto hueco y el tooltip lo aclara", () => {
+    const parcial = [SERIE[0], SERIE[1], { ...SERIE[2], parcial: true }];
+    const p: any = opcionesTendencia(parcial, "202610", 0.1);
+    expect(p.series[0].data.slice(0, 2)).toEqual([10, null]);
+    expect(p.series[0].data[2]).toMatchObject({ value: 15, symbol: "emptyCircle" });
+    expect(p.tooltip.formatter([{ dataIndex: 2 }])).toMatch(/Mes en curso/);
+    expect(o.tooltip.formatter([{ dataIndex: 2 }])).not.toMatch(/Mes en curso/);
+  });
+
   it("el zoom es solo con la barra (no captura la rueda ni el trackpad) y etiqueta solo el periodo seleccionado", () => {
     expect(o.dataZoom.map((d: any) => d.type)).toEqual(["slider"]);
     const fmt = o.series[0].label.formatter;

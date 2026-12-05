@@ -22,9 +22,8 @@ function req(qs = ""): Request {
 const plano = (sql: string) => sql.replace(/\s+/g, " ");
 
 const CARGAS = [
-  { granularidad: "mensual", periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-  { granularidad: "mensual", periodo: "202610", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
-  { granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-09", fecha_final: "2026-11-15" },
+  { periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
+  { periodo: "202610", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
 ];
 
 /** pg entrega BIGINT y NUMERIC como texto: la ruta los convierte. */
@@ -36,7 +35,7 @@ const ATIENDE = [
 function mockBD(opciones: { cargas?: unknown[] } = {}) {
   mockQuery.mockImplementation((async (sql: string) => {
     const s = plano(sql);
-    if (s.includes("SELECT DISTINCT granularidad")) return opciones.cargas ?? CARGAS;
+    if (s.includes("SELECT DISTINCT periodo")) return opciones.cargas ?? CARGAS;
     if (s.includes("FROM areas_servicio")) return [{ nombre: "Medicina general" }, { nombre: "Salud oral" }];
     if (s.includes("FROM vm_cumpl_ordenes")) return [{ documento: "1053", categoria: "rx", ordenes: "7", cantidad: "9" }];
     if (s.includes("FROM v_citas_area")) return ATIENDE;
@@ -101,8 +100,8 @@ describe("GET /api/inteligencia/grafo", () => {
       expect(status).toBe(200);
       expect(body.modo).toBe("esquema");
       expect(body.periodo.clave).toBe("202610");
-      expect(body.periodos.mensual.map((p: { clave: string }) => p.clave)).toEqual(["202609", "202610"]);
-      expect(body.periodos.semanal.map((p: { clave: string }) => p.clave)).toEqual(["2026-11-09"]);
+      expect(body.periodos.map((p: { clave: string }) => p.clave)).toEqual(["202609", "202610"]);
+      expect(body).not.toHaveProperty("granularidad");
       expect(body.periodo_autorizaciones).toBe(202610);
       expect(body.atribucion).toBe("nombre");
       const cantidades = Object.fromEntries(body.esquema.tipos.map((t: { clave: string; cantidad: number }) => [t.clave, t.cantidad]));
@@ -112,17 +111,18 @@ describe("GET /api/inteligencia/grafo", () => {
 
     it("consulta la carga, el mes de autorizaciones y el año de las metas con parámetros", async () => {
       await GET(req("periodo=202609"));
-      expect(llamada("FROM v_citas_area v").params).toEqual(["mensual", "2026-09-01", "2026-09-30"]);
-      expect(llamada("FROM vm_cumpl_ordenes").params).toEqual([202609, "mensual", "2026-09-01", "2026-09-30"]);
+      expect(llamada("FROM v_citas_area v").params).toEqual([202609]);
+      expect(llamada("FROM vm_cumpl_ordenes").params).toEqual([202609]);
       expect(llamada("FROM metas").params).toEqual([2026, "TOTAL MGI"]);
       expect(llamada("FROM vm_dash_rx").params).toEqual([202609]);
     });
 
-    it("una semana usa las autorizaciones de su mes", async () => {
-      const { body } = await json(await GET(req("granularidad=semanal")));
-      expect(body.periodo.clave).toBe("2026-11-09");
-      expect(body.periodo_autorizaciones).toBe(202611);
-      expect(llamada("FROM vm_cumpl_ordenes").params[0]).toBe(202611);
+    it("ignora sin error la granularidad de enlaces anteriores; usa las autorizaciones del mes", async () => {
+      const { status, body } = await json(await GET(req("granularidad=semanal&periodo=202609")));
+      expect(status).toBe(200);
+      expect(body.periodo.clave).toBe("202609");
+      expect(body.periodo_autorizaciones).toBe(202609);
+      expect(llamada("FROM vm_cumpl_ordenes").params[0]).toBe(202609);
     });
 
     it("atribuye las órdenes con el criterio de Cumplimiento", async () => {
@@ -189,7 +189,7 @@ describe("GET /api/inteligencia/grafo", () => {
     it("guarda el grafo del periodo por 5 minutos con clave por atribución y carga", async () => {
       await GET(req());
       expect(mockSetCache).toHaveBeenCalledWith(
-        "inteligencia:grafo:nombre:mensual:2026-10-01:2026-10-31",
+        "inteligencia:grafo:nombre:202610:2026-10-31",
         expect.objectContaining({ nodos: expect.any(Map) }),
         300_000,
       );

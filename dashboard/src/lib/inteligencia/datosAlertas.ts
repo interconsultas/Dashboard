@@ -1,15 +1,15 @@
 /**
  * Lectura de reglas y evaluación de alertas contra la BD, con caché de 5
- * minutos por granularidad. Lo usan GET /api/inteligencia/alertas y
+ * minutos. Lo usan GET /api/inteligencia/alertas y
  * /alertas/conteo; PUT /api/inteligencia/reglas invalida el caché.
  */
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getCached, setCache } from "@/lib/cache";
 import { SQL_CARGAS } from "@/lib/productividad/sql";
-import { cargasDe, type CargaBD } from "@/lib/productividad/construir";
+import { cargasOrdenadas, type CargaBD } from "@/lib/productividad/construir";
 import { metaInasistenciaDe } from "@/lib/metas/consultas";
-import { claveCarga, type Granularidad, type RangoCarga } from "@/lib/productividad/periodos";
+import { claveCarga, type RangoCarga } from "@/lib/productividad/periodos";
 import {
   evaluarAlertas,
   type EntradaAlertas,
@@ -41,7 +41,6 @@ export async function leerReglas(ejecutar: typeof query = query): Promise<ReglaA
 function candidatosDe(e: EntradaAlertas, r: ResultadoAlertas, ultima: RangoCarga): Candidato[] {
   const ofertadas = e.servicios.filter((f) => f.fecha_inicial === ultima.fecha_inicial).reduce((s, f) => s + f.ofertadas, 0);
   return candidatosPrioridad({
-    granularidad: e.granularidad,
     periodo: claveCarga(ultima),
     alertas: r.alertas,
     proyeccionAreas: r.proyeccion.areas,
@@ -67,22 +66,23 @@ const aProfesional = (p: FilaProfesionalPeriodo): FilaProfesionalPeriodo => ({
   inasistidas: num(p.inasistidas),
 });
 
-export async function obtenerAlertas(granularidad: Granularidad): Promise<RespuestaAlertas> {
-  const clave = `${PREFIJO_CACHE_ALERTAS}${granularidad}`;
+/** Alertas del último mes cargado y proyección del mes siguiente. */
+export async function obtenerAlertas(): Promise<RespuestaAlertas> {
+  const clave = `${PREFIJO_CACHE_ALERTAS}ultimo`;
   const cached = getCached<RespuestaAlertas>(clave);
   if (cached) return cached;
 
   const todas = (await query<CargaBD>(SQL_CARGAS)).map((c) => ({ ...c, periodo: Number(c.periodo) }));
-  const cargas = cargasDe(todas, granularidad);
+  const cargas = cargasOrdenadas(todas);
   const ultima = cargas[cargas.length - 1];
   const anterior = cargas.length > 1 ? cargas[cargas.length - 2] : null;
   const profesionalesDe = (c: RangoCarga | null | undefined) =>
-    c ? query<FilaProfesionalPeriodo>(SQL_PROFESIONALES_ALERTA, [granularidad, c.fecha_inicial, c.fecha_final]) : Promise.resolve([]);
+    c ? query<FilaProfesionalPeriodo>(SQL_PROFESIONALES_ALERTA, [c.periodo]) : Promise.resolve([]);
 
   const [areasR, reglas, serviciosR, profesionalesR, profesionalesAnteriorR, metaVigente] = await Promise.all([
     query<{ nombre: string }>(SQL_AREAS),
     leerReglas(),
-    ultima ? query<FilaServicioPeriodo>(SQL_SERIE_SERVICIOS, [granularidad]) : Promise.resolve([]),
+    ultima ? query<FilaServicioPeriodo>(SQL_SERIE_SERVICIOS) : Promise.resolve([]),
     profesionalesDe(ultima),
     profesionalesDe(anterior),
     // Meta del año del último periodo cargado (lib/metas)
@@ -90,7 +90,6 @@ export async function obtenerAlertas(granularidad: Granularidad): Promise<Respue
   ]);
 
   const entrada: EntradaAlertas = {
-    granularidad,
     cargas,
     areas: areasR.map((r) => r.nombre),
     servicios: serviciosR.map(aServicio),
@@ -115,7 +114,6 @@ export async function obtenerAlertas(granularidad: Granularidad): Promise<Respue
 
   const respuesta: RespuestaAlertas = {
     ...resultado,
-    granularidad,
     meta: metaVigente.valor,
     periodos_cargados: cargas.length,
     min_periodos_proyeccion: MIN_PERIODOS_PROYECCION,

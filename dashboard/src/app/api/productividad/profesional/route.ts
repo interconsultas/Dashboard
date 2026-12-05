@@ -8,7 +8,7 @@ import { consultarFicha, leerAreas } from "@/lib/productividad/consultas";
 
 /**
  * Ficha individual de un profesional: totales y servicios del periodo,
- * tendencia en todas las cargas de la granularidad, institución y percentil.
+ * tendencia en los meses cargados, institución y percentil.
  * Acepta los mismos filtros que /api/productividad más `documento`.
  */
 export async function GET(request: Request) {

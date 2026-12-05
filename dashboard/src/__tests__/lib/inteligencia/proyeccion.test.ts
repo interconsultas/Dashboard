@@ -105,53 +105,38 @@ describe("proyectarCantidad", () => {
 });
 
 describe("siguienteCarga", () => {
-  it("mensual: el mes siguiente, también al cambiar de año", () => {
-    expect(siguienteCarga({ granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" })).toEqual({
-      granularidad: "mensual",
+  it("el mes siguiente completo, también al cambiar de año", () => {
+    expect(siguienteCarga({ periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" })).toEqual({
       periodo: 202611,
       fecha_inicial: "2026-11-01",
       fecha_final: "2026-11-30",
     });
-    expect(siguienteCarga({ granularidad: "mensual", periodo: 202612, fecha_inicial: "2026-12-01", fecha_final: "2026-12-31" })).toEqual({
-      granularidad: "mensual",
+    expect(siguienteCarga({ periodo: 202612, fecha_inicial: "2026-12-01", fecha_final: "2026-12-31" })).toEqual({
       periodo: 202701,
       fecha_inicial: "2027-01-01",
       fecha_final: "2027-01-31",
     });
-    expect(siguienteCarga({ granularidad: "mensual", periodo: 202801, fecha_inicial: "2028-01-01", fecha_final: "2028-01-31" }).fecha_final).toBe(
+    expect(siguienteCarga({ periodo: 202801, fecha_inicial: "2028-01-01", fecha_final: "2028-01-31" }).fecha_final).toBe(
       "2028-02-29"
     );
   });
 
-  it("semanal: los 7 días siguientes; el periodo es el mes de la fecha inicial", () => {
-    expect(siguienteCarga({ granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-09", fecha_final: "2026-11-15" })).toEqual({
-      granularidad: "semanal",
-      periodo: 202611,
-      fecha_inicial: "2026-11-16",
-      fecha_final: "2026-11-22",
-    });
-    expect(siguienteCarga({ granularidad: "semanal", periodo: 202612, fecha_inicial: "2026-12-28", fecha_final: "2027-01-03" })).toEqual({
-      granularidad: "semanal",
+  it("desde un mes en curso proyecta el mes siguiente completo", () => {
+    expect(siguienteCarga({ periodo: 202612, fecha_inicial: "2026-12-01", fecha_final: "2026-12-12" })).toEqual({
       periodo: 202701,
-      fecha_inicial: "2027-01-04",
-      fecha_final: "2027-01-10",
+      fecha_inicial: "2027-01-01",
+      fecha_final: "2027-01-31",
     });
   });
 });
 
 describe("secuenciaCarga", () => {
   it("meses consecutivos difieren en 1, también entre años", () => {
-    const dic = secuenciaCarga({ granularidad: "mensual", periodo: 202612, fecha_inicial: "2026-12-01" });
-    const ene = secuenciaCarga({ granularidad: "mensual", periodo: 202701, fecha_inicial: "2027-01-01" });
+    const dic = secuenciaCarga({ periodo: 202612 });
+    const ene = secuenciaCarga({ periodo: 202701 });
+    const mar = secuenciaCarga({ periodo: 202703 });
     expect(ene - dic).toBe(1);
-  });
-
-  it("semanas consecutivas difieren en 1", () => {
-    const a = secuenciaCarga({ granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-02" });
-    const b = secuenciaCarga({ granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-09" });
-    const c = secuenciaCarga({ granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-23" });
-    expect(b - a).toBe(1);
-    expect(c - b).toBe(2);
+    expect(mar - ene).toBe(2);
   });
 });
 

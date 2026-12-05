@@ -19,7 +19,7 @@ import { GraficaTendencia } from "@/components/productividad/GraficaTendencia";
 import { GraficaEmbudo } from "@/components/productividad/GraficaEmbudo";
 import { MapaCalor } from "@/components/productividad/MapaCalor";
 import { ArbolPerdidas } from "@/components/productividad/ArbolPerdidas";
-import { COLORES_AREAS, RESPUESTA } from "@/test-utils/productividad-fixtures";
+import { COLORES_AREAS, RESPUESTA, RESPUESTA_PARCIAL } from "@/test-utils/productividad-fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function clic(etiqueta: string, params: unknown) {
@@ -40,6 +40,16 @@ describe("GraficaTendencia", () => {
     expect(screen.getByText(/contra la meta del 8 %/)).toBeInTheDocument();
     clic("Tendencia del % de inasistencia", { dataIndex: 0 });
     expect(onPeriodo).toHaveBeenCalledWith("202609");
+  });
+
+  it("con un mes en curso explica el punto hueco; sin él no hay nota", () => {
+    const { unmount } = render(
+      <GraficaTendencia serie={RESPUESTA_PARCIAL.tendencia} seleccionado="202610" meta={0.1} onPeriodo={jest.fn()} />
+    );
+    expect(screen.getByText(/Mes en curso: datos parciales/)).toBeInTheDocument();
+    unmount();
+    render(<GraficaTendencia serie={RESPUESTA.tendencia} seleccionado="202610" meta={0.1} onPeriodo={jest.fn()} />);
+    expect(screen.queryByText(/Mes en curso/)).not.toBeInTheDocument();
   });
 
   it("sin periodos muestra el estado vacío", () => {

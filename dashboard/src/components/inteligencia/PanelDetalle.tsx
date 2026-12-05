@@ -3,7 +3,6 @@ import type { Arista, Esquema, GrupoOculto, Nodo, Propiedad } from "@/lib/inteli
 import { fmtMetrica } from "@/lib/inteligencia/grafica";
 import { colorTipo, defRelacion, defTipo, RELACIONES } from "@/lib/inteligencia/ontologia";
 import { aQueryString, FILTROS_VACIOS, queryConFicha, type FiltrosProductividad } from "@/lib/productividad/filtros";
-import type { Granularidad } from "@/lib/productividad/periodos";
 import { fmtNumero } from "@/lib/productividad/presentacion";
 
 const RUTA_PRODUCTIVIDAD = "/dashboard/productividad";
@@ -15,8 +14,8 @@ function valor(p: Propiedad): string {
 }
 
 /** Enlaces a Productividad del nodo (profesional, servicio o área) en el mismo periodo. */
-function enlaces(nodo: Nodo, granularidad: Granularidad, periodo: string | null): { texto: string; href: string }[] {
-  const base: FiltrosProductividad = { ...FILTROS_VACIOS, granularidad, periodo };
+function enlaces(nodo: Nodo, periodo: string | null): { texto: string; href: string }[] {
+  const base: FiltrosProductividad = { ...FILTROS_VACIOS, periodo };
   const href = (f: FiltrosProductividad) => `${RUTA_PRODUCTIVIDAD}?${aQueryString(f)}`;
   switch (nodo.tipo) {
     case "profesional":
@@ -76,7 +75,6 @@ export function PanelDetalle({
   aristas,
   mas,
   expandidos,
-  granularidad,
   periodo,
   veProductividad,
   onCentrar,
@@ -89,7 +87,6 @@ export function PanelDetalle({
   aristas: Arista[];
   mas: GrupoOculto[];
   expandidos: ReadonlySet<string>;
-  granularidad: Granularidad;
   periodo: string | null;
   veProductividad: boolean;
   onCentrar: (id: string) => void;
@@ -98,7 +95,7 @@ export function PanelDetalle({
   if (!nodo) return <DetalleModelo esquema={esquema} />;
 
   const def = defTipo(nodo.tipo);
-  const links = veProductividad ? enlaces(nodo, granularidad, periodo) : [];
+  const links = veProductividad ? enlaces(nodo, periodo) : [];
   const porId = new Map(vecinos.map((v) => [v.id, v]));
   const grupos = new Map<string, { titulo: string; nodos: Nodo[] }>();
   for (const a of aristas) {

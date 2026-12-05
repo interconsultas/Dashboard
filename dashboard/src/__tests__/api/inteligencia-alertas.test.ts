@@ -23,10 +23,9 @@ function req(qs = "", ruta = "/api/inteligencia/alertas"): Request {
 }
 
 const CARGAS = [
-  { granularidad: "mensual", periodo: 202608, fecha_inicial: "2026-08-01", fecha_final: "2026-08-31" },
-  { granularidad: "mensual", periodo: "202609", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-  { granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
-  { granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-09", fecha_final: "2026-11-15" },
+  { periodo: 202608, fecha_inicial: "2026-08-01", fecha_final: "2026-08-31" },
+  { periodo: "202609", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
+  { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
 ];
 
 const REGLAS = [
@@ -55,7 +54,7 @@ const SERVICIOS_MATERIAL = [
 function mockBD(opciones: { cargas?: unknown[]; servicios?: unknown[] } = {}) {
   mockQuery.mockImplementation((async (sql: string) => {
     const s = plano(sql);
-    if (s.includes("SELECT DISTINCT granularidad")) return opciones.cargas ?? CARGAS;
+    if (s.includes("SELECT DISTINCT periodo")) return opciones.cargas ?? CARGAS;
     if (s.includes("FROM areas_servicio")) return [{ nombre: "Psicosocial" }, { nombre: "Salud oral" }];
     if (s.includes("FROM reglas_alerta")) return REGLAS;
     if (s.includes("v_citas_area_principal")) return PROFESIONALES;
@@ -94,16 +93,19 @@ describe("GET /api/inteligencia/alertas", () => {
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  it.each([["granularidad=diaria"], ["granularidad=mensual&granularidad=semanal"]])("parámetro no válido %s → 400", async (qs) => {
-    const { status } = await json(await GET(req(qs)));
-    expect(status).toBe(400);
-    expect(mockQuery).not.toHaveBeenCalled();
-  });
+  it.each([["granularidad=semanal"], ["granularidad=diaria&granularidad=semanal"]])(
+    "ignora sin error la granularidad de enlaces anteriores (%s)",
+    async (qs) => {
+      const { status, body } = await json(await GET(req(qs)));
+      expect(status).toBe(200);
+      expect(body.periodo.clave).toBe("202610");
+    }
+  );
 
-  it("evalúa las reglas sobre la serie de la granularidad y el último periodo", async () => {
+  it("evalúa las reglas sobre la serie de meses y el último mes cargado", async () => {
     const { status, body } = await json(await GET(req()));
     expect(status).toBe(200);
-    expect(body.granularidad).toBe("mensual");
+    expect(body).not.toHaveProperty("granularidad");
     expect(body.periodo.clave).toBe("202610");
     expect(body.siguiente.etiqueta_larga).toBe("Noviembre 2026");
     expect(body.periodos_cargados).toBe(3);
@@ -125,10 +127,11 @@ describe("GET /api/inteligencia/alertas", () => {
     expect(body.proyeccion.servicios.map((s: { id: string }) => s.id)).toEqual(["890"]);
   });
 
-  it("consulta con parámetros: la serie por granularidad y los profesionales del último periodo", async () => {
-    await GET(req("granularidad=mensual"));
-    expect(llamada("FROM v_citas_area v WHERE v.granularidad = $1 GROUP BY").params).toEqual(["mensual"]);
-    expect(llamada("v_citas_area_principal").params).toEqual(["mensual", "2026-10-01", "2026-10-31"]);
+  it("consulta con parámetros: la serie de meses y los profesionales del último mes", async () => {
+    await GET(req());
+    const serie = llamada("FROM v_citas_area v GROUP BY v.fecha_inicial");
+    expect(serie.sql).not.toContain("granularidad");
+    expect(llamada("v_citas_area_principal").params).toEqual([202610]);
   });
 
   it("prioridades: consolida, mide el impacto y compara con el periodo anterior", async () => {
@@ -148,9 +151,9 @@ describe("GET /api/inteligencia/alertas", () => {
     // Septiembre (agosto y septiembre al 30 %): 90 − 300 × 10 % = 60 → de 60 a 120: Empeora
     expect(p.novedad).toBe("empeora");
     expect(p.citas_anterior).toBe(60);
-    expect(llamada("v_citas_area_principal").params).toEqual(["mensual", "2026-10-01", "2026-10-31"]);
+    expect(llamada("v_citas_area_principal").params).toEqual([202610]);
     const profesionales = mockQuery.mock.calls.filter(([sql]) => plano(sql).includes("v_citas_area_principal")).map((c) => c[1]);
-    expect(profesionales).toContainEqual(["mensual", "2026-09-01", "2026-09-30"]);
+    expect(profesionales).toContainEqual([202609]);
   });
 
   it("sin impacto material no hay prioridades", async () => {
@@ -159,10 +162,10 @@ describe("GET /api/inteligencia/alertas", () => {
     expect(body.prioridades).toEqual([]);
   });
 
-  it("semanal con una sola semana: sin proyección ni racha", async () => {
-    mockBD();
-    const { body } = await json(await GET(req("granularidad=semanal")));
-    expect(body.periodo.clave).toBe("2026-11-09");
+  it("con un solo mes cargado: sin proyección ni racha", async () => {
+    mockBD({ cargas: [CARGAS[2]] });
+    const { body } = await json(await GET(req()));
+    expect(body.periodo.clave).toBe("202610");
     expect(body.periodos_cargados).toBe(1);
     expect(body.proyeccion.areas.every((a: { inasistencia: unknown }) => a.inasistencia === null)).toBe(true);
   });
@@ -178,15 +181,15 @@ describe("GET /api/inteligencia/alertas", () => {
     expect(mockQuery.mock.calls.some(([sql]) => plano(sql).includes("FROM v_citas_area"))).toBe(false);
   });
 
-  it("guarda el resultado 5 minutos por granularidad y lo reutiliza", async () => {
-    await GET(req("granularidad=semanal"));
-    expect(mockSetCache).toHaveBeenCalledWith("inteligencia:alertas:semanal", expect.objectContaining({ alertas: expect.any(Array) }), 300_000);
+  it("guarda el resultado 5 minutos y lo reutiliza", async () => {
+    await GET(req());
+    expect(mockSetCache).toHaveBeenCalledWith("inteligencia:alertas:ultimo", expect.objectContaining({ alertas: expect.any(Array) }), 300_000);
     const guardado = mockSetCache.mock.calls[0][1];
     jest.clearAllMocks();
     mockRequirePermiso.mockResolvedValue({ error: null, user: ADMIN_USER });
     mockGetCached.mockReturnValue(guardado);
-    const { body } = await json(await GET(req("granularidad=semanal")));
-    expect(body.periodo.clave).toBe("2026-11-09");
+    const { body } = await json(await GET(req()));
+    expect(body.periodo.clave).toBe("202610");
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
@@ -213,7 +216,7 @@ describe("GET /api/inteligencia/alertas/conteo", () => {
     const { status, body } = await json(await GET_CONTEO());
     expect(mockRequirePermiso).toHaveBeenCalledWith({ secciones: ["inteligencia"], nivel: "ver" });
     expect(status).toBe(200);
-    expect(body).toEqual({ total: 1, granularidad: "mensual", periodo: "202610" });
+    expect(body).toEqual({ total: 1, periodo: "202610" });
   });
 
   it("con alertas pero sin prioridades el total es 0", async () => {

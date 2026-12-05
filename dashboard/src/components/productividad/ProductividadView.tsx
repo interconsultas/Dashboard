@@ -17,7 +17,7 @@ import {
   soloServicio,
   type FiltrosProductividad,
 } from "@/lib/productividad/filtros";
-import type { Granularidad } from "@/lib/productividad/periodos";
+import { etiquetaConCorte } from "@/lib/productividad/periodos";
 import { sinAnio } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Spinner } from "@/components/ui/Spinner";
@@ -100,7 +100,6 @@ export default function ProductividadView() {
   }
 
   const servicios = data?.opciones.servicios ?? [];
-  const onGranularidad = (granularidad: Granularidad) => navegar({ ...filtros, granularidad, periodo: null });
   const onPeriodo = (periodo: string) => navegar({ ...filtros, periodo });
   // Casillas: combinan valores
   const onAreas = (areas: string[]) => navegar(aplicarAreas(filtros, areas, servicios));
@@ -109,7 +108,7 @@ export default function ProductividadView() {
   // Clic en un gráfico: reemplaza la selección por ese valor
   const onArea = (area: string | null) => navegar(soloArea(filtros, area, servicios));
   const onServicio = (codigo: string | null) => navegar(soloServicio(filtros, codigo, servicios));
-  const onLimpiar = () => navegar({ ...FILTROS_VACIOS, granularidad: filtros.granularidad });
+  const onLimpiar = () => navegar(FILTROS_VACIOS);
   const onCelda = (area: string, periodo: string) => navegar({ ...soloArea(filtros, area, servicios), periodo });
   const abrirFicha = (documento: string) => router.push(`${pathname}?${queryConFicha(filtros, documento)}`, { scroll: false });
   const cerrarFicha = () => navegar(filtros);
@@ -150,7 +149,7 @@ export default function ProductividadView() {
     );
   }
 
-  const listaPeriodos = data.periodos[data.granularidad];
+  const listaPeriodos = data.periodos;
   const periodoSel = listaPeriodos.find((p) => p.clave === data.periodo) ?? null;
   const anteriorSel = listaPeriodos.find((p) => p.clave === data.kpis.periodo_anterior);
   const etiquetaAnterior = anteriorSel ? sinAnio(anteriorSel.etiqueta) : null;
@@ -165,7 +164,6 @@ export default function ProductividadView() {
         periodo={data.periodo}
         periodos={data.periodos}
         opciones={data.opciones}
-        onGranularidad={onGranularidad}
         onPeriodo={onPeriodo}
         onAreas={onAreas}
         onServicios={onServicios}
@@ -177,9 +175,7 @@ export default function ProductividadView() {
       {sinCargas ? (
         <EstadoVacio
           titulo="Aún no hay informes de citas cargados"
-          descripcion={`El tablero se alimenta del informe detallado por profesional de Agenda Web${
-            data.granularidad === "semanal" ? " (cargas semanales)" : ""
-          }.`}
+          descripcion="El tablero se alimenta del informe detallado por profesional de Agenda Web."
           accion={
             veCitas && (
               <Link href={RUTA_CITAS} className={clasesBoton({ variante: "secundario" })}>
@@ -237,7 +233,7 @@ export default function ProductividadView() {
             matriz={data.matriz}
             colores={data.opciones.colores_area}
             areasSel={filtros.areas}
-            etiquetaPeriodo={periodoSel?.etiqueta_larga ?? ""}
+            etiquetaPeriodo={periodoSel ? etiquetaConCorte(periodoSel) : ""}
             periodo={periodoSel?.etiqueta}
             onServicio={onServicio}
           />

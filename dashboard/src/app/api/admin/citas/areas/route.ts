@@ -19,8 +19,8 @@ async function nombresDeAreas(): Promise<string[]> {
 }
 
 /**
- * Catálogo de servicios con su área. Las asignadas son las de la carga
- * mensual del último mes cargado, para orientar qué servicios pesan más.
+ * Catálogo de servicios con su área. Las asignadas son las de la carga del
+ * último mes cargado, para orientar qué servicios pesan más.
  */
 export async function GET() {
   const { error } = await requirePermiso(PERMISOS_API["/api/admin/citas/areas"].GET);
@@ -29,8 +29,7 @@ export async function GET() {
   const [areas, ultimo] = await Promise.all([
     nombresDeAreas(),
     query<{ periodo: number | null }>(
-      `SELECT MAX(periodo) AS periodo FROM citas_profesional_servicio
-       WHERE granularidad = 'mensual'`
+      `SELECT MAX(periodo) AS periodo FROM citas_profesional_servicio`
     ),
   ]);
   const periodo = ultimo[0]?.periodo == null ? null : Number(ultimo[0].periodo);
@@ -42,7 +41,7 @@ export async function GET() {
      FROM servicios_citas s
      LEFT JOIN citas_profesional_servicio c
             ON c.codigo_servicio = s.codigo_servicio
-           AND c.granularidad = 'mensual' AND c.periodo = $1
+           AND c.periodo = $1
      GROUP BY s.codigo_servicio
      ORDER BY s.nombre_servicio, s.codigo_servicio`,
     [periodo]

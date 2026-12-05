@@ -38,7 +38,7 @@ jest.mock("@/components/productividad/FichaProfesional", () => ({
 
 import ProductividadView from "@/components/productividad/ProductividadView";
 import { RolProvider } from "@/components/layout/RolContext";
-import { RESPUESTA, met } from "@/test-utils/productividad-fixtures";
+import { RESPUESTA, RESPUESTA_PARCIAL, met } from "@/test-utils/productividad-fixtures";
 import { indicadores } from "@/lib/productividad/metricas";
 
 function swr(estado: { data?: unknown; error?: unknown; isLoading?: boolean }) {
@@ -124,12 +124,23 @@ describe("ProductividadView", () => {
     expect(Object.fromEntries(ultimaUrl())).toEqual({ servicio: "11", area: "Medicina general" });
   });
 
-  it("cambiar de granularidad descarta el periodo elegido", () => {
-    mockParams = new URLSearchParams("periodo=202609&area=Salud%20oral");
-    swr({ data: { ...RESPUESTA, periodos: { ...RESPUESTA.periodos, semanal: [{ clave: "2026-10-05", etiqueta: "5–11 oct", etiqueta_larga: "5–11 oct 2026", fecha_inicial: "2026-10-05", fecha_final: "2026-10-11" }] } } });
+  it("un enlace viejo con granularidad=semanal cae a la vista mensual sin pedirla a la API", () => {
+    mockParams = new URLSearchParams("granularidad=semanal&area=Salud%20oral");
     render(<ProductividadView />);
-    fireEvent.click(screen.getByRole("button", { name: "Semanal" }));
-    expect(Object.fromEntries(ultimaUrl())).toEqual({ granularidad: "semanal", area: "Salud oral" });
+    expect(mockUseSWR.mock.calls[0][0]).toBe("/api/productividad?area=Salud+oral");
+    expect(screen.queryByRole("button", { name: "Semanal" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Mes")).toBeInTheDocument();
+  });
+
+  it("un mes en curso se marca junto al periodo; con el mes completo la marca desaparece", () => {
+    swr({ data: RESPUESTA_PARCIAL });
+    const { unmount } = render(<ProductividadView />);
+    expect(screen.getAllByText(/Octubre 2026 · acumulado al 12 oct/).length).toBeGreaterThan(0);
+    unmount();
+
+    swr({ data: RESPUESTA });
+    render(<ProductividadView />);
+    expect(screen.queryByText(/acumulado al/)).not.toBeInTheDocument();
   });
 
   it("Limpiar filtros vuelve a la URL base", () => {
@@ -148,7 +159,7 @@ describe("ProductividadView", () => {
   });
 
   it("sin cargas no ofrece Exportar", () => {
-    swr({ data: { ...RESPUESTA, periodo: null, periodos: { mensual: [], semanal: [] }, kpis: { actual: null, anterior: null, periodo_anterior: null, serie: [] } } });
+    swr({ data: { ...RESPUESTA, periodo: null, periodos: [], kpis: { actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] } } });
     render(<ProductividadView />);
     expect(screen.queryByRole("button", { name: /Exportar/ })).not.toBeInTheDocument();
   });
@@ -166,7 +177,7 @@ describe("ProductividadView", () => {
   });
 
   it("sin cargas muestra el estado vacío", () => {
-    swr({ data: { ...RESPUESTA, periodo: null, periodos: { mensual: [], semanal: [] }, kpis: { actual: null, anterior: null, periodo_anterior: null, serie: [] } } });
+    swr({ data: { ...RESPUESTA, periodo: null, periodos: [], kpis: { actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] } } });
     render(<ProductividadView />);
     expect(screen.getByText(/Aún no hay informes de citas cargados/)).toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
@@ -176,7 +187,7 @@ describe("ProductividadView", () => {
     ["admin", true],
     ["direccion_medica", false],
   ] as const)("sin cargas, el enlace «Ir a Citas» respeta el rol (%s → %s)", (rol, visible) => {
-    swr({ data: { ...RESPUESTA, periodo: null, periodos: { mensual: [], semanal: [] }, kpis: { actual: null, anterior: null, periodo_anterior: null, serie: [] } } });
+    swr({ data: { ...RESPUESTA, periodo: null, periodos: [], kpis: { actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] } } });
     render(
       <RolProvider rol={rol}>
         <ProductividadView />

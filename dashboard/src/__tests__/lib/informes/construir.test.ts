@@ -1,7 +1,7 @@
 import { informeFicha, informeMensual, informeVista, listaFiltro, nombreArchivo } from "@/lib/informes/construir";
 import type { TablaInforme } from "@/lib/informes/modelo";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
-import { ALERTAS, FICHA, PRODUCTIVIDAD } from "@/test-utils/informes";
+import { ALERTAS, FICHA, PRODUCTIVIDAD, PRODUCTIVIDAD_PARCIAL } from "@/test-utils/informes";
 
 // 18 nov 2026, 15:32 UTC = 10:32 en Bogotá
 const GENERADO = new Date(Date.UTC(2026, 10, 18, 15, 32));
@@ -33,7 +33,6 @@ describe("informeVista", () => {
     expect(m.hoja_resumen).toBe("Resumen");
     expect(m.generado).toBe("18/11/2026, 10:32");
     expect(m.filtros).toEqual([
-      { etiqueta: "Granularidad", valor: "Mensual" },
       { etiqueta: "Periodo", valor: "Octubre 2026" },
       { etiqueta: "Área", valor: "Todas" },
       { etiqueta: "Servicio", valor: "Todos" },
@@ -47,7 +46,7 @@ describe("informeVista", () => {
       { ...FILTROS_VACIOS, areas: ["Salud oral"], servicios: ["22"], profesionales: ["1053"] },
       GENERADO
     );
-    expect(filtrada.filtros.slice(2)).toEqual([
+    expect(filtrada.filtros.slice(1)).toEqual([
       { etiqueta: "Área", valor: "Salud oral" },
       { etiqueta: "Servicio", valor: "HIGIENE (22)" },
       { etiqueta: "Profesional", valor: "PROFESIONAL A (CC 1053)" },
@@ -65,7 +64,7 @@ describe("informeVista", () => {
       { ...FILTROS_VACIOS, areas: ["Salud oral", "Medicina general"], servicios: ["22", "11"] },
       GENERADO
     );
-    expect(filtrada.filtros.slice(2, 4)).toEqual([
+    expect(filtrada.filtros.slice(1, 3)).toEqual([
       { etiqueta: "Área", valor: "Salud oral, Medicina general" },
       { etiqueta: "Servicio", valor: "HIGIENE (22), CONSULTA (11)" },
     ]);
@@ -136,7 +135,7 @@ describe("informeVista", () => {
 
   it("sin cargas no falla: sin periodo ni indicadores", () => {
     const vacia = informeVista(
-      { ...PRODUCTIVIDAD, periodo: null, kpis: { actual: null, anterior: null, periodo_anterior: null, serie: [] } },
+      { ...PRODUCTIVIDAD, periodo: null, kpis: { actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] } },
       FILTROS_VACIOS,
       GENERADO
     );
@@ -231,5 +230,37 @@ describe("informeFicha", () => {
   it("trae las hojas de servicios y tendencia", () => {
     expect(m.tablas.map((t) => t.titulo)).toEqual(["Servicios", "Tendencia"]);
     expect(tabla(m.tablas, "servicios").filas[0]).toMatchObject({ codigo: "22", servicio: "HIGIENE", asignadas: 300 });
+  });
+});
+
+describe("informes de un mes en curso", () => {
+  it("vista y mensual: el periodo lleva la marca de corte; el archivo no", () => {
+    for (const m of [
+      informeVista(PRODUCTIVIDAD_PARCIAL, FILTROS_VACIOS, GENERADO),
+      informeMensual(PRODUCTIVIDAD_PARCIAL, ALERTAS, GENERADO),
+    ]) {
+      expect(m.periodo).toBe("Octubre 2026 · acumulado al 12 oct");
+      expect(m.filtros).toContainEqual({ etiqueta: "Periodo", valor: "Octubre 2026 · acumulado al 12 oct" });
+      expect(m.periodo_anterior).toBe("Septiembre 2026");
+      expect(m.archivo).toMatch(/_Octubre_2026$/);
+    }
+  });
+
+  it("los conteos no se comparan con el mes anterior; los porcentajes sí", () => {
+    const m = informeVista(PRODUCTIVIDAD_PARCIAL, FILTROS_VACIOS, GENERADO);
+    expect(m.kpis.find((k) => k.clave === "ofertadas")).toMatchObject({ anterior: null, variacion: null });
+    expect(m.kpis.find((k) => k.clave === "perdidas")).toMatchObject({ anterior: null, variacion: null });
+    expect(m.kpis.find((k) => k.clave === "pct_inasistencia")).toMatchObject({ anterior: 0.1, variacion: "puntos" });
+  });
+
+  it("ficha: el periodo lleva la marca de corte", () => {
+    const m = informeFicha({ ...FICHA, corte: "acumulado al 12 oct" }, GENERADO);
+    expect(m.periodo).toBe("Octubre 2026 · acumulado al 12 oct");
+    expect(m.filtros).toEqual([{ etiqueta: "Periodo", valor: "Octubre 2026 · acumulado al 12 oct" }]);
+    expect(m.archivo).toBe("Ficha_1053_Octubre_2026");
+  });
+
+  it("ficha de un mes completo: sin marca y sin fila de granularidad", () => {
+    expect(informeFicha(FICHA, GENERADO).filtros).toEqual([{ etiqueta: "Periodo", valor: "Octubre 2026" }]);
   });
 });

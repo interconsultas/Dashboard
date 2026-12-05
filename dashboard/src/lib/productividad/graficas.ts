@@ -89,7 +89,8 @@ export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | nu
       trigger: "axis",
       formatter: (p: any) => {
         const d = serie[p[0].dataIndex];
-        return `<b>${d.etiqueta}</b><br>% inasistencia: <b>${fmtPct(d.pct_inasistencia)}</b><br>${fmtNumero(d.inasistidas)} inasistidas de ${fmtNumero(d.asignadas)} asignadas`;
+        const nota = d.parcial ? "<br><i>Mes en curso: datos parciales</i>" : "";
+        return `<b>${d.etiqueta}</b><br>% inasistencia: <b>${fmtPct(d.pct_inasistencia)}</b><br>${fmtNumero(d.inasistidas)} inasistidas de ${fmtNumero(d.asignadas)} asignadas${nota}`;
       },
     },
     xAxis: {
@@ -106,7 +107,16 @@ export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | nu
     series: [
       {
         type: "line",
-        data: serie.map((p) => enPuntos(p.pct_inasistencia)),
+        // El mes en curso (carga parcial) va con un punto hueco
+        data: serie.map((p) =>
+          p.parcial
+            ? {
+                value: enPuntos(p.pct_inasistencia),
+                symbol: "emptyCircle",
+                itemStyle: { color: COLORES.superficie, borderColor: AZUL_SERIE, borderWidth: 2 },
+              }
+            : enPuntos(p.pct_inasistencia)
+        ),
         symbol: "circle",
         symbolSize: (_v: unknown, p: any) => (p.dataIndex === idx ? 10 : 7),
         lineStyle: { width: 2, color: AZUL_SERIE },

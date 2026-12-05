@@ -19,7 +19,7 @@ const mes = (periodo: number): RangoCarga => {
   const m = periodo % 100;
   const fin = new Date(Date.UTC(anio, m, 0)).getUTCDate();
   const mm = String(m).padStart(2, "0");
-  return { granularidad: "mensual", periodo, fecha_inicial: `${anio}-${mm}-01`, fecha_final: `${anio}-${mm}-${fin}` };
+  return { periodo, fecha_inicial: `${anio}-${mm}-01`, fecha_final: `${anio}-${mm}-${fin}` };
 };
 
 const CARGAS = [202607, 202608, 202609, 202610].map(mes);
@@ -58,7 +58,6 @@ function fila(
 
 function entrada(extra: Partial<EntradaAlertas> = {}): EntradaAlertas {
   return {
-    granularidad: "mensual",
     cargas: CARGAS,
     areas: ["Medicina general", "Psicosocial"],
     servicios: [],
@@ -85,12 +84,10 @@ describe("formatos del mensaje", () => {
     expect(listaNatural(["a", "b", "c"])).toBe("a, b y c");
   });
 
-  it("frasePeriodos en meses y semanas", () => {
-    expect(frasePeriodos(1, "mensual")).toBe("en el último mes");
-    expect(frasePeriodos(2, "mensual")).toBe("en los dos últimos meses");
-    expect(frasePeriodos(6, "mensual")).toBe("en los seis últimos meses");
-    expect(frasePeriodos(1, "semanal")).toBe("en la última semana");
-    expect(frasePeriodos(3, "semanal")).toBe("en las tres últimas semanas");
+  it("frasePeriodos en meses", () => {
+    expect(frasePeriodos(1)).toBe("en el último mes");
+    expect(frasePeriodos(2)).toBe("en los dos últimos meses");
+    expect(frasePeriodos(6)).toBe("en los seis últimos meses");
   });
 });
 
@@ -312,19 +309,5 @@ describe("orden y conteo", () => {
     expect(r.siguiente).toBeNull();
     expect(r.alertas).toEqual([]);
     expect(r.proyeccion.areas.every((a) => a.inasistencia === null)).toBe(true);
-  });
-
-  it("semanal: frases en semanas y siguiente semana", () => {
-    const semanas: RangoCarga[] = [
-      { granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-02", fecha_final: "2026-11-08" },
-      { granularidad: "semanal", periodo: 202611, fecha_inicial: "2026-11-09", fecha_final: "2026-11-15" },
-    ];
-    const f = (fecha: string): FilaServicioPeriodo => ({ ...fila(202611, "Psicosocial", "890", 100, 0.4), fecha_inicial: fecha });
-    const r = evaluarAlertas(entrada({ granularidad: "semanal", cargas: semanas, servicios: [f("2026-11-02"), f("2026-11-09")] }));
-    expect(r.siguiente).toMatchObject({ clave: "2026-11-16", etiqueta_larga: "16–22 nov 2026" });
-    expect(deRegla(r.alertas, "inasistencia_servicio")[0].mensaje).toContain("en las dos últimas semanas");
-    expect(deRegla(r.alertas, "inasistencia_servicio")[0].enlace).toBe(
-      "/dashboard/productividad?granularidad=semanal&periodo=2026-11-09&area=Psicosocial&servicio=890"
-    );
   });
 });

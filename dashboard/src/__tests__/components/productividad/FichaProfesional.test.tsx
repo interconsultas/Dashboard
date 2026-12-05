@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import type { PropsGrafico } from "@/components/productividad/Grafico";
 
@@ -50,9 +50,9 @@ const FICHA: RespuestaFichaProfesional = {
   meta_inasistencia: 0.1,
   nombre: "PROFESIONAL UNO",
   area_principal: "Medicina general",
-  granularidad: "mensual",
   periodo: "202610",
   etiqueta_periodo: "Octubre 2026",
+  corte: null,
   actual,
   institucion: { pct_inasistencia: 0.171 },
   percentil: 35,
@@ -145,6 +145,14 @@ describe("FichaProfesional", () => {
     expect(screen.queryByText(/bloqueadas/)).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: /servicios/i })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /tendencia/i })).toBeInTheDocument();
+  });
+
+  it("el periodo lleva la marca de corte con un mes en curso; sin ella con el mes completo", () => {
+    renderizar();
+    expect(screen.getByText(/CC 1053/)).toHaveTextContent(/· Octubre 2026$/);
+    cleanup();
+    renderizar({ data: { ...FICHA, corte: "acumulado al 12 oct" } });
+    expect(screen.getByText(/CC 1053/)).toHaveTextContent("Octubre 2026 · acumulado al 12 oct");
   });
 
   it("percentil — cuando tiene menos de 50 asignadas", () => {

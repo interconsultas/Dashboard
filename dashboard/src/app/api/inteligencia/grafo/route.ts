@@ -6,7 +6,7 @@ import { getCached, setCache } from "@/lib/cache";
 import { getAtribucion, type Atribucion } from "@/lib/cumplimiento/config";
 import { PROGRAMA_TOTAL_MGI } from "@/lib/cumplimiento/categorias";
 import { SQL_CARGAS } from "@/lib/productividad/sql";
-import { cargasDe, periodoCarga, resolverCarga, type CargaBD } from "@/lib/productividad/construir";
+import { cargasOrdenadas, periodoCarga, resolverCarga, type CargaBD } from "@/lib/productividad/construir";
 import { validarParametrosGrafo } from "@/lib/inteligencia/parametros";
 import {
   SQL_AREAS,
@@ -49,18 +49,18 @@ async function obtenerGrafo(carga: CargaBD | null, atribucion: Atribucion): Prom
     return construirGrafo({ areas, atiende: [], medicos: [], mapeo: [], metas: [], ordenes: [], regionales: [] });
   }
 
-  const clave = `inteligencia:grafo:${atribucion}:${carga.granularidad}:${carga.fecha_inicial}:${carga.fecha_final}`;
+  // La fecha de corte va en la clave: recargar el mes en curso cambia sus cifras
+  const clave = `inteligencia:grafo:${atribucion}:${carga.periodo}:${carga.fecha_final}`;
   const cached = getCached<Grafo>(clave);
   if (cached) return cached;
 
-  const rango = [carga.granularidad, carga.fecha_inicial, carga.fecha_final];
   const [areasR, atiendeR, medicosR, mapeoR, metasR, ordenesR, regionalesR] = await Promise.all([
     query<{ nombre: string }>(SQL_AREAS),
-    query<FilaAtiende>(SQL_ATIENDE, rango),
+    query<FilaAtiende>(SQL_ATIENDE, [carga.periodo]),
     query<FilaMedico>(SQL_MEDICOS),
     query<FilaMapeo>(SQL_MAPEO),
     query<FilaMeta>(SQL_METAS, [Math.floor(carga.periodo / 100), PROGRAMA_TOTAL_MGI]),
-    query<FilaOrdenes>(sqlOrdenes(atribucion), [carga.periodo, ...rango]),
+    query<FilaOrdenes>(sqlOrdenes(atribucion), [carga.periodo]),
     query<FilaRegional>(SQL_REGIONALES, [carga.periodo]),
   ]);
 
@@ -99,17 +99,13 @@ export async function GET(request: Request) {
 
   try {
     const cargas = (await query<CargaBD>(SQL_CARGAS)).map((c) => ({ ...c, periodo: Number(c.periodo) }));
-    const carga = resolverCarga(cargas, p.granularidad, p.periodo);
+    const carga = resolverCarga(cargas, p.periodo);
     const atribucion = getAtribucion();
     const grafo = await obtenerGrafo(carga, atribucion);
 
     const contexto: ContextoGrafo = {
-      granularidad: p.granularidad,
       periodo: carga ? periodoCarga(carga) : null,
-      periodos: {
-        mensual: cargasDe(cargas, "mensual").map(periodoCarga),
-        semanal: cargasDe(cargas, "semanal").map(periodoCarga),
-      },
+      periodos: cargasOrdenadas(cargas).map(periodoCarga),
       periodo_autorizaciones: carga ? carga.periodo : null,
       atribucion,
     };

@@ -16,17 +16,16 @@ import {
 const sp = (s: string) => new URLSearchParams(s);
 
 describe("leerFiltros (cliente, tolerante)", () => {
-  it("sin parámetros: mensual y sin filtros (listas vacías = todos)", () => {
+  it("sin parámetros: periodo por defecto y sin filtros (listas vacías = todos)", () => {
     expect(leerFiltros(sp(""))).toEqual(FILTROS_VACIOS);
-    expect(FILTROS_VACIOS).toMatchObject({ granularidad: "mensual", areas: [], servicios: [], profesionales: [] });
+    expect(FILTROS_VACIOS).toEqual({ periodo: null, areas: [], servicios: [], profesionales: [] });
   });
 
   it("lee todos los filtros y recorta espacios", () => {
     expect(
-      leerFiltros(sp("granularidad=semanal&periodo=2026-10-05&area=Salud%20oral&servicio=%20171%20&profesional=123"))
+      leerFiltros(sp("periodo=202610&area=Salud%20oral&servicio=%20171%20&profesional=123"))
     ).toEqual({
-      granularidad: "semanal",
-      periodo: "2026-10-05",
+      periodo: "202610",
       areas: ["Salud oral"],
       servicios: ["171"],
       profesionales: ["123"],
@@ -40,8 +39,9 @@ describe("leerFiltros (cliente, tolerante)", () => {
     });
   });
 
-  it("una granularidad desconocida vuelve a mensual y los vacíos se ignoran", () => {
-    expect(leerFiltros(sp("granularidad=anual&area="))).toEqual(FILTROS_VACIOS);
+  it("ignora la granularidad de enlaces viejos y los vacíos", () => {
+    expect(leerFiltros(sp("granularidad=semanal&area="))).toEqual(FILTROS_VACIOS);
+    expect(leerFiltros(sp("granularidad=anual"))).toEqual(FILTROS_VACIOS);
   });
 });
 
@@ -56,8 +56,7 @@ describe("aQueryString", () => {
 
   it("es inverso de leerFiltros", () => {
     const f = {
-      granularidad: "semanal" as const,
-      periodo: "2026-10-05",
+      periodo: "202610",
       areas: ["Enfermería", "Salud oral"],
       servicios: ["11"],
       profesionales: ["99", "100"],
@@ -121,13 +120,22 @@ describe("coherencia área–servicio", () => {
 describe("validarParametros (API, estricto)", () => {
   const areas = ["Medicina general", "Salud oral"];
 
-  it("sin parámetros: mensual, periodo por defecto", () => {
+  it("sin parámetros: periodo por defecto", () => {
     expect(validarParametros(sp(""), areas)).toEqual({ filtros: FILTROS_VACIOS });
   });
 
+  it.each(["granularidad=semanal", "granularidad=anual", "granularidad=mensual&granularidad=semanal"])(
+    "ignora sin error la granularidad de enlaces viejos (%s)",
+    (qs) => {
+      expect(validarParametros(sp(`${qs}&periodo=202610`), areas)).toEqual({
+        filtros: { ...FILTROS_VACIOS, periodo: "202610" },
+      });
+    }
+  );
+
   it("acepta una combinación válida", () => {
     expect(validarParametros(sp("periodo=202610&area=Salud%20oral&servicio=152&profesional=1053"), areas)).toEqual({
-      filtros: { granularidad: "mensual", periodo: "202610", areas: ["Salud oral"], servicios: ["152"], profesionales: ["1053"] },
+      filtros: { periodo: "202610", areas: ["Salud oral"], servicios: ["152"], profesionales: ["1053"] },
     });
   });
 
@@ -138,7 +146,6 @@ describe("validarParametros (API, estricto)", () => {
     );
     expect(r).toEqual({
       filtros: {
-        granularidad: "mensual",
         periodo: null,
         areas: ["Salud oral", "Medicina general"],
         servicios: ["152", "11"],
@@ -148,11 +155,8 @@ describe("validarParametros (API, estricto)", () => {
   });
 
   it.each([
-    ["granularidad desconocida", "granularidad=anual"],
-    ["periodo mensual con formato de semana", "periodo=2026-10-01"],
-    ["periodo mensual con mes 13", "periodo=202613"],
-    ["periodo semanal con formato de mes", "granularidad=semanal&periodo=202610"],
-    ["periodo semanal con fecha imposible", "granularidad=semanal&periodo=2026-02-30"],
+    ["periodo con formato de fecha", "periodo=2026-10-01"],
+    ["periodo con mes 13", "periodo=202613"],
     ["área que no está en el catálogo", "area=Cardiolog%C3%ADa"],
     ["un área válida y otra que no", "area=Salud%20oral&area=Cardiolog%C3%ADa"],
     ["servicio con caracteres no válidos", "servicio=1%20OR%201%3D1"],
@@ -160,7 +164,6 @@ describe("validarParametros (API, estricto)", () => {
     ["profesional con letras", "profesional=12a4"],
     ["profesional demasiado largo", `profesional=${"1".repeat(16)}`],
     ["periodo repetido", "periodo=202610&periodo=202609"],
-    ["granularidad repetida", "granularidad=mensual&granularidad=semanal"],
     ["demasiados valores en un filtro", Array.from({ length: MAX_VALORES_FILTRO + 1 }, (_, i) => `servicio=${i}`).join("&")],
   ])("rechaza %s", (_caso, qs) => {
     const r = validarParametros(sp(qs), areas);

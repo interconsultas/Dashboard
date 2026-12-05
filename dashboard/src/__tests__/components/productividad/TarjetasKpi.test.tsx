@@ -11,7 +11,7 @@ jest.mock("@/components/productividad/Grafico", () => ({
 
 import { TarjetasKpi } from "@/components/productividad/TarjetasKpi";
 import { indicadores } from "@/lib/productividad/metricas";
-import { RESPUESTA, met } from "@/test-utils/productividad-fixtures";
+import { RESPUESTA, RESPUESTA_PARCIAL, met } from "@/test-utils/productividad-fixtures";
 
 function tile(nombre: string) {
   return screen.getByRole("group", { name: nombre });
@@ -86,6 +86,25 @@ describe("TarjetasKpi", () => {
   });
 });
 
+describe("TarjetasKpi — mes en curso", () => {
+  beforeEach(() => {
+    render(<TarjetasKpi kpis={RESPUESTA_PARCIAL.kpis} profesionales={RESPUESTA.profesionales} etiquetaAnterior="Sep" meta={0.1} />);
+  });
+
+  it.each(["Citas ofertadas", "Citas perdidas"])("%s: sin variación contra el mes anterior, con la nota de mes en curso", (nombre) => {
+    const t = tile(nombre);
+    expect(within(t).queryByText(/vs Sep/)).not.toBeInTheDocument();
+    expect(within(t).queryByText(/[▲▼]/)).not.toBeInTheDocument();
+    expect(within(t).getByText(/mes en curso/i)).toBeInTheDocument();
+  });
+
+  it.each(["Citas inasistidas", "Citas disponibles"])("%s: conserva la variación en puntos", (nombre) => {
+    const t = tile(nombre);
+    expect(within(t).getByText(/ pp$/)).toBeInTheDocument();
+    expect(within(t).getByText("vs Sep")).toBeInTheDocument();
+  });
+});
+
 describe("TarjetasKpi — top positivo", () => {
   const prof = (documento: string, asignadas: number, inasistidas: number) => ({
     documento,
@@ -130,7 +149,7 @@ describe("TarjetasKpi — casos borde", () => {
     const actual = indicadores(met(100, 100, 5, 0));
     render(
       <TarjetasKpi
-        kpis={{ actual, anterior: null, periodo_anterior: null, serie: [{ clave: "1", etiqueta: "Oct", ...actual }] }}
+        kpis={{ actual, anterior: null, periodo_anterior: null, parcial: false, serie: [{ clave: "1", etiqueta: "Oct", ...actual }] }}
         profesionales={{ con_agenda: 0, destacados: 0, lista: [] }}
         etiquetaAnterior={null}
         meta={0.1}

@@ -30,12 +30,15 @@ interface Delta {
   sentido: Sentido;
 }
 
+/** Variación de un conteo en un mes en curso: no se compara con un mes completo. */
+const MES_EN_CURSO = "mes en curso" as const;
+
 interface Tile {
   titulo: string;
   valor: string;
   icono: React.ReactNode;
   detalle?: React.ReactNode;
-  delta?: Delta | null;
+  delta?: Delta | typeof MES_EN_CURSO | null;
   serie?: { valores: (number | null)[]; fmt: (v: number) => string };
 }
 
@@ -135,11 +138,14 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
 
   if (!actual) return null;
 
+  // Con el mes en curso, los conteos (variación relativa) no se comparan con el
+  // mes anterior completo; los porcentajes (puntos) sí.
   const delta = (
     sel: (i: Indicadores) => number | null,
     tipo: Delta["tipo"],
     sentido: Sentido
-  ): Delta | null => {
+  ): Delta | typeof MES_EN_CURSO | null => {
+    if (kpis.parcial && tipo === "relativa") return MES_EN_CURSO;
     if (!anterior) return null;
     const valor = variacion(sel(actual), sel(anterior), tipo);
     return valor === null ? null : { valor, tipo, sentido };
@@ -207,7 +213,15 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
           valor={t.valor}
           icono={t.icono}
           detalle={t.detalle ?? null}
-          variacion={t.delta ? <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} /> : null}
+          variacion={
+            t.delta === MES_EN_CURSO ? (
+              <span title="El mes aún no está completo: su conteo no se compara con el mes anterior">
+                Sin comparar: mes en curso
+              </span>
+            ) : t.delta ? (
+              <TextoDelta delta={t.delta} etiquetaAnterior={etiquetaAnterior} />
+            ) : null
+          }
         >
           {t.serie ? (
             <Sparkline titulo={t.titulo} valores={t.serie.valores} etiquetas={etiquetas} fmt={t.serie.fmt} />

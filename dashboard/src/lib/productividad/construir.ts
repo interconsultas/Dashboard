@@ -22,7 +22,7 @@ import {
   type Indicadores,
   type Metricas,
 } from "./metricas";
-import { claveCarga, etiquetaCarga, etiquetaLargaCarga, type Granularidad, type RangoCarga } from "./periodos";
+import { claveCarga, esCargaParcial, etiquetaCarga, etiquetaCorte, etiquetaLargaCarga, type RangoCarga } from "./periodos";
 import { documentosDestacados } from "./profesionales";
 import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
 import type {
@@ -45,7 +45,7 @@ export function ventana<T>(lista: readonly T[], idx: number): T[] {
 
 export type CargaBD = RangoCarga;
 
-/** Una fila por carga × servicio (ya filtrada por granularidad y profesional). */
+/** Una fila por carga × servicio (ya filtrada por profesional). Cada mes tiene una sola carga. */
 export interface FilaServicioBD extends Metricas {
   fecha_inicial: string;
   codigo_servicio: string;
@@ -64,9 +64,9 @@ export interface FilaProfesionalBD extends Metricas {
 
 export interface EntradaProductividad {
   filtros: FiltrosProductividad;
-  /** Carga seleccionada (resolverCarga) o null si no hay cargas de la granularidad. */
+  /** Carga seleccionada (resolverCarga) o null si no hay cargas. */
   carga: CargaBD | null;
-  /** Todas las cargas, de ambas granularidades. */
+  /** Todas las cargas: una por mes. */
   cargas: CargaBD[];
   /** Áreas en el orden de presentación (areas_servicio.orden). */
   areas: string[];
@@ -81,19 +81,14 @@ export interface EntradaProductividad {
 
 /* ── Periodos ───────────────────────────────── */
 
-export function cargasDe(cargas: readonly CargaBD[], granularidad: Granularidad): CargaBD[] {
-  return cargas
-    .filter((c) => c.granularidad === granularidad)
-    .sort((a, b) => a.fecha_inicial.localeCompare(b.fecha_inicial));
+/** Las cargas en orden cronológico. */
+export function cargasOrdenadas(cargas: readonly CargaBD[]): CargaBD[] {
+  return [...cargas].sort((a, b) => a.fecha_inicial.localeCompare(b.fecha_inicial));
 }
 
 /** La carga pedida si existe; si no (o sin pedir ninguna), la más reciente. */
-export function resolverCarga(
-  cargas: readonly CargaBD[],
-  granularidad: Granularidad,
-  clave: string | null
-): CargaBD | null {
-  const lista = cargasDe(cargas, granularidad);
+export function resolverCarga(cargas: readonly CargaBD[], clave: string | null): CargaBD | null {
+  const lista = cargasOrdenadas(cargas);
   return lista.find((c) => claveCarga(c) === clave) ?? lista[lista.length - 1] ?? null;
 }
 
@@ -104,6 +99,8 @@ export function periodoCarga(c: CargaBD): PeriodoCarga {
     etiqueta_larga: etiquetaLargaCarga(c),
     fecha_inicial: c.fecha_inicial,
     fecha_final: c.fecha_final,
+    parcial: esCargaParcial(c),
+    corte: etiquetaCorte(c),
   };
 }
 
@@ -137,7 +134,12 @@ export function serie(
 ): PuntoSerie[] {
   return cargas.map((c) => {
     const delPeriodo = filas.filter((r) => r.fecha_inicial === c.fecha_inicial && coincide(r, f, { area: true, servicio: true }));
-    return { clave: claveCarga(c), etiqueta: etiquetaCarga(c), ...indicadores(sumarMetricas(delPeriodo)) };
+    return {
+      clave: claveCarga(c),
+      etiqueta: etiquetaCarga(c),
+      parcial: esCargaParcial(c),
+      ...indicadores(sumarMetricas(delPeriodo)),
+    };
   });
 }
 
@@ -226,15 +228,12 @@ function opcionesProfesionales(filas: readonly FilaProfesionalBD[]) {
 
 export function construirProductividad(e: EntradaProductividad): RespuestaProductividad {
   const { filtros: f, carga, areas, servicios } = e;
-  const mensuales = cargasDe(e.cargas, "mensual");
-  const semanales = cargasDe(e.cargas, "semanal");
-  const cargas = f.granularidad === "mensual" ? mensuales : semanales;
+  const cargas = cargasOrdenadas(e.cargas);
 
   const meta = e.metaInasistencia ?? META_INASISTENCIA_POR_DEFECTO;
   const base = {
-    granularidad: f.granularidad,
     meta_inasistencia: meta,
-    periodos: { mensual: mensuales.map(periodoCarga), semanal: semanales.map(periodoCarga) },
+    periodos: cargas.map(periodoCarga),
   };
   const opcionesBase = { areas: [...areas], colores_area: { ...(e.colores ?? {}) }, servicios: [...servicios] };
 
@@ -243,7 +242,7 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
       ...base,
       periodo: null,
       opciones: { ...opcionesBase, profesionales: [] },
-      kpis: { actual: null, anterior: null, periodo_anterior: null, serie: [] },
+      kpis: { actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] },
       tendencia: [],
       embudo: null,
       mapa_calor: { areas: [...areas], periodos: [], celdas: [] },
@@ -263,7 +262,7 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
   const matrizAreas = nodosArea(areas, filtradas, () => true);
 
   const lista = resumenProfesionales(e.profesionales, f);
-  const sinClave = ({ clave: _c, etiqueta: _e, ...resto }: PuntoSerie): Indicadores => resto;
+  const sinClave = ({ clave: _c, etiqueta: _e, parcial: _p, ...resto }: PuntoSerie): Indicadores => resto;
 
   return {
     ...base,
@@ -273,6 +272,7 @@ export function construirProductividad(e: EntradaProductividad): RespuestaProduc
       actual: sinClave(actual),
       anterior: anterior ? sinClave(anterior) : null,
       periodo_anterior: anterior ? anterior.clave : null,
+      parcial: esCargaParcial(carga),
       serie: ventana(tendencia, idx),
     },
     tendencia: ventana(tendencia, idx),

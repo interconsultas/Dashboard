@@ -22,7 +22,7 @@ function fila(
 }
 
 function detalle(filas: FilaServicioDb[], periodos = [202610], periodo = 202610): DetalleCitas {
-  return { periodo, periodos, ...agruparDetalle(filas) };
+  return { periodo, periodos, carga: null, ...agruparDetalle(filas) };
 }
 
 const DETALLE = detalle([
@@ -35,6 +35,45 @@ function filasCuerpo() {
   const [, cuerpo] = screen.getAllByRole("rowgroup");
   return within(cuerpo).getAllByRole("row");
 }
+
+describe("TablaCitasPeriodo — carga del mes", () => {
+  const carga = {
+    fecha_inicial: "2026-12-01",
+    fecha_final: "2026-12-12",
+    archivo_fuente: "INFORME DETALLADO.xls",
+    cargado_en: "2026-12-12T15:30:00.000Z",
+    dias_cubiertos: 12,
+    dias_mes: 31,
+  };
+
+  it("muestra el rango cargado, la cobertura, el archivo y la fecha de carga", () => {
+    render(<TablaCitasPeriodo detalle={{ ...DETALLE, periodo: 202612, carga }} onIrAPeriodo={jest.fn()} />);
+
+    const resumen = screen.getByRole("region", { name: "Carga del mes" });
+    expect(resumen).toHaveTextContent("Del 01/12/2026 al 12/12/2026");
+    expect(resumen).toHaveTextContent("12 de 31 días");
+    expect(resumen).toHaveTextContent("Mes en curso");
+    expect(resumen).toHaveTextContent("INFORME DETALLADO.xls");
+    expect(resumen).toHaveTextContent("12/12/2026, 10:30");
+  });
+
+  it("con el mes completo no lo marca en curso", () => {
+    render(
+      <TablaCitasPeriodo
+        detalle={{ ...DETALLE, carga: { ...carga, fecha_final: "2026-12-31", dias_cubiertos: 31, archivo_fuente: null } }}
+        onIrAPeriodo={jest.fn()}
+      />
+    );
+    const resumen = screen.getByRole("region", { name: "Carga del mes" });
+    expect(resumen).toHaveTextContent("31 de 31 días");
+    expect(resumen).not.toHaveTextContent("Mes en curso");
+  });
+
+  it("sin carga no muestra el resumen", () => {
+    render(<TablaCitasPeriodo detalle={DETALLE} onIrAPeriodo={jest.fn()} />);
+    expect(screen.queryByRole("region", { name: "Carga del mes" })).not.toBeInTheDocument();
+  });
+});
 
 describe("TablaCitasPeriodo", () => {
   it("muestra una fila por profesional con cédula, servicios y métricas en formato es-CO", () => {

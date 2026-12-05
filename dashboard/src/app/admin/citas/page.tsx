@@ -165,7 +165,7 @@ export default function CitasPage() {
             Cargar informe de citas
           </h2>
           <p className="text-sm text-tinta-3 mt-0.5">
-            Suba el informe de citas detallado por profesional de Agenda Web (.xls). También se acepta el Excel con la columna de cédula y una columna por mes.
+            Suba el informe de citas detallado por profesional de Agenda Web (.xls): un informe por mes, desde el día 1 hasta la fecha de corte. Una carga nueva del mismo mes reemplaza la anterior. También se acepta el Excel con la columna de cédula y una columna por mes.
           </p>
         </div>
         {editable ? (

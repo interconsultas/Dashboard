@@ -1,5 +1,5 @@
 /**
- * Proyección del siguiente periodo (mes o semana) de una serie de la agenda.
+ * Proyección del siguiente periodo (mes) de una serie de la agenda.
  * Módulo puro: lo usan la API de alertas y sus pruebas.
  *
  * Método (transparente, se explica igual en la interfaz):
@@ -22,7 +22,7 @@
  *      (0,25 pp por periodo en porcentajes; 1 % del promedio en cantidades).
  *   Los porcentajes se recortan a [0, 1] y las cantidades a ≥ 0 (enteras).
  */
-import type { Granularidad, IdentidadCarga, RangoCarga } from "@/lib/productividad/periodos";
+import type { IdentidadCarga, RangoCarga } from "@/lib/productividad/periodos";
 
 export const VENTANA_PROYECCION = 6;
 export const MIN_PERIODOS_PROYECCION = 3;
@@ -118,13 +118,6 @@ export function proyectarCantidad(valores: readonly number[]): Proyeccion | null
 
 /* ── Periodos ───────────────────────────────── */
 
-const DIA_MS = 86_400_000;
-
-function aFecha(iso: string): Date {
-  const [a, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d));
-}
-
 function aIso(f: Date): string {
   return f.toISOString().slice(0, 10);
 }
@@ -133,23 +126,16 @@ function periodoDe(f: Date): number {
   return f.getUTCFullYear() * 100 + f.getUTCMonth() + 1;
 }
 
-/** Periodo siguiente al cargado: el mes siguiente o los 7 días que siguen a la semana. */
+/** Periodo siguiente al cargado: el mes siguiente completo (también desde un mes en curso). */
 export function siguienteCarga(c: RangoCarga): RangoCarga {
-  const granularidad: Granularidad = c.granularidad;
-  if (granularidad === "mensual") {
-    const anio = Math.floor(c.periodo / 100);
-    const mes = c.periodo % 100; // 1..12; el siguiente es índice `mes` en base 0
-    const inicio = new Date(Date.UTC(anio, mes, 1));
-    const fin = new Date(Date.UTC(anio, mes + 1, 0));
-    return { granularidad, periodo: periodoDe(inicio), fecha_inicial: aIso(inicio), fecha_final: aIso(fin) };
-  }
-  const inicio = new Date(aFecha(c.fecha_final).getTime() + DIA_MS);
-  const fin = new Date(inicio.getTime() + 6 * DIA_MS);
-  return { granularidad, periodo: periodoDe(inicio), fecha_inicial: aIso(inicio), fecha_final: aIso(fin) };
+  const anio = Math.floor(c.periodo / 100);
+  const mes = c.periodo % 100; // 1..12; el siguiente es índice `mes` en base 0
+  const inicio = new Date(Date.UTC(anio, mes, 1));
+  const fin = new Date(Date.UTC(anio, mes + 1, 0));
+  return { periodo: periodoDe(inicio), fecha_inicial: aIso(inicio), fecha_final: aIso(fin) };
 }
 
-/** Índice del periodo en su granularidad: dos periodos son consecutivos si difieren en 1. */
+/** Índice del mes: dos periodos son consecutivos si difieren en 1. */
 export function secuenciaCarga(c: IdentidadCarga): number {
-  if (c.granularidad === "mensual") return Math.floor(c.periodo / 100) * 12 + (c.periodo % 100) - 1;
-  return Math.floor(aFecha(c.fecha_inicial).getTime() / DIA_MS / 7);
+  return Math.floor(c.periodo / 100) * 12 + (c.periodo % 100) - 1;
 }
