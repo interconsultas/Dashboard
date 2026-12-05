@@ -77,6 +77,7 @@ export const FICHA: RespuestaFichaProfesional = {
   institucion: { pct_inasistencia: 0.15 },
   percentil: 80,
   pares: 25,
+  grupo_pares: { tipo: "servicio", nombre: "HIGIENE" },
   servicios: [{ codigo: "22", nombre: "HIGIENE", ...SO }],
   tendencia: [
     { clave: "202609", etiqueta: "Sep 2026", ...SEP },

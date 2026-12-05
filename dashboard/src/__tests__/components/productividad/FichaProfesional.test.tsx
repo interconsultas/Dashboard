@@ -57,6 +57,7 @@ const FICHA: RespuestaFichaProfesional = {
   institucion: { pct_inasistencia: 0.171 },
   percentil: 35,
   pares: 120,
+  grupo_pares: { tipo: "servicio", nombre: "GESTION EPS" },
   servicios: [{ codigo: "50103", nombre: "GESTION EPS", ...actual }],
   tendencia: [{ clave: "202610", etiqueta: "Oct 2026", ...actual }],
 };
@@ -137,6 +138,7 @@ describe("FichaProfesional", () => {
     expect(screen.getByText(/CC 1053/)).toBeInTheDocument();
     expect(screen.getByText(/Medicina general/)).toBeInTheDocument();
     expect(screen.getByText("P35")).toBeInTheDocument();
+    expect(screen.getByText("Mejor que el 35 % de 120 profesionales de GESTION EPS")).toBeInTheDocument();
     expect(screen.getByText("20,0 %")).toBeInTheDocument();
     // Citas perdidas en lugar de canceladas y bloqueadas
     expect(screen.getByText("Citas perdidas")).toBeInTheDocument();
@@ -153,6 +155,11 @@ describe("FichaProfesional", () => {
     cleanup();
     renderizar({ data: { ...FICHA, corte: "acumulado al 12 oct" } });
     expect(screen.getByText(/CC 1053/)).toHaveTextContent("Octubre 2026 · acumulado al 12 oct");
+  });
+
+  it("percentil — indica cuando compara contra el área", () => {
+    renderizar({ data: { ...FICHA, pares: 8, grupo_pares: { tipo: "area", nombre: "Laboratorio y tamizajes" } } });
+    expect(screen.getByText("Mejor que el 35 % de 8 profesionales del área Laboratorio y tamizajes")).toBeInTheDocument();
   });
 
   it("percentil — cuando tiene menos de 50 asignadas", () => {

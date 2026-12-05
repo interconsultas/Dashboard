@@ -223,6 +223,7 @@ describe("informeFicha", () => {
     expect(m.kpis.find((k) => k.clave === "institucion")).toMatchObject({ tipo: "porcentaje", valor: 0.15 });
     expect(m.kpis.find((k) => k.clave === "percentil")).toMatchObject({ tipo: "entero", valor: 80 });
     expect(m.kpis.find((k) => k.clave === "pares")).toMatchObject({ valor: 25 });
+    expect(m.notas).toEqual(["Percentil frente a 25 profesionales de HIGIENE."]);
     // Las canceladas no se informan: vuelven a la oferta como disponibles
     expect(m.kpis.find((k) => k.clave === "canceladas")).toBeUndefined();
   });

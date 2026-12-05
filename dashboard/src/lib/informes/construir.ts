@@ -6,6 +6,7 @@
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
 import type { Indicadores } from "@/lib/productividad/metricas";
 import { etiquetaConCorte } from "@/lib/productividad/periodos";
+import { descripcionPares } from "@/lib/productividad/presentacion";
 import type {
   NodoServicio,
   PeriodoCarga,
@@ -423,6 +424,9 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
       tablaTendencia(ficha.tendencia),
     ],
     series: [serieTendencia(ficha.tendencia)],
-    notas: ficha.percentil === null ? ["Sin percentil: el profesional tiene menos de 50 citas asignadas."] : [],
+    notas:
+      ficha.percentil === null
+        ? ["Sin percentil: el profesional tiene menos de 50 citas asignadas."]
+        : [`Percentil frente a ${descripcionPares(ficha.pares, ficha.grupo_pares)}.`],
   };
 }

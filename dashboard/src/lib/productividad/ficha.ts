@@ -3,8 +3,9 @@
  *
  * Totales, servicios, tendencia, institución y percentil respetan los
  * filtros de área y servicio del tablero, igual que el punto del
- * dispersograma desde el que se abre. El filtro de profesional no aplica:
- * la comparación es siempre contra todos sus pares.
+ * dispersograma desde el que se abre. El filtro de profesional no aplica.
+ * El percentil compara contra quienes comparten su servicio principal o, si
+ * son pocos, contra su área (ver grupoDePares).
  */
 import {
   cargasOrdenadas,
@@ -42,6 +43,9 @@ export interface EntradaFicha {
 
 const FILTRO_AREA_SERVICIO = { area: true, servicio: true };
 
+/** Mínimo de pares (≥ 50 asignadas) con el mismo servicio principal para compararlo contra ellos. */
+export const MIN_PARES_SERVICIO = 5;
+
 function soloMetricas(m: Metricas): Metricas {
   return sumarMetricas([m]);
 }
@@ -58,14 +62,45 @@ function serviciosDe(filas: readonly FilaServicioBD[]): NodoServicio[] {
   );
 }
 
+/**
+ * Totales de cada profesional y su servicio principal (el de más asignadas;
+ * a igualdad, el de menor código) con el área de ese servicio.
+ */
 function totalesPorDocumento(pares: readonly FilaProfesionalBD[]) {
-  const porDocumento = new Map<string, Metricas[]>();
+  const porDocumento = new Map<string, FilaProfesionalBD[]>();
   for (const r of pares) {
     const lista = porDocumento.get(r.documento) ?? [];
-    lista.push(soloMetricas(r));
+    lista.push(r);
     porDocumento.set(r.documento, lista);
   }
-  return Array.from(porDocumento.values(), (filas) => indicadores(sumarMetricas(filas)));
+  return Array.from(porDocumento, ([documento, filas]) => {
+    const principal = [...filas].sort((a, b) => b.asignadas - a.asignadas || a.codigo_servicio.localeCompare(b.codigo_servicio))[0];
+    return {
+      documento,
+      servicio: principal.codigo_servicio,
+      area: principal.area,
+      ...indicadores(sumarMetricas(filas.map(soloMetricas))),
+    };
+  });
+}
+
+type TotalesProfesional = ReturnType<typeof totalesPorDocumento>[number];
+
+const conPercentil = (t: TotalesProfesional) => t.asignadas >= MIN_ASIGNADAS_PERCENTIL;
+
+/**
+ * Pares contra los que se compara: quienes comparten su servicio principal si
+ * son al menos MIN_PARES_SERVICIO (con ≥ 50 asignadas, él incluido); si no,
+ * quienes tienen su servicio principal en la misma área.
+ */
+function grupoDePares(documento: string, totales: readonly TotalesProfesional[], nombreServicio: (codigo: string) => string) {
+  const propio = totales.find((t) => t.documento === documento);
+  if (!propio) return null;
+  const mismoServicio = totales.filter((t) => t.servicio === propio.servicio);
+  if (mismoServicio.filter(conPercentil).length >= MIN_PARES_SERVICIO) {
+    return { grupo: { tipo: "servicio" as const, nombre: nombreServicio(propio.servicio) }, miembros: mismoServicio };
+  }
+  return { grupo: { tipo: "area" as const, nombre: propio.area }, miembros: totales.filter((t) => t.area === propio.area) };
 }
 
 export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | null {
@@ -94,6 +129,7 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
       institucion: { pct_inasistencia: null },
       percentil: null,
       pares: 0,
+      grupo_pares: null,
       servicios: [],
     };
   }
@@ -103,7 +139,9 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
   const actual = delPeriodo.length > 0 ? indicadores(sumarMetricas(delPeriodo.map(soloMetricas))) : null;
 
   const paresFiltrados = e.pares.filter((r) => coincide(r, f, FILTRO_AREA_SERVICIO));
-  const totales = totalesPorDocumento(paresFiltrados);
+  const nombres = new Map(delPeriodo.map((r) => [r.codigo_servicio, r.nombre_servicio]));
+  const grupo = actual ? grupoDePares(e.documento, totalesPorDocumento(paresFiltrados), (c) => nombres.get(c) ?? c) : null;
+  const miembros = grupo?.miembros ?? [];
 
   return {
     ...identidad,
@@ -112,8 +150,9 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
     corte: etiquetaCorte(carga),
     actual,
     institucion: { pct_inasistencia: indicadores(sumarMetricas(paresFiltrados.map(soloMetricas))).pct_inasistencia },
-    percentil: actual ? percentilInasistencia(actual, totales) : null,
-    pares: totales.filter((t) => t.asignadas >= MIN_ASIGNADAS_PERCENTIL).length,
+    percentil: actual ? percentilInasistencia(actual, miembros) : null,
+    pares: miembros.filter(conPercentil).length,
+    grupo_pares: grupo?.grupo ?? null,
     servicios: serviciosDe(delPeriodo),
   };
 }

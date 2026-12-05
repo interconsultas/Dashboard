@@ -90,3 +90,11 @@ export function etiquetaServicio(s: { codigo: string; nombre: string }): string 
 export function sinAnio(etiqueta: string): string {
   return etiqueta.replace(/\s+\d{4}$/, "");
 }
+
+/** "15 profesionales de TOMA DE MUESTRAS" / "8 profesionales del área Laboratorio" / "120 pares". */
+export function descripcionPares(pares: number, grupo: { tipo: "servicio" | "area"; nombre: string } | null): string {
+  if (!grupo) return `${fmtNumero(pares)} pares`;
+  return grupo.tipo === "servicio"
+    ? `${fmtNumero(pares)} profesionales de ${grupo.nombre}`
+    : `${fmtNumero(pares)} profesionales del área ${grupo.nombre}`;
+}
