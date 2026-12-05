@@ -122,6 +122,11 @@ export interface RespuestaFichaProfesional {
   percentil: number | null;
   /** Profesionales con ≥ 50 asignadas contra los que se calcula el percentil. */
   pares: number;
+  /**
+   * Grupo de comparación: quienes comparten su servicio principal o, si son
+   * menos de 5, su área. null sin totales en el periodo.
+   */
+  grupo_pares: { tipo: "servicio" | "area"; nombre: string } | null;
   /** Servicios del periodo, de más a menos asignadas. */
   servicios: NodoServicio[];
   /** Hasta 12 periodos cargados que terminan en el seleccionado. */

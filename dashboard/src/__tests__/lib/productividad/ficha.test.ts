@@ -120,6 +120,37 @@ describe("construirFicha", () => {
     expect(f.percentil).toBeNull();
   });
 
+  describe("grupo de pares", () => {
+    // Profesionales cuyo servicio principal (más asignadas) es 11
+    const MISMO_SERVICIO = [par("6", "11", met(100, 30)), par("7", "11", met(80, 4))];
+
+    it("compara contra quienes tienen el mismo servicio principal si son al menos 5", () => {
+      const pares = [...PARES, ...MISMO_SERVICIO, par("8", "11", met(60, 0)), par("8", "152", met(200, 100))];
+      const f = construirFicha(entrada({ pares }))!;
+      // Servicio principal 11: 1 (20 %), 2 (5 %), 3 (40 %), 4 (50 %), 6 (30 %), 7 (5 %).
+      // 8 atiende 11 pero su principal es 152: no cuenta.
+      expect(f.grupo_pares).toEqual({ tipo: "servicio", nombre: "CONSULTA MEDICINA GENERAL" });
+      expect(f.pares).toBe(6);
+      expect(f.percentil).toBe(50); // 3, 4 y 6 tienen más inasistencia
+    });
+
+    it("con menos de 5 pares en su servicio principal compara contra el área de ese servicio", () => {
+      const f = construirFicha(entrada())!;
+      expect(f.grupo_pares).toEqual({ tipo: "area", nombre: MG });
+      expect(f.pares).toBe(4);
+    });
+
+    it("el servicio principal se toma con los filtros del tablero", () => {
+      const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, areas: [SO] } }))!;
+      expect(f.grupo_pares).toEqual({ tipo: "area", nombre: SO });
+    });
+
+    it("sin totales en el periodo no hay grupo", () => {
+      const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, servicios: ["12"] } }))!;
+      expect(f.grupo_pares).toBeNull();
+    });
+  });
+
   it("el filtro de profesional del tablero no afecta la comparación", () => {
     const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, profesionales: ["1"] } }))!;
     expect(f.pares).toBe(4);

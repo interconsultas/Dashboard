@@ -7,7 +7,7 @@ import { fetcher } from "@/lib/fetcher";
 import { aQueryString, type FiltrosProductividad } from "@/lib/productividad/filtros";
 import { opcionesServiciosFicha, opcionesTendenciaFicha } from "@/lib/productividad/graficas";
 import { etiquetaConCorte } from "@/lib/productividad/periodos";
-import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
+import { descripcionPares, fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import type { RespuestaFichaProfesional } from "@/lib/productividad/tipos";
 import { urlInforme } from "@/lib/informes/descarga";
 import { Boton } from "@/components/ui/Boton";
@@ -159,7 +159,7 @@ export function FichaProfesional({ documento, filtros, onCerrar }: Props) {
                 detalle={
                   data.percentil === null
                     ? "Menos de 50 citas asignadas"
-                    : `Mejor que el ${data.percentil} % de ${fmtNumero(data.pares)} pares`
+                    : `Mejor que el ${data.percentil} % de ${descripcionPares(data.pares, data.grupo_pares)}`
                 }
               />
               <Indicador
