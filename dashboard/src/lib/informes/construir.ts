@@ -5,6 +5,7 @@
  */
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
 import type { Indicadores } from "@/lib/productividad/metricas";
+import { etiquetaConCorte } from "@/lib/productividad/periodos";
 import type {
   NodoServicio,
   PeriodoCarga,
@@ -80,9 +81,18 @@ const KPIS_INDICADORES: Omit<KpiInforme, "valor" | "anterior">[] = [
   { clave: "perdidas", etiqueta: "Citas perdidas (inasistidas + sin asignar)", tipo: "entero", variacion: "relativa" },
 ];
 
-function kpisIndicadores(actual: Indicadores | null, anterior: Indicadores | null): KpiInforme[] {
+/**
+ * Indicadores del periodo contra el anterior. Con un mes en curso (`parcial`),
+ * los conteos (variación relativa) no se comparan con el mes anterior
+ * completo; los porcentajes (puntos) sí.
+ */
+function kpisIndicadores(actual: Indicadores | null, anterior: Indicadores | null, parcial = false): KpiInforme[] {
   const de = (i: Indicadores | null, clave: string) => (i ? (i[clave as keyof Indicadores] as number | null) : null);
-  return KPIS_INDICADORES.map((k) => ({ ...k, valor: de(actual, k.clave), anterior: de(anterior, k.clave) }));
+  return KPIS_INDICADORES.map((k) =>
+    parcial && k.variacion === "relativa"
+      ? { ...k, valor: de(actual, k.clave), anterior: null, variacion: null }
+      : { ...k, valor: de(actual, k.clave), anterior: de(anterior, k.clave) }
+  );
 }
 
 const kpiSimple = (clave: string, etiqueta: string, tipo: KpiInforme["tipo"], valor: number | null): KpiInforme => ({
@@ -162,13 +172,13 @@ function serieTendencia(puntos: readonly PuntoSerie[]): SerieInforme {
 /* ── Contexto de periodo ──────────────────────── */
 
 function periodoDe(datos: RespuestaProductividad, clave: string | null): PeriodoCarga | null {
-  return clave === null ? null : (datos.periodos[datos.granularidad].find((p) => p.clave === clave) ?? null);
+  return clave === null ? null : (datos.periodos.find((p) => p.clave === clave) ?? null);
 }
 
 function kpisTablero(datos: RespuestaProductividad): KpiInforme[] {
   const hay = datos.kpis.actual !== null;
   return [
-    ...kpisIndicadores(datos.kpis.actual, datos.kpis.anterior),
+    ...kpisIndicadores(datos.kpis.actual, datos.kpis.anterior, datos.kpis.parcial),
     kpiSimple("con_agenda", "Profesionales con agenda", "entero", hay ? datos.profesionales.con_agenda : null),
     kpiSimple("destacados", "Profesionales bajo la meta (≥ 50 asignadas)", "entero", hay ? datos.profesionales.destacados : null),
   ];
@@ -208,11 +218,10 @@ export function informeVista(
     meta_inasistencia: datos.meta_inasistencia,
     titulo: "Productividad de la agenda",
     subtitulo: "Oferta, asignación, inasistencia y citas perdidas por área, servicio y profesional",
-    periodo: periodo?.etiqueta_larga ?? null,
+    periodo: periodo ? etiquetaConCorte(periodo) : null,
     periodo_anterior: anterior?.etiqueta_larga ?? null,
     filtros: [
-      { etiqueta: "Granularidad", valor: datos.granularidad === "mensual" ? "Mensual" : "Semanal" },
-      { etiqueta: "Periodo", valor: periodo?.etiqueta_larga ?? "Sin cargas" },
+      { etiqueta: "Periodo", valor: periodo ? etiquetaConCorte(periodo) : "Sin cargas" },
       { etiqueta: "Área", valor: listaFiltro(filtros.areas, "Todas") },
       { etiqueta: "Servicio", valor: listaFiltro(servicios, "Todos") },
       { etiqueta: "Profesional", valor: listaFiltro(profesionales, "Todos") },
@@ -359,10 +368,10 @@ export function informeMensual(
     meta_inasistencia: datos.meta_inasistencia,
     titulo: "Informe mensual de citas",
     subtitulo: "Indicadores de la agenda, prioridades y proyección para gerencia y líderes",
-    periodo: periodo?.etiqueta_larga ?? null,
+    periodo: periodo ? etiquetaConCorte(periodo) : null,
     periodo_anterior: anterior?.etiqueta_larga ?? null,
     filtros: [
-      { etiqueta: "Periodo", valor: periodo?.etiqueta_larga ?? "Sin cargas" },
+      { etiqueta: "Periodo", valor: periodo ? etiquetaConCorte(periodo) : "Sin cargas" },
       { etiqueta: "Comparado con", valor: anterior?.etiqueta_larga ?? "Sin periodo anterior" },
     ],
     generado: fmtGenerado(generado),
@@ -382,23 +391,22 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
   const i = ficha.tendencia.findIndex((p) => p.clave === ficha.periodo);
   const previo = i > 0 ? ficha.tendencia[i - 1] : null;
   const a = ficha.actual;
+  const etiquetaPeriodo =
+    ficha.etiqueta_periodo === null ? null : etiquetaConCorte({ etiqueta_larga: ficha.etiqueta_periodo, corte: ficha.corte });
 
   return {
     tipo: "ficha",
     meta_inasistencia: ficha.meta_inasistencia,
     titulo: "Ficha del profesional",
     subtitulo: [ficha.nombre, `CC ${ficha.documento}`, ficha.area_principal].filter(Boolean).join(" · "),
-    periodo: ficha.etiqueta_periodo,
+    periodo: etiquetaPeriodo,
     periodo_anterior: previo?.etiqueta ?? null,
-    filtros: [
-      { etiqueta: "Granularidad", valor: ficha.granularidad === "mensual" ? "Mensual" : "Semanal" },
-      { etiqueta: "Periodo", valor: ficha.etiqueta_periodo ?? "Sin cargas" },
-    ],
+    filtros: [{ etiqueta: "Periodo", valor: etiquetaPeriodo ?? "Sin cargas" }],
     generado: fmtGenerado(generado),
     archivo: nombreArchivo("Ficha", ficha.documento, ficha.etiqueta_periodo ?? ""),
     hoja_resumen: "Ficha",
     kpis: [
-      ...kpisIndicadores(a, previo),
+      ...kpisIndicadores(a, previo, ficha.corte !== null),
       kpiSimple("confirmadas", "Citas confirmadas", "entero", a?.confirmadas ?? null),
       kpiSimple("institucion", "% inasistencia de la institución", "porcentaje", ficha.institucion.pct_inasistencia),
       kpiSimple("percentil", "Percentil (mejor que el % de pares)", "entero", ficha.percentil),

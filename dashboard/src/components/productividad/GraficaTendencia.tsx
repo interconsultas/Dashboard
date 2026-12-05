@@ -53,13 +53,20 @@ export function GraficaTendencia({ serie, seleccionado, meta, onPeriodo }: Props
       {serie.length === 0 ? (
         <SinDatos>No hay datos para graficar.</SinDatos>
       ) : (
-        <Grafico
-          opcion={opcion}
-          etiqueta="Tendencia del % de inasistencia"
-          eventos={eventos}
-          onListo={onListo}
-          className="flex-1 min-h-[300px]"
-        />
+        <>
+          <Grafico
+            opcion={opcion}
+            etiqueta="Tendencia del % de inasistencia"
+            eventos={eventos}
+            onListo={onListo}
+            className="flex-1 min-h-[300px]"
+          />
+          {serie.some((p) => p.parcial) && (
+            <p className="mt-1 text-xs text-tinta-2">
+              <span aria-hidden="true">○ </span>Mes en curso: datos parciales hasta la fecha de corte de la carga.
+            </p>
+          )}
+        </>
       )}
     </Panel>
   );

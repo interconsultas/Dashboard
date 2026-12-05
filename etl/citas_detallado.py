@@ -15,13 +15,15 @@ filas TOTALES no se cargan: solo se usan para validar la suma del bloque.
 
 Carga (una sola transacción, desde etl_citas.py):
 - servicios_citas: catálogo por codigo_servicio.
-- citas_profesional_servicio: reemplaza las filas del mismo rango de fechas.
-  Un rango distinto que se solapa con otro de la misma granularidad se
-  rechaza. Las cargas mensuales y semanales conviven.
-- citas_atendidas (solo cargas mensuales): SUM(confirmadas) por documento,
-  para los profesionales del catálogo de médicos, como la carga anterior.
+- citas_profesional_servicio: una sola carga por mes, acumulada desde el día 1
+  hasta la fecha de corte. Una carga nueva reemplaza todas las filas de su
+  periodo, aunque el rango sea distinto (1–5 dic y luego 1–12 dic → queda
+  1–12 dic). Un informe que no empieza el día 1 o que abarca dos meses se
+  rechaza antes de conectarse a la base de datos.
+- citas_atendidas: se borra el periodo y se recalcula desde la carga con
+  SUM(confirmadas) por documento, solo para los profesionales del catálogo de
+  médicos. El informe es la fuente: las ediciones manuales del mes se pisan.
 """
-import calendar
 import json
 import re
 from dataclasses import dataclass, field
@@ -31,7 +33,7 @@ from pathlib import Path
 from python_calamine import CalamineError, CalamineWorkbook
 
 from citas_comun import (
-    CEDULA_MAX, CITAS_MAX, SQL_CATALOGO, SQL_UPSERT_CITAS_ATENDIDAS, ErrorArchivo,
+    CEDULA_MAX, CITAS_MAX, SQL_CATALOGO, ErrorArchivo,
     limitar_advertencias, normalizar,
 )
 from config import get_db_conn
@@ -79,14 +81,6 @@ RE_PREFIJO_TEMPORAL = re.compile(r"^citas_[0-9a-fA-F-]{36}_")
 
 SQL_BLOQUEO = "SELECT pg_advisory_xact_lock(hashtext('carga_citas_detallado'))"
 
-SQL_SOLAPADOS = """
-    SELECT DISTINCT fecha_inicial, fecha_final
-    FROM citas_profesional_servicio
-    WHERE granularidad = %s AND fecha_inicial <= %s AND fecha_final >= %s
-      AND NOT (fecha_inicial = %s AND fecha_final = %s)
-    ORDER BY 1, 2
-"""
-
 SQL_SERVICIOS_EXISTENTES = """
     SELECT codigo_servicio FROM servicios_citas WHERE codigo_servicio = ANY(%s)
 """
@@ -105,16 +99,23 @@ SQL_UPSERT_SERVICIO = """
         ultimo_periodo  = GREATEST(servicios_citas.ultimo_periodo, EXCLUDED.ultimo_periodo)
 """
 
-SQL_BORRAR_RANGO = """
+SQL_BORRAR_PERIODO = """
     DELETE FROM citas_profesional_servicio
-    WHERE fecha_inicial = %s AND fecha_final = %s
+    WHERE periodo = %s
+"""
+
+SQL_BORRAR_CITAS_ATENDIDAS = "DELETE FROM citas_atendidas WHERE periodo = %s"
+
+SQL_INSERT_CITAS_ATENDIDAS = """
+    INSERT INTO citas_atendidas (documento, periodo, cantidad_citas, nombre_medico)
+    VALUES (%s, %s, %s, %s)
 """
 
 _COLUMNAS_DETALLE = (
     ["tipo_documento", "documento", "nombre_profesional", "codigo_ips", "nombre_ips",
      "codigo_servicio", "plan_agrupador", "tiempo_servicio"]
     + [col for col, _ in METRICAS.values()]
-    + ["fecha_inicial", "fecha_final", "periodo", "granularidad", "archivo_fuente"]
+    + ["fecha_inicial", "fecha_final", "periodo", "archivo_fuente"]
 )
 SQL_INSERT_DETALLE = (
     f"INSERT INTO citas_profesional_servicio ({', '.join(_COLUMNAS_DETALLE)}) "
@@ -154,10 +155,6 @@ class Informe:
     @property
     def periodo(self) -> int:
         return self.fecha_inicial.year * 100 + self.fecha_inicial.month
-
-    @property
-    def granularidad(self) -> str:
-        return granularidad(self.fecha_inicial, self.fecha_final)
 
     def confirmadas_por_documento(self) -> dict[int, int]:
         totales: dict[int, int] = {}
@@ -253,14 +250,21 @@ def parsear_fecha(valor) -> date | None:
     return None
 
 
-def granularidad(fecha_inicial: date, fecha_final: date) -> str:
-    """'mensual' si el rango es exactamente un mes calendario; si no, 'semanal'."""
-    ultimo_dia = calendar.monthrange(fecha_inicial.year, fecha_inicial.month)[1]
-    es_mes = (
-        fecha_inicial.day == 1
-        and fecha_final == fecha_inicial.replace(day=ultimo_dia)
-    )
-    return "mensual" if es_mes else "semanal"
+def validar_rango(fecha_inicial: date, fecha_final: date) -> None:
+    """
+    Un informe es la carga acumulada de un mes: empieza el día 1 y termina en
+    la fecha de corte del mismo mes. Lanza ErrorArchivo si no lo es.
+    """
+    if (fecha_inicial.year, fecha_inicial.month) != (fecha_final.year, fecha_final.month):
+        raise ErrorArchivo(
+            f"El informe va del {fecha_inicial:%d/%m/%Y} al {fecha_final:%d/%m/%Y} y abarca "
+            "dos meses; genere un informe por mes."
+        )
+    if fecha_inicial.day != 1:
+        raise ErrorArchivo(
+            f"El informe debe empezar el {fecha_inicial.replace(day=1):%d/%m/%Y}: cada carga "
+            f"es el acumulado del mes desde el día 1 (este empieza el {fecha_inicial:%d/%m/%Y})."
+        )
 
 
 def _texto(valor) -> str:
@@ -371,6 +375,7 @@ def parsear_informe(filas: list[list]) -> Informe:
         raise ErrorArchivo(f"No se encontró la fila de encabezado «{COLUMNA_ID}».")
 
     inicial, final = _fechas(filas[:fila_encabezado])
+    validar_rango(inicial, final)
     idx, idx_metricas = _indices(filas[fila_encabezado])
     informe = Informe(fecha_inicial=inicial, fecha_final=final)
     por_llave: dict[tuple, Registro] = {}
@@ -456,32 +461,14 @@ def _nombre_fuente(archivo: Path) -> str:
     return RE_PREFIJO_TEMPORAL.sub("", Path(archivo).name)[:255]
 
 
-def _periodo(fecha: date) -> int:
-    return fecha.year * 100 + fecha.month
-
-
-def _rechazar_solapados(cur, informe: Informe) -> None:
-    ini, fin = informe.fecha_inicial, informe.fecha_final
-    cur.execute(SQL_SOLAPADOS, (informe.granularidad, fin, ini, ini, fin))
-    solapados = cur.fetchall()
-    if solapados:
-        rangos = ", ".join(f"{a:%d/%m/%Y} – {b:%d/%m/%Y}" for a, b in solapados)
-        raise ErrorArchivo(
-            f"El rango del informe ({ini:%d/%m/%Y} – {fin:%d/%m/%Y}, {informe.granularidad}) "
-            f"se solapa con cargas {informe.granularidad}es que ya existen: {rangos}. "
-            "Solo se puede volver a cargar exactamente el mismo rango."
-        )
-
-
 def cargar_detallado(archivo: Path, filas: list[list]) -> dict:
     informe = parsear_informe(filas)
     ini, fin = informe.fecha_inicial, informe.fecha_final
     print(
-        f"[INFO] Informe detallado: {ini:%d/%m/%Y} – {fin:%d/%m/%Y} ({informe.granularidad}), "
+        f"[INFO] Informe detallado: {ini:%d/%m/%Y} – {fin:%d/%m/%Y} (periodo {informe.periodo}), "
         f"{informe.filas} filas, {len(informe.profesionales)} profesionales"
     )
 
-    mensual = informe.granularidad == "mensual"
     codigos = sorted(informe.servicios)
     documentos = list(informe.profesionales)
     fuente = _nombre_fuente(archivo)
@@ -489,39 +476,38 @@ def cargar_detallado(archivo: Path, filas: list[list]) -> dict:
     conn = get_db_conn()
     try:
         cur = conn.cursor()
-        # Dos cargas simultáneas no deben validar solapamientos sobre datos viejos
+        # Dos cargas simultáneas del mismo mes no deben mezclar sus filas
         cur.execute(SQL_BLOQUEO)
-        _rechazar_solapados(cur, informe)
 
         cur.execute(SQL_SERVICIOS_EXISTENTES, (codigos,))
         existentes = {fila[0] for fila in cur.fetchall()}
         cur.executemany(SQL_UPSERT_SERVICIO, [
             {"codigo": codigo, "nombre": informe.servicios[codigo],
-             "primer": _periodo(ini), "ultimo": _periodo(fin)}
+             "primer": informe.periodo, "ultimo": informe.periodo}
             for codigo in codigos
         ])
 
-        cur.execute(SQL_BORRAR_RANGO, (ini, fin))
+        cur.execute(SQL_BORRAR_PERIODO, (informe.periodo,))
         cur.executemany(SQL_INSERT_DETALLE, [
             (r.tipo_documento, r.documento, r.nombre_profesional, r.codigo_ips, r.nombre_ips,
              r.codigo_servicio, r.plan_agrupador, r.tiempo_servicio, *r.metricas,
-             ini, fin, informe.periodo, informe.granularidad, fuente)
+             ini, fin, informe.periodo, fuente)
             for r in informe.registros
         ])
 
         cur.execute(SQL_CATALOGO, (documentos,))
         catalogo = {int(ident): (nombre, programa) for ident, nombre, programa in cur.fetchall()}
 
-        # Mismo criterio que la carga anterior: solo profesionales del catálogo,
-        # con el nombre del catálogo. Las semanas no alimentan citas_atendidas.
-        citas = []
-        if mensual:
-            citas = [
-                (documento, informe.periodo, cantidad, catalogo[documento][0])
-                for documento, cantidad in informe.confirmadas_por_documento().items()
-                if documento in catalogo
-            ]
-            cur.executemany(SQL_UPSERT_CITAS_ATENDIDAS, citas)
+        # El mes se recalcula desde la carga (no upsert): un profesional que ya no
+        # viene no conserva su valor anterior. Mismo criterio que la carga
+        # anterior: solo profesionales del catálogo, con el nombre del catálogo.
+        cur.execute(SQL_BORRAR_CITAS_ATENDIDAS, (informe.periodo,))
+        citas = [
+            (documento, informe.periodo, cantidad, catalogo[documento][0])
+            for documento, cantidad in informe.confirmadas_por_documento().items()
+            if documento in catalogo
+        ]
+        cur.executemany(SQL_INSERT_CITAS_ATENDIDAS, citas)
 
         conn.commit()
         cur.close()
@@ -543,7 +529,6 @@ def cargar_detallado(archivo: Path, filas: list[list]) -> dict:
         "periodo": informe.periodo,
         "fecha_inicial": ini.isoformat(),
         "fecha_final": fin.isoformat(),
-        "granularidad": informe.granularidad,
         "filas": informe.filas,
         "registros": len(informe.registros),
         "filas_agrupadas": informe.filas_agrupadas,
@@ -553,7 +538,7 @@ def cargar_detallado(archivo: Path, filas: list[list]) -> dict:
             {"codigo": c, "nombre": informe.servicios[c]} for c in codigos if c not in existentes
         ],
         "citas_atendidas": len(citas),
-        "periodos": [informe.periodo] if mensual else [],
+        "periodos": [informe.periodo],
         "sin_catalogo": sin_catalogo,
         "sin_programa": sum(1 for d in documentos if d in catalogo and catalogo[d][1] is None),
         "advertencias": limitar_advertencias(informe.advertencias),
@@ -561,7 +546,7 @@ def cargar_detallado(archivo: Path, filas: list[list]) -> dict:
 
     print()
     print("=" * 50)
-    print(f"  Rango              : {ini:%d/%m/%Y} – {fin:%d/%m/%Y} ({informe.granularidad})")
+    print(f"  Rango              : {ini:%d/%m/%Y} – {fin:%d/%m/%Y} (periodo {informe.periodo})")
     print(f"  Filas / registros  : {informe.filas} / {len(informe.registros)}")
     print(f"  Profesionales      : {len(documentos)}")
     print(f"  Servicios (nuevos) : {len(codigos)} ({len(resultado['servicios_nuevos'])})")

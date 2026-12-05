@@ -1,16 +1,15 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import useSWR from "swr";
 import { fetcher, FetchError } from "@/lib/fetcher";
-import { leerEstadoAlertas, queryEstadoAlertas, queryPestana, type Pestana } from "@/lib/inteligencia/parametros";
+import { queryPestana, type Pestana } from "@/lib/inteligencia/parametros";
 import type { CambioRegla } from "@/lib/inteligencia/reglas";
 import type { RespuestaAlertas } from "@/lib/inteligencia/tipos";
-import { GRANULARIDADES, type Granularidad } from "@/lib/productividad/periodos";
+import { etiquetaConCorte } from "@/lib/productividad/periodos";
 import { usePuedeEditar, usePuedeVer } from "@/components/layout/RolContext";
 import { Spinner } from "@/components/ui/Spinner";
-import { Segmentado } from "@/components/ui/Segmentado";
 import { ListaAlertas } from "./ListaAlertas";
 import { PanelPrioridades } from "./PanelPrioridades";
 import { PanelProyeccion } from "./PanelProyeccion";
@@ -19,7 +18,6 @@ import { EncabezadoInteligencia } from "./PestanasInteligencia";
 
 const API = "/api/inteligencia/alertas";
 const API_REGLAS = "/api/inteligencia/reglas";
-const ETIQUETA_GRANULARIDAD: Record<Granularidad, string> = { mensual: "Mensual", semanal: "Semanal" };
 
 const opcionesSWR = {
   keepPreviousData: true,
@@ -46,31 +44,22 @@ async function guardarReglas(cambios: CambioRegla[]): Promise<void> {
 /**
  * Inteligencia › Alertas, vista ejecutiva: primero la proyección del
  * siguiente periodo, luego las prioridades (máximo 5), la lista completa de
- * alertas plegada y las reglas. La granularidad vive en la
- * URL (`?pestana=alertas&granularidad=semanal`).
+ * alertas plegada y las reglas. Siempre evalúa el último mes cargado
+ * (`?pestana=alertas`).
  */
 export function AlertasVista() {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const veProductividad = usePuedeVer("/dashboard/productividad");
   const editable = usePuedeEditar("inteligencia");
   const [verTodas, setVerTodas] = useState(false);
-  const estado = useMemo(() => leerEstadoAlertas(new URLSearchParams(searchParams.toString())), [searchParams]);
-
-  const { data, error, isValidating, isLoading, mutate } = useSWR<RespuestaAlertas>(
-    `${API}?granularidad=${estado.granularidad}`,
-    fetcher,
-    opcionesSWR
-  );
+  const { data, error, isValidating, isLoading, mutate } = useSWR<RespuestaAlertas>(API, fetcher, opcionesSWR);
 
   const onPestana = (p: Pestana) => {
     if (p === "alertas") return;
-    const qs = queryPestana(p, { granularidad: estado.granularidad, periodo: null });
+    const qs = queryPestana(p, { periodo: null });
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
-  const onGranularidad = (granularidad: Granularidad) =>
-    router.push(`${pathname}?${queryEstadoAlertas({ granularidad })}`, { scroll: false });
 
   const onGuardar = async (cambios: CambioRegla[]) => {
     await guardarReglas(cambios);
@@ -80,13 +69,7 @@ export function AlertasVista() {
   const encabezado = (
     <EncabezadoInteligencia pestana="alertas" onPestana={onPestana}>
       {isValidating && !isLoading && <Spinner className="h-4 w-4 text-primario/50" />}
-      {data?.periodo && <p className="text-xs text-tinta-3">Último periodo: {data.periodo.etiqueta_larga}</p>}
-      <Segmentado
-        etiqueta="Granularidad"
-        valor={estado.granularidad}
-        onCambiar={onGranularidad}
-        opciones={GRANULARIDADES.map((g) => ({ valor: g, etiqueta: ETIQUETA_GRANULARIDAD[g] }))}
-      />
+      {data?.periodo && <p className="text-xs text-tinta-3">Último periodo: {etiquetaConCorte(data.periodo)}</p>}
     </EncabezadoInteligencia>
   );
 
@@ -109,7 +92,7 @@ export function AlertasVista() {
       <div className="space-y-3">
         {data.periodo === null && (
           <div className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-6 text-center text-sm text-tinta-3">
-            No hay cargas de citas {estado.granularidad === "mensual" ? "mensuales" : "semanales"}: no hay nada que evaluar.
+            No hay cargas de citas: no hay nada que evaluar.
           </div>
         )}
         {data.periodo && (

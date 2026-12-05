@@ -6,7 +6,7 @@
  *
  * Semántica de las reglas (todas comparan "mayor que" el umbral):
  *   - inasistencia_servicio: en cada uno de los últimos `periodos` periodos
- *     cargados de la granularidad —que deben ser consecutivos en el
+ *     cargados —que deben ser meses consecutivos en el
  *     calendario— el servicio tiene ≥ `minimo` asignadas y % inasistencia
  *     > umbral.
  *   - disponibilidad_servicio: en el último periodo, ≥ `minimo` ofertadas y
@@ -21,7 +21,7 @@
  */
 import { aQueryString, queryConFicha, type FiltrosProductividad } from "@/lib/productividad/filtros";
 import { periodoCarga } from "@/lib/productividad/construir";
-import { claveCarga, etiquetaCarga, etiquetaLargaCarga, type Granularidad, type RangoCarga } from "@/lib/productividad/periodos";
+import { claveCarga, etiquetaCarga, etiquetaLargaCarga, type RangoCarga } from "@/lib/productividad/periodos";
 import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import type { PeriodoCarga } from "@/lib/productividad/tipos";
 import { proyectarCantidad, proyectarPct, secuenciaCarga, siguienteCarga, type Proyeccion } from "./proyeccion";
@@ -54,8 +54,7 @@ export interface FilaProfesionalPeriodo {
 }
 
 export interface EntradaAlertas {
-  granularidad: Granularidad;
-  /** Cargas de la granularidad, de la más antigua a la más reciente. */
+  /** Cargas (una por mes), de la más antigua a la más reciente. */
   cargas: readonly RangoCarga[];
   /** Áreas en el orden de areas_servicio. */
   areas: readonly string[];
@@ -131,12 +130,11 @@ export function listaNatural(partes: readonly string[]): string {
 
 const NUMEROS = ["", "", "dos", "tres", "cuatro", "cinco", "seis"];
 
-/** "en el último mes", "en los dos últimos meses", "en las tres últimas semanas". */
-export function frasePeriodos(n: number, granularidad: Granularidad): string {
-  const semanal = granularidad === "semanal";
-  if (n === 1) return semanal ? "en la última semana" : "en el último mes";
+/** "en el último mes", "en los dos últimos meses". */
+export function frasePeriodos(n: number): string {
+  if (n === 1) return "en el último mes";
   const numero = NUMEROS[n] ?? String(n);
-  return semanal ? `en las ${numero} últimas semanas` : `en los ${numero} últimos meses`;
+  return `en los ${numero} últimos meses`;
 }
 
 /* ── Orden ────────────────────────────────────── */
@@ -241,7 +239,7 @@ function reglaInasistenciaServicio(ctx: Contexto, r: ReglaAlerta, servicios: Map
       regla: r.clave,
       gravedad: r.gravedad,
       ambito: { tipo: "servicio", id: g.id, nombre: g.nombre, area: g.area },
-      mensaje: `${g.area} — ${g.nombre}: inasistencia ${listaNatural(valores.map((v) => fmtPct(v)))} ${frasePeriodos(n, ctx.e.granularidad)} (umbral ${fmtUmbral(umbral)})`,
+      mensaje: `${g.area} — ${g.nombre}: inasistencia ${listaNatural(valores.map((v) => fmtPct(v)))} ${frasePeriodos(n)} (umbral ${fmtUmbral(umbral)})`,
       valores: {
         actual,
         umbral,
@@ -379,7 +377,7 @@ export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
     e,
     ultima,
     etiquetaUltima: etiquetaLargaCarga(ultima),
-    filtrosBase: { granularidad: e.granularidad, periodo: claveCarga(ultima), areas: [], servicios: [], profesionales: [] },
+    filtrosBase: { periodo: claveCarga(ultima), areas: [], servicios: [], profesionales: [] },
   };
 
   const alertas: Alerta[] = [];

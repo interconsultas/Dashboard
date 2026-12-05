@@ -7,7 +7,7 @@
  * la comparación es siempre contra todos sus pares.
  */
 import {
-  cargasDe,
+  cargasOrdenadas,
   ventana,
   coincide,
   serie,
@@ -18,11 +18,11 @@ import {
 import type { FiltrosProductividad } from "./filtros";
 import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
 import { indicadores, sumarMetricas, type Metricas } from "./metricas";
-import { claveCarga, etiquetaLargaCarga } from "./periodos";
+import { claveCarga, etiquetaCorte, etiquetaLargaCarga } from "./periodos";
 import { MIN_ASIGNADAS_PERCENTIL, percentilInasistencia } from "./profesionales";
 import type { NodoServicio, RespuestaFichaProfesional } from "./tipos";
 
-/** Una fila por carga × servicio del profesional (todas las cargas de la granularidad). */
+/** Una fila por carga (mes) × servicio del profesional. */
 export interface FilaFichaBD extends FilaServicioBD {
   nombre: string;
 }
@@ -30,7 +30,7 @@ export interface FilaFichaBD extends FilaServicioBD {
 export interface EntradaFicha {
   filtros: FiltrosProductividad;
   documento: string;
-  /** Carga seleccionada (resolverCarga) o null si no hay cargas de la granularidad. */
+  /** Carga seleccionada (resolverCarga) o null si no hay cargas. */
   carga: CargaBD | null;
   cargas: CargaBD[];
   filas: FilaFichaBD[];
@@ -71,7 +71,7 @@ function totalesPorDocumento(pares: readonly FilaProfesionalBD[]) {
 export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | null {
   if (e.filas.length === 0) return null;
   const f: FiltrosProductividad = { ...e.filtros, profesionales: [] };
-  const cargas = cargasDe(e.cargas, f.granularidad);
+  const cargas = cargasOrdenadas(e.cargas);
 
   const propias = e.pares.filter((r) => r.documento === e.documento);
   const masReciente = [...e.filas].sort((a, b) => b.fecha_inicial.localeCompare(a.fecha_inicial))[0];
@@ -80,7 +80,6 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
     meta_inasistencia: e.metaInasistencia ?? META_INASISTENCIA_POR_DEFECTO,
     nombre: propias[0]?.nombre ?? masReciente.nombre,
     area_principal: propias[0]?.area_principal ?? null,
-    granularidad: f.granularidad,
     // Los últimos 12 periodos hasta el seleccionado (sin carga: hasta el más reciente)
     tendencia: serie(ventana(cargas, cargas.findIndex((c) => c.fecha_inicial === e.carga?.fecha_inicial)), e.filas, f),
   };
@@ -90,6 +89,7 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
       ...identidad,
       periodo: null,
       etiqueta_periodo: null,
+      corte: null,
       actual: null,
       institucion: { pct_inasistencia: null },
       percentil: null,
@@ -109,6 +109,7 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
     ...identidad,
     periodo: claveCarga(carga),
     etiqueta_periodo: etiquetaLargaCarga(carga),
+    corte: etiquetaCorte(carga),
     actual,
     institucion: { pct_inasistencia: indicadores(sumarMetricas(paresFiltrados.map(soloMetricas))).pct_inasistencia },
     percentil: actual ? percentilInasistencia(actual, totales) : null,

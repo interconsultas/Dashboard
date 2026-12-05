@@ -7,9 +7,8 @@ const MG = "Medicina general";
 const SO = "Salud oral";
 
 const CARGAS: CargaBD[] = [
-  { granularidad: "mensual", periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-  { granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
-  { granularidad: "semanal", periodo: 202610, fecha_inicial: "2026-10-05", fecha_final: "2026-10-11" },
+  { periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
+  { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
 ];
 const OCT = CARGAS[1];
 
@@ -53,7 +52,7 @@ function entrada(e: Partial<EntradaFicha> = {}): EntradaFicha {
 }
 
 describe("construirFicha", () => {
-  it("sin filas del profesional en la granularidad no hay ficha", () => {
+  it("sin filas del profesional no hay ficha", () => {
     expect(construirFicha(entrada({ filas: [] }))).toBeNull();
   });
 
@@ -63,10 +62,19 @@ describe("construirFicha", () => {
       documento: "1",
       nombre: "PROFESIONAL 1",
       area_principal: MG,
-      granularidad: "mensual",
       periodo: "202610",
       etiqueta_periodo: "Octubre 2026",
     });
+    expect(f).not.toHaveProperty("granularidad");
+  });
+
+  it("un mes en curso lleva la marca de corte en el periodo y en la tendencia", () => {
+    const enCurso = { ...OCT, fecha_final: "2026-10-12" };
+    const f = construirFicha(entrada({ carga: enCurso, cargas: [CARGAS[0], enCurso] }))!;
+    expect(f.etiqueta_periodo).toBe("Octubre 2026");
+    expect(f.corte).toBe("acumulado al 12 oct");
+    expect(construirFicha(entrada())!.corte).toBeNull();
+    expect(f.tendencia.map((p) => p.parcial)).toEqual([false, true]);
   });
 
   it("totales del periodo y servicios ordenados por asignadas", () => {
@@ -78,7 +86,7 @@ describe("construirFicha", () => {
     ]);
   });
 
-  it("tendencia: un punto por carga de la granularidad", () => {
+  it("tendencia: un punto por mes cargado", () => {
     const f = construirFicha(entrada())!;
     expect(f.tendencia.map((p) => [p.clave, p.etiqueta, p.pct_inasistencia])).toEqual([
       ["202609", "Sep 2026", 0.05],
@@ -128,7 +136,7 @@ describe("construirFicha", () => {
     expect(g.tendencia).toHaveLength(2);
   });
 
-  it("sin carga de la granularidad: periodo null", () => {
+  it("sin cargas: periodo null", () => {
     const f = construirFicha(entrada({ carga: null }))!;
     expect(f.periodo).toBeNull();
     expect(f.etiqueta_periodo).toBeNull();
@@ -141,7 +149,7 @@ describe("construirFicha — ventana de periodos", () => {
     const d = new Date(Date.UTC(2025, 8 + i, 1));
     const ini = d.toISOString().slice(0, 10);
     const fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
-    return { granularidad: "mensual", periodo: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1, fecha_inicial: ini, fecha_final: fin };
+    return { periodo: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1, fecha_inicial: ini, fecha_final: fin };
   });
   const filas = MESES.map((c) => fila(c.fecha_inicial, "11", met(100, 10)));
 

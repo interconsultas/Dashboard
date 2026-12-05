@@ -41,9 +41,43 @@ export interface ProfesionalCitas extends Metricas {
   servicios: ServicioCitas[];
 }
 
+/**
+ * La carga del mes: acumulada desde el día 1 hasta fecha_final (la fecha de
+ * corte). Una carga nueva del mismo mes reemplaza a la anterior.
+ */
+export interface CargaMes {
+  fecha_inicial: string;
+  fecha_final: string;
+  archivo_fuente: string | null;
+  /** ISO 8601 */
+  cargado_en: string;
+  /** Días del mes que cubre la carga (del 1 a la fecha de corte). */
+  dias_cubiertos: number;
+  dias_mes: number;
+}
+
+/** Cobertura de una carga: días del 1 a fecha_final sobre los días de su mes. */
+export function coberturaCarga(fecha_inicial: string, fecha_final: string): { dias_cubiertos: number; dias_mes: number } {
+  const [ai, mi, di] = fecha_inicial.split("-").map(Number);
+  const [af, mf, df] = fecha_final.split("-").map(Number);
+  const dia = (a: number, m: number, d: number) => Date.UTC(a, m - 1, d) / 86_400_000;
+  return {
+    dias_cubiertos: dia(af, mf, df) - dia(ai, mi, di) + 1,
+    dias_mes: new Date(Date.UTC(ai, mi, 0)).getUTCDate(),
+  };
+}
+
+/** "2026-12-01" → "01/12/2026" */
+export function fmtFechaIso(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-");
+  return `${dia}/${mes}/${anio}`;
+}
+
 export interface DetalleCitas {
   periodo: number;
   periodos: number[];
+  /** Rango cargado del mes; null si el mes no tiene carga. */
+  carga: CargaMes | null;
   profesionales: ProfesionalCitas[];
   totales: Metricas & { profesionales: number };
 }

@@ -75,7 +75,6 @@ const serieArea = (id: string, asignadasProyectadas: number | null, asignadasUlt
 
 function entrada(alertas: Alerta[], extra: Partial<EntradaPrioridades> = {}): EntradaPrioridades {
   return {
-    granularidad: "mensual",
     periodo: "202610",
     alertas,
     proyeccionAreas: [serieArea("Psicosocial", 2000), serieArea("Nutrición", 500)],
@@ -217,11 +216,11 @@ describe("candidatosPrioridad", () => {
     expect(c[0].referencia).toBe("por encima de la meta del 10 %");
   });
 
-  it("sin oferta por profesional no calcula profesionales equivalentes; con granularidad semanal la conserva en el enlace", () => {
+  it("sin oferta por profesional no calcula profesionales equivalentes; el enlace lleva el periodo", () => {
     const [c] = candidatosPrioridad(entrada([servicio("Psicosocial", "1", 0.3, 1000)], { ofertaPorProfesional: null }));
     expect(c.profesionales).toBeNull();
-    const [s] = candidatosPrioridad(entrada([servicio("Psicosocial", "1", 0.3, 1000)], { granularidad: "semanal", periodo: "2026-11-09" }));
-    expect(s.enlace).toBe("/dashboard/productividad?granularidad=semanal&periodo=2026-11-09&area=Psicosocial");
+    const [s] = candidatosPrioridad(entrada([servicio("Psicosocial", "1", 0.3, 1000)], { periodo: "202611" }));
+    expect(s.enlace).toBe("/dashboard/productividad?periodo=202611&area=Psicosocial");
   });
 
   it("sin alertas no hay candidatos", () => {

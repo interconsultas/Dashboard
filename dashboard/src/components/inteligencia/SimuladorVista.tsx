@@ -25,7 +25,6 @@ import {
   type Palancas,
 } from "@/lib/inteligencia/simulador";
 import { aQueryString } from "@/lib/productividad/filtros";
-import type { Granularidad } from "@/lib/productividad/periodos";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { usePuedeVer } from "@/components/layout/RolContext";
 import { Spinner } from "@/components/ui/Spinner";
@@ -122,7 +121,6 @@ export function SimuladorVista() {
   const estado = useMemo(() => leerEstadoSimulador(new URLSearchParams(searchParams.toString())), [searchParams]);
 
   const qsApi = aQueryString({
-    granularidad: estado.granularidad,
     periodo: estado.periodo,
     areas: estado.area ? [estado.area] : [],
     servicios: estado.servicio ? [estado.servicio] : [],
@@ -144,10 +142,9 @@ export function SimuladorVista() {
 
   const onPestana = (p: Pestana) => {
     if (p === "simulador") return;
-    const qs = queryPestana(p, { granularidad: estado.granularidad, periodo: estado.periodo });
+    const qs = queryPestana(p, { periodo: estado.periodo });
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
-  const onGranularidad = (granularidad: Granularidad) => navegar({ ...estado, granularidad, periodo: null });
   const onPeriodo = (periodo: string) => navegar({ ...estado, periodo });
   const onArea = (area: string | null) => navegar({ ...estado, area, servicio: null });
   const onServicio = (servicio: string | null) => navegar({ ...estado, servicio });
@@ -201,13 +198,7 @@ export function SimuladorVista() {
       {isValidating && !isLoading && <Spinner className="h-4 w-4 text-primario/50" />}
       {data && (
         <>
-          <SelectorPeriodo
-            granularidad={estado.granularidad}
-            periodo={data.periodo}
-            periodos={data.periodos}
-            onGranularidad={onGranularidad}
-            onPeriodo={onPeriodo}
-          />
+          <SelectorPeriodo periodo={data.periodo} periodos={data.periodos} onPeriodo={onPeriodo} />
           <Filtro
             etiqueta="Área"
             valor={estado.area}

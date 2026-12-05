@@ -6,11 +6,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { Segmentadores, type PropsSegmentadores } from "@/components/productividad/Segmentadores";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
-import { RESPUESTA } from "@/test-utils/productividad-fixtures";
+import { RESPUESTA, RESPUESTA_PARCIAL } from "@/test-utils/productividad-fixtures";
 
 function renderizar(props: Partial<PropsSegmentadores> = {}) {
   const handlers = {
-    onGranularidad: jest.fn(),
     onPeriodo: jest.fn(),
     onAreas: jest.fn(),
     onServicios: jest.fn(),
@@ -31,20 +30,21 @@ function renderizar(props: Partial<PropsSegmentadores> = {}) {
 }
 
 describe("Segmentadores", () => {
-  it("granularidad: Semanal deshabilitado con explicación cuando no hay cargas semanales", () => {
+  it("no ofrece el selector Mensual/Semanal: el tablero trabaja solo por mes", () => {
     renderizar();
-    expect(screen.getByRole("button", { name: "Mensual" })).toHaveAttribute("aria-pressed", "true");
-    const semanal = screen.getByRole("button", { name: "Semanal" });
-    expect(semanal).toBeDisabled();
-    expect(semanal).toHaveAttribute("title", expect.stringMatching(/semanal/i));
+    expect(screen.queryByRole("button", { name: "Mensual" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Semanal" })).not.toBeInTheDocument();
   });
 
-  it("granularidad: Semanal habilitado y clicable cuando hay semanas", () => {
-    const h = renderizar({
-      periodos: { ...RESPUESTA.periodos, semanal: [{ clave: "2026-10-05", etiqueta: "5–11 oct", etiqueta_larga: "5–11 oct 2026", fecha_inicial: "2026-10-05", fecha_final: "2026-10-11" }] },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Semanal" }));
-    expect(h.onGranularidad).toHaveBeenCalledWith("semanal");
+  it("un mes en curso lleva la marca de corte en el selector y en el chip", () => {
+    renderizar({ periodos: RESPUESTA_PARCIAL.periodos });
+    const mes = screen.getByLabelText("Mes") as HTMLSelectElement;
+    expect(within(mes).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Octubre 2026 · acumulado al 12 oct",
+      "Septiembre 2026",
+    ]);
+    const chips = screen.getByRole("list", { name: "Filtros activos" });
+    expect(within(chips).getByText("Octubre 2026 · acumulado al 12 oct")).toBeInTheDocument();
   });
 
   it("mes: lista los periodos del más reciente al más antiguo y selecciona el vigente", () => {

@@ -2,12 +2,15 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { fmtPeriodo } from "@/lib/periodo";
+import { fmtGenerado } from "@/lib/informes/construir";
 import {
   ETIQUETAS_METRICA,
   METRICAS,
   filtrarProfesionales,
+  fmtFechaIso,
   fmtNumero,
   ordenarProfesionales,
+  type CargaMes,
   type ColumnaOrden,
   type DetalleCitas,
   type Metrica,
@@ -102,6 +105,27 @@ function DesgloseServicios({ detalle }: { detalle: DetalleCitas["profesionales"]
   );
 }
 
+/** Rango cargado del mes (acumulado desde el día 1), su cobertura y de dónde salió. */
+function ResumenCarga({ carga }: { carga: CargaMes }) {
+  const enCurso = carga.dias_cubiertos < carga.dias_mes;
+  return (
+    <section
+      aria-label="Carga del mes"
+      className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta px-4 py-3 text-sm text-tinta-2 flex flex-wrap gap-x-4 gap-y-1"
+    >
+      <span>
+        <span className="font-semibold text-tinta">
+          Del {fmtFechaIso(carga.fecha_inicial)} al {fmtFechaIso(carga.fecha_final)}
+        </span>{" "}
+        · {carga.dias_cubiertos} de {carga.dias_mes} días
+        {enCurso && <span className="ml-2 text-xs font-semibold text-atencion">Mes en curso</span>}
+      </span>
+      {carga.archivo_fuente && <span>Archivo: {carga.archivo_fuente}</span>}
+      <span>Cargado el {fmtGenerado(new Date(carga.cargado_en))}</span>
+    </section>
+  );
+}
+
 export function TablaCitasPeriodo({ detalle, onIrAPeriodo }: Props) {
   const [busqueda, setBusqueda] = useState("");
   const [orden, setOrden] = useState<Orden>({ columna: "creadas", descendente: true });
@@ -152,6 +176,7 @@ export function TablaCitasPeriodo({ detalle, onIrAPeriodo }: Props) {
 
   return (
     <div className="space-y-3">
+      {detalle.carga && <ResumenCarga carga={detalle.carga} />}
       <input
         className={`${inputCls} w-full sm:w-72`}
         placeholder="Buscar por nombre o cédula…"

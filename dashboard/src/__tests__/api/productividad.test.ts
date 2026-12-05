@@ -22,8 +22,8 @@ function req(qs = ""): Request {
 const plano = (sql: string) => sql.replace(/\s+/g, " ");
 
 const CARGAS = [
-  { granularidad: "mensual", periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-  { granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
+  { periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
+  { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
 ];
 
 /** pg entrega SUM()::int como número, pero se prueba también el texto (BIGINT). */
@@ -44,7 +44,7 @@ function mockBD(opciones: { cargas?: unknown[] } = {}) {
     if (s.includes("FROM metas_indicadores")) return [{ anio: 2026, valor: "0.0800" }];
     if (s.includes("SELECT nombre, color FROM areas_servicio")) return [{ nombre: "Medicina general", color: "#2A5299" }, { nombre: "Salud oral", color: null }];
     if (s.includes("FROM areas_servicio ORDER BY")) return [{ nombre: "Medicina general" }, { nombre: "Salud oral" }];
-    if (s.includes("SELECT DISTINCT granularidad")) return opciones.cargas ?? CARGAS;
+    if (s.includes("SELECT DISTINCT periodo")) return opciones.cargas ?? CARGAS;
     if (s.includes("FROM servicios_citas")) return [{ codigo: "11", nombre: "CONSULTA", area: "Medicina general" }];
     if (s.includes("v_citas_area_principal")) return PROFESIONALES;
     if (s.includes("FROM v_citas_area")) return FILAS;
@@ -85,9 +85,8 @@ describe("GET /api/productividad", () => {
 
   describe("validación", () => {
     it.each([
-      ["granularidad desconocida", "granularidad=diaria"],
       ["periodo con formato inválido", "periodo=octubre"],
-      ["semana con formato de mes", "granularidad=semanal&periodo=202610"],
+      ["periodo con formato de fecha", "periodo=2026-10-05"],
       ["área fuera del catálogo", "area=Otra"],
       ["servicio con inyección", "servicio=11'%20OR%20'1'%3D'1"],
       ["profesional con letras", "profesional=CC1053"],
@@ -101,24 +100,37 @@ describe("GET /api/productividad", () => {
   });
 
   describe("consultas", () => {
-    it("filtra las filas por granularidad y, si se pide, por uno o varios profesionales con parámetros", async () => {
+    const FILAS_SQL = "GROUP BY v.fecha_inicial, v.codigo_servicio, v.nombre_servicio, v.area";
+
+    it("si se pide, filtra las filas por uno o varios profesionales con parámetros", async () => {
       await GET(req("profesional=1053&profesional=2077"));
-      const filas = llamada("FROM v_citas_area v WHERE");
-      expect(filas.sql).toContain("granularidad = $1");
-      expect(filas.sql).toContain("documento = ANY($2::bigint[])");
-      expect(filas.params).toEqual(["mensual", ["1053", "2077"]]);
+      const filas = llamada(FILAS_SQL);
+      expect(filas.sql).toContain("documento = ANY($1::bigint[])");
+      expect(filas.sql).not.toContain("granularidad");
+      expect(filas.params).toEqual([["1053", "2077"]]);
     });
 
     it("sin profesional no filtra por documento", async () => {
       await GET(req());
-      const filas = llamada("FROM v_citas_area v WHERE");
-      expect(filas.sql).not.toContain("documento = $");
-      expect(filas.params).toEqual(["mensual"]);
+      const filas = llamada(FILAS_SQL);
+      expect(filas.sql).not.toContain("documento");
+      expect(filas.params).toEqual([]);
     });
 
-    it("los profesionales se consultan para la carga seleccionada", async () => {
+    it("los profesionales se consultan para el mes seleccionado", async () => {
       await GET(req("periodo=202609"));
-      expect(llamada("v_citas_area_principal").params).toEqual(["mensual", "2026-09-01", "2026-09-30"]);
+      const pros = llamada("v_citas_area_principal");
+      expect(pros.sql).toContain("p.periodo = v.periodo");
+      expect(pros.sql).toContain("WHERE v.periodo = $1");
+      expect(pros.params).toEqual([202609]);
+    });
+
+    it("ignora sin error la granularidad de enlaces anteriores", async () => {
+      const res = await GET(req("granularidad=semanal&periodo=202609"));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.periodo).toBe("202609");
+      expect(body).not.toHaveProperty("granularidad");
     });
 
     it("nunca interpola los valores de los filtros en el SQL", async () => {
@@ -137,10 +149,10 @@ describe("GET /api/productividad", () => {
       expect(res.status).toBe(200);
       const body = await res.json();
 
-      expect(body.granularidad).toBe("mensual");
       expect(body.periodo).toBe("202610");
-      expect(body.periodos.mensual.map((p: { clave: string }) => p.clave)).toEqual(["202609", "202610"]);
-      expect(body.periodos.semanal).toEqual([]);
+      expect(body.periodos.map((p: { clave: string }) => p.clave)).toEqual(["202609", "202610"]);
+      expect(body.periodos[1]).toMatchObject({ parcial: false, corte: null });
+      expect(body.kpis.parcial).toBe(false);
       expect(body.opciones.areas).toEqual(["Medicina general", "Salud oral"]);
       expect(body.opciones.profesionales).toEqual([{ documento: "1053", nombre: "PROFESIONAL A" }]);
       expect(body.kpis.actual).toMatchObject({ ofertadas: 120, asignadas: 100, inasistidas: 17, perdidas: 37, pct_inasistencia: 0.17 });

@@ -243,7 +243,6 @@ describe("ImportarCitasExcel", () => {
       periodo: 202610,
       fecha_inicial: "2026-10-01",
       fecha_final: "2026-10-31",
-      granularidad: "mensual",
       filas: 1007,
       registros: 990,
       filas_agrupadas: 17,
@@ -257,41 +256,36 @@ describe("ImportarCitasExcel", () => {
       advertencias: [],
     };
 
-    it("muestra el rango, la granularidad y los totales del informe", async () => {
+    it("muestra el rango, el mes completo y los totales del informe", async () => {
       responder(DETALLADO);
       const { onImportado } = renderImportar();
 
       seleccionarArchivo(archivo("INFORME DETALLADO POR PROFESIONAL.xls"));
 
       const resumen = await screen.findByRole("status");
-      expect(resumen).toHaveTextContent("01/10/2026 – 31/10/2026 (mensual)");
+      expect(resumen).toHaveTextContent("01/10/2026 – 31/10/2026 (mes completo)");
+      expect(resumen).toHaveTextContent("Reemplaza la carga anterior de Oct 2026");
       expect(resumen).toHaveTextContent("1007 filas");
       expect(resumen).toHaveTextContent("174 profesionales");
       expect(resumen).toHaveTextContent("83 servicios");
       expect(resumen).toHaveTextContent("17 filas repetidas se sumaron");
-      expect(resumen).toHaveTextContent("Citas atendidas de Oct 2026 actualizadas para 78 profesionales");
+      expect(resumen).toHaveTextContent("Citas atendidas de Oct 2026 recalculadas para 78 profesionales");
       expect(onImportado).toHaveBeenCalledWith([202610]);
       expect(screen.queryByText(/servicios? nuevos?/i)).not.toBeInTheDocument();
     });
 
-    it("aclara que una carga semanal no modifica las citas atendidas", async () => {
-      responder({
-        ...DETALLADO,
-        fecha_final: "2026-10-07",
-        granularidad: "semanal",
-        filas_agrupadas: 0,
-        citas_atendidas: 0,
-        periodos: [],
-      });
+    it("un corte del mes en curso se marca como acumulado y también recalcula las citas atendidas", async () => {
+      responder({ ...DETALLADO, fecha_final: "2026-10-07", filas_agrupadas: 0, citas_atendidas: 40 });
       const { onImportado } = renderImportar();
 
       seleccionarArchivo(archivo("detallado.xls"));
 
       const resumen = await screen.findByRole("status");
-      expect(resumen).toHaveTextContent("01/10/2026 – 07/10/2026 (semanal)");
-      expect(resumen).toHaveTextContent(/no modifican las citas atendidas/i);
+      expect(resumen).toHaveTextContent("01/10/2026 – 07/10/2026 (acumulado al 7 oct)");
+      expect(resumen).toHaveTextContent("Citas atendidas de Oct 2026 recalculadas para 40 profesionales");
+      expect(resumen).not.toHaveTextContent(/semanal|mensual/i);
       expect(resumen).not.toHaveTextContent(/repetidas/i);
-      expect(onImportado).toHaveBeenCalledWith([]);
+      expect(onImportado).toHaveBeenCalledWith([202610]);
     });
 
     it("con servicios nuevos ofrece asignarles el área en el mismo resultado", async () => {

@@ -49,13 +49,12 @@ const PRIORIDAD: Prioridad = {
 };
 
 const DATOS: RespuestaAlertas = {
-  periodo: { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
+  periodo: { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31", parcial: false, corte: null },
   siguiente: { clave: "202611", etiqueta: "Nov 2026", etiqueta_larga: "Noviembre 2026" },
   alertas: [ALERTA, { ...ALERTA, ambito: { ...ALERTA.ambito, id: "891", nombre: "OTRO" }, mensaje: "Psicosocial — OTRO" }],
   conteo: { inasistencia_servicio: 2, disponibilidad_servicio: 0, inasistencia_profesional: 0, proyeccion_sobre_meta: 0 },
   total: 2,
   proyeccion: { areas: [], servicios: [] },
-  granularidad: "mensual",
   meta: 0.1,
   periodos_cargados: 4,
   min_periodos_proyeccion: 3,

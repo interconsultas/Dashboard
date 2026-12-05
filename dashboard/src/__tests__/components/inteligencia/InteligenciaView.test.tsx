@@ -43,14 +43,10 @@ import { PERMISOS_POR_DEFECTO } from "@/lib/acceso";
 
 /* ── Fixtures ── */
 
-const PERIODO = { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" };
+const PERIODO = { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31", parcial: false, corte: null };
 const CONTEXTO = {
-  granularidad: "mensual",
   periodo: PERIODO,
-  periodos: {
-    mensual: [{ ...PERIODO, clave: "202609", etiqueta_larga: "Septiembre 2026" }, PERIODO],
-    semanal: [{ clave: "2026-11-09", etiqueta: "9–15 nov", etiqueta_larga: "9–15 nov 2026", fecha_inicial: "2026-11-09", fecha_final: "2026-11-15" }],
-  },
+  periodos: [{ ...PERIODO, clave: "202609", etiqueta_larga: "Septiembre 2026" }, PERIODO],
   periodo_autorizaciones: 202610,
   atribucion: "nombre",
 };
@@ -145,11 +141,11 @@ describe("InteligenciaView", () => {
       expect(alertas).toHaveAttribute("aria-selected", "false");
     });
 
-    it("la pestaña Alertas conserva la granularidad", () => {
-      mockParams = new URLSearchParams("granularidad=semanal&periodo=2026-11-09");
+    it("la pestaña Alertas solo lleva la pestaña (evalúa el último mes)", () => {
+      mockParams = new URLSearchParams("granularidad=semanal&periodo=202609");
       renderVista();
       fireEvent.click(screen.getByRole("tab", { name: "Alertas" }));
-      expect(ultimaUrl()).toEqual({ pestana: "alertas", granularidad: "semanal" });
+      expect(ultimaUrl()).toEqual({ pestana: "alertas" });
     });
 
     it("la pestaña Simulador conserva el periodo y suelta el nodo", () => {
@@ -183,7 +179,7 @@ describe("InteligenciaView", () => {
     });
 
     it("sin cargas de citas muestra el estado vacío", () => {
-      respuestas.esquema = { data: { ...ESQUEMA, periodo: null, periodos: { mensual: [], semanal: [] } } };
+      respuestas.esquema = { data: { ...ESQUEMA, periodo: null, periodos: [] } };
       renderVista();
       expect(screen.getByText("Aún no hay informes de citas cargados")).toBeInTheDocument();
     });
@@ -197,16 +193,23 @@ describe("InteligenciaView", () => {
       expect(ultimaUrl()).toEqual({ periodo: "202609", nodo: "profesional:1053" });
     });
 
-    it("cambiar a semanal reinicia el periodo", () => {
+    it("no ofrece el selector Mensual/Semanal", () => {
       renderVista();
-      fireEvent.click(screen.getByRole("button", { name: "Semanal" }));
-      expect(ultimaUrl()).toEqual({ granularidad: "semanal" });
+      expect(screen.queryByRole("button", { name: "Semanal" })).not.toBeInTheDocument();
     });
 
-    it("pasa periodo y granularidad a la API", () => {
-      mockParams = new URLSearchParams("granularidad=semanal&periodo=2026-11-09");
+    it("pasa el periodo a la API e ignora la granularidad de enlaces anteriores", () => {
+      mockParams = new URLSearchParams("granularidad=semanal&periodo=202609");
       renderVista();
-      expect(claves()).toContain("/api/inteligencia/grafo?modo=esquema&granularidad=semanal&periodo=2026-11-09");
+      expect(claves()).toContain("/api/inteligencia/grafo?modo=esquema&periodo=202609");
+    });
+
+    it("un mes en curso lleva la marca de corte en el selector", () => {
+      respuestas.esquema = {
+        data: { ...ESQUEMA, periodos: [CONTEXTO.periodos[0], { ...PERIODO, fecha_final: "2026-10-12", parcial: true, corte: "acumulado al 12 oct" }] },
+      };
+      renderVista();
+      expect(within(screen.getByLabelText("Mes")).getAllByRole("option")[0]).toHaveTextContent("Octubre 2026 · acumulado al 12 oct");
     });
   });
 
@@ -343,7 +346,6 @@ describe("InteligenciaView › Simulador", () => {
   const { indicadores, metricasVacias } = jest.requireActual("@/lib/productividad/metricas");
   const ACTUAL = indicadores({ ...metricasVacias(), ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180 });
   const PRODUCTIVIDAD = {
-    granularidad: "mensual",
     meta_inasistencia: 0.1,
     periodos: CONTEXTO.periodos,
     periodo: "202610",
@@ -435,7 +437,7 @@ describe("InteligenciaView › Simulador", () => {
     expect(ultimaUrl()).toEqual({ pestana: "simulador", area: "Medicina general" });
   });
 
-  it("volver al mapa conserva granularidad y periodo", () => {
+  it("volver al mapa conserva el periodo", () => {
     mockParams = new URLSearchParams("pestana=simulador&periodo=202609&area=Salud+oral&prof=1");
     renderVista();
     fireEvent.click(screen.getByRole("tab", { name: "Mapa de relaciones" }));
@@ -475,12 +477,11 @@ describe("InteligenciaView › Simulador", () => {
 /* ── Alertas ── */
 
 describe("InteligenciaView — Alertas", () => {
-  const PERIODO_OCT = { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" };
+  const PERIODO_OCT = { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31", parcial: false, corte: null };
   const REGLAS = [
     { clave: "inasistencia_servicio", nombre: "Inasistencia alta sostenida por servicio", descripcion: "d", activa: true, umbral: 0.2, periodos: 2, minimo: 30, gravedad: "alta", actualizado_en: null, actualizado_por: null },
   ];
   const ALERTAS = {
-    granularidad: "mensual",
     periodo: PERIODO_OCT,
     siguiente: { clave: "202611", etiqueta: "Nov 2026", etiqueta_larga: "Noviembre 2026" },
     meta: 0.1,
@@ -526,10 +527,10 @@ describe("InteligenciaView — Alertas", () => {
     global.fetch = fetchOriginal;
   });
 
-  it("selecciona la pestaña, consulta las alertas de la granularidad y muestra proyección, prioridades, lista y reglas", () => {
+  it("selecciona la pestaña, consulta las alertas del último mes y muestra proyección, prioridades, lista y reglas", () => {
     renderVista();
     expect(screen.getByRole("tab", { name: "Alertas" })).toHaveAttribute("aria-selected", "true");
-    expect(claves()).toEqual(["/api/inteligencia/alertas?granularidad=mensual"]);
+    expect(claves()).toEqual(["/api/inteligencia/alertas"]);
     expect(screen.getByRole("heading", { name: "Prioridades" })).toBeInTheDocument();
     expect(screen.getByText("Sin prioridades: nada supera el impacto mínimo este periodo")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver todas las alertas (1)" }));
@@ -539,10 +540,9 @@ describe("InteligenciaView — Alertas", () => {
     expect(screen.getByText(/Último periodo: Octubre 2026/)).toBeInTheDocument();
   });
 
-  it("el selector de granularidad cambia la URL conservando la pestaña", () => {
+  it("no ofrece el selector de granularidad", () => {
     renderVista();
-    fireEvent.click(within(screen.getByRole("group", { name: "Granularidad" })).getByRole("button", { name: "Semanal" }));
-    expect(ultimaUrl()).toEqual({ pestana: "alertas", granularidad: "semanal" });
+    expect(screen.queryByRole("group", { name: "Granularidad" })).not.toBeInTheDocument();
   });
 
   it("dirección médica (solo ver) ve las reglas en solo consulta", () => {

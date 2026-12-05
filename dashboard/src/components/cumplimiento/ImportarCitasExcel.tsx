@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { fmtPeriodo } from "@/lib/periodo";
+import { etiquetaCorte } from "@/lib/productividad/periodos";
 import { ClasificarServiciosNuevos } from "@/components/citas/ClasificarServiciosNuevos";
 
 /** Resultado del Excel de citas por médico (una columna por mes). */
@@ -24,14 +25,13 @@ interface ResultadoDetallado {
   periodo: number;
   fecha_inicial: string; // YYYY-MM-DD
   fecha_final: string;
-  granularidad: "mensual" | "semanal";
   filas: number;
   registros: number;
   filas_agrupadas: number;
   profesionales: number;
   servicios: number;
   servicios_nuevos: { codigo: string; nombre: string }[];
-  /** Profesionales actualizados en citas_atendidas (0 en cargas semanales). */
+  /** Profesionales con citas_atendidas recalculadas para el mes de la carga. */
   citas_atendidas: number;
   periodos: number[];
   sin_catalogo: { documento: string; nombre: string | null }[];
@@ -76,7 +76,12 @@ function ListaColapsable({ etiqueta, children }: { etiqueta: string; children: R
 }
 
 function ResumenDetallado({ resultado }: { resultado: ResultadoDetallado }) {
-  const mensual = resultado.granularidad === "mensual";
+  // Cada carga es el acumulado del mes desde el día 1 y reemplaza la anterior del mismo mes
+  const corte = etiquetaCorte({
+    periodo: resultado.periodo,
+    fecha_inicial: resultado.fecha_inicial,
+    fecha_final: resultado.fecha_final,
+  });
   return (
     <>
       <p
@@ -84,7 +89,8 @@ function ResumenDetallado({ resultado }: { resultado: ResultadoDetallado }) {
         className="text-bien bg-bien-suave border border-bien/30 rounded-control px-3 py-2"
       >
         Informe detallado cargado: {fmtFecha(resultado.fecha_inicial)} –{" "}
-        {fmtFecha(resultado.fecha_final)} ({resultado.granularidad}).{" "}
+        {fmtFecha(resultado.fecha_final)} ({corte ?? "mes completo"}). Reemplaza la carga anterior de{" "}
+        {fmtPeriodo(resultado.periodo)}.{" "}
         {plural(resultado.filas, "fila", "filas")},{" "}
         {plural(resultado.profesionales, "profesional", "profesionales")},{" "}
         {plural(resultado.servicios, "servicio", "servicios")}
@@ -92,13 +98,11 @@ function ResumenDetallado({ resultado }: { resultado: ResultadoDetallado }) {
           ? ` (${plural(resultado.filas_agrupadas, "fila repetida se sumó", "filas repetidas se sumaron")})`
           : ""}
         .{" "}
-        {mensual
-          ? `Citas atendidas de ${fmtPeriodo(resultado.periodo)} actualizadas para ${plural(
-              resultado.citas_atendidas,
-              "profesional",
-              "profesionales"
-            )}.`
-          : "Las cargas semanales no modifican las citas atendidas del mes."}
+        {`Citas atendidas de ${fmtPeriodo(resultado.periodo)} recalculadas para ${plural(
+          resultado.citas_atendidas,
+          "profesional",
+          "profesionales"
+        )}.`}
       </p>
 
       {resultado.servicios_nuevos.length > 0 && <ClasificarServiciosNuevos servicios={resultado.servicios_nuevos} />}

@@ -2,13 +2,12 @@
 
 import { useId, useMemo, useState } from "react";
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
-import type { Granularidad } from "@/lib/productividad/periodos";
+import { etiquetaConCorte } from "@/lib/productividad/periodos";
 import { etiquetaProfesional, etiquetaServicio } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Boton } from "@/components/ui/Boton";
 import CheckDropdown from "@/components/ui/CheckDropdown";
 import { CLASES_CAMPO, CLASES_ETIQUETA_CAMPO } from "@/components/ui/clases";
-import { Segmentado } from "@/components/ui/Segmentado";
 
 /* ── Styles ──────────────────────────────────────── */
 
@@ -24,7 +23,6 @@ export interface PropsSegmentadores {
   periodo: string | null;
   periodos: RespuestaProductividad["periodos"];
   opciones: RespuestaProductividad["opciones"];
-  onGranularidad: (g: Granularidad) => void;
   onPeriodo: (clave: string) => void;
   /** Áreas elegidas en las casillas; vacía = todas. */
   onAreas: (areas: string[]) => void;
@@ -113,7 +111,6 @@ export function Segmentadores({
   periodo,
   periodos,
   opciones,
-  onGranularidad,
   onPeriodo,
   onAreas,
   onServicios,
@@ -122,8 +119,7 @@ export function Segmentadores({
   onVerFicha,
 }: PropsSegmentadores) {
   const id = useId();
-  const listaPeriodos = periodos[filtros.granularidad];
-  const sinSemanas = periodos.semanal.length === 0;
+  const listaPeriodos = periodos;
 
   const servicios = useMemo(
     () =>
@@ -185,7 +181,7 @@ export function Segmentadores({
   const resumido = colapsable && !detalle;
 
   const chips: Chip[] = [];
-  if (periodoSel) chips.push({ clave: "periodo", texto: periodoSel.etiqueta_larga });
+  if (periodoSel) chips.push({ clave: "periodo", texto: etiquetaConCorte(periodoSel) });
   for (const g of grupos) {
     if (resumido && g.chips.length > 1) {
       chips.push({ clave: `${g.clave}-resumen`, texto: `${g.chips.length} ${g.plural}`, quitar: g.quitarTodos });
@@ -197,26 +193,8 @@ export function Segmentadores({
   return (
     <div className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta px-4 py-3 flex flex-wrap gap-3 items-end sticky top-0 md:top-4 z-10">
       <div>
-        <span className={labelCls}>Periodo</span>
-        <Segmentado
-          etiqueta="Periodo"
-          valor={filtros.granularidad}
-          onCambiar={onGranularidad}
-          opciones={[
-            { valor: "mensual", etiqueta: "Mensual" },
-            {
-              valor: "semanal",
-              etiqueta: "Semanal",
-              deshabilitada: sinSemanas,
-              titulo: sinSemanas ? "Disponible al cargar informes semanales" : undefined,
-            },
-          ]}
-        />
-      </div>
-
-      <div>
         <label htmlFor={`${id}-periodo`} className={labelCls}>
-          {filtros.granularidad === "mensual" ? "Mes" : "Semana"}
+          Mes
         </label>
         <select
           id={`${id}-periodo`}
@@ -231,7 +209,7 @@ export function Segmentadores({
             .reverse()
             .map((p) => (
               <option key={p.clave} value={p.clave}>
-                {p.etiqueta_larga}
+                {etiquetaConCorte(p)}
               </option>
             ))}
         </select>

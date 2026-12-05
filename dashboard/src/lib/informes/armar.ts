@@ -50,8 +50,7 @@ export async function armarInforme(params: URLSearchParams, user: { rol: Rol } |
 
   if (tipo === "mensual") {
     const mensual = {
-      granularidad: "mensual" as const,
-      periodo: filtros.granularidad === "mensual" ? filtros.periodo : null,
+      periodo: filtros.periodo,
       areas: [],
       servicios: [],
       profesionales: [],
@@ -60,7 +59,7 @@ export async function armarInforme(params: URLSearchParams, user: { rol: Rol } |
       user !== null && cumpleRequisito(await obtenerPermisos(user.rol), PERMISOS_API["/api/inteligencia/alertas"].GET);
     const [datos, alertas] = await Promise.all([
       consultarProductividad(mensual, areas),
-      veInteligencia ? obtenerAlertas("mensual") : Promise.resolve(null),
+      veInteligencia ? obtenerAlertas() : Promise.resolve(null),
     ]);
     return { modelo: informeMensual(datos, alertas, ahora), graficas: datosGraficasMensual(datos) };
   }

@@ -86,7 +86,7 @@ describe("/api/admin/citas/areas", () => {
       });
     });
 
-    it("cuenta las asignadas solo de la carga mensual del último mes cargado", async () => {
+    it("cuenta las asignadas de la carga del último mes cargado", async () => {
       mockQuery.mockImplementation((async (sql: string) =>
         plano(sql).includes("MAX(periodo)") ? [{ periodo: 202610 }] : []) as never);
 
@@ -94,17 +94,18 @@ describe("/api/admin/citas/areas", () => {
 
       const consultaPeriodo = mockQuery.mock.calls.map((c) => plano(c[0])).find((s) =>
         s.includes("MAX(periodo)"))!;
-      expect(consultaPeriodo).toContain("granularidad = 'mensual'");
+      expect(consultaPeriodo).not.toContain("granularidad");
 
       const [sql, params] = mockQuery.mock.calls.find((c) =>
         plano(c[0]).includes("FROM servicios_citas"))!;
       // Sin regla de palabras clave: no hay área sugerida
       expect(plano(sql)).not.toMatch(/area_regla|clasificar_area_servicio|area_para_servicio/);
-      expect(plano(sql)).toContain("c.granularidad = 'mensual' AND c.periodo = $1");
+      expect(plano(sql)).toContain("AND c.periodo = $1");
+      expect(plano(sql)).not.toContain("granularidad");
       expect(params).toEqual([202610]);
     });
 
-    it("sin cargas mensuales retorna periodo null", async () => {
+    it("sin cargas retorna periodo null", async () => {
       mockQuery.mockImplementation((async (sql: string) =>
         plano(sql).includes("MAX(periodo)") ? [{ periodo: null }] : []) as never);
 

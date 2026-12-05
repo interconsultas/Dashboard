@@ -23,11 +23,12 @@ const SERVICIOS = [
 ];
 
 const CARGAS: CargaBD[] = [
-  { granularidad: "mensual", periodo: 202608, fecha_inicial: "2026-08-01", fecha_final: "2026-08-31" },
-  { granularidad: "mensual", periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-  { granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
-  { granularidad: "semanal", periodo: 202610, fecha_inicial: "2026-10-05", fecha_final: "2026-10-11" },
+  { periodo: 202608, fecha_inicial: "2026-08-01", fecha_final: "2026-08-31" },
+  { periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
+  { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
 ];
+/** Octubre en curso: cargado del 1 al 12. */
+const OCT_PARCIAL: CargaBD[] = [...CARGAS.slice(0, 2), { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-12" }];
 
 function met(ofertadas: number, asignadas: number, inasistidas: number, disponibles: number): Metricas {
   return { ...metricasVacias(), ofertadas, asignadas, inasistidas, disponibles };
@@ -66,7 +67,7 @@ function entrada(filtros: Partial<FiltrosProductividad> = {}, extra: Partial<Ent
   const f = { ...FILTROS_VACIOS, ...filtros };
   return {
     filtros: f,
-    carga: resolverCarga(CARGAS, f.granularidad, f.periodo),
+    carga: resolverCarga(CARGAS, f.periodo),
     cargas: CARGAS,
     areas: AREAS,
     colores: { [MG]: "#2A5299" },
@@ -78,31 +79,30 @@ function entrada(filtros: Partial<FiltrosProductividad> = {}, extra: Partial<Ent
 }
 
 describe("resolverCarga", () => {
-  it("sin periodo: la carga más reciente de la granularidad", () => {
-    expect(resolverCarga(CARGAS, "mensual", null)?.periodo).toBe(202610);
-    expect(resolverCarga(CARGAS, "semanal", null)?.fecha_inicial).toBe("2026-10-05");
+  it("sin periodo: la carga más reciente", () => {
+    expect(resolverCarga(CARGAS, null)?.periodo).toBe(202610);
+    expect(resolverCarga([...CARGAS].reverse(), null)?.periodo).toBe(202610);
   });
 
   it("con periodo existente: esa carga", () => {
-    expect(resolverCarga(CARGAS, "mensual", "202609")?.periodo).toBe(202609);
+    expect(resolverCarga(CARGAS, "202609")?.periodo).toBe(202609);
   });
 
   it("con periodo inexistente: la más reciente", () => {
-    expect(resolverCarga(CARGAS, "mensual", "202501")?.periodo).toBe(202610);
+    expect(resolverCarga(CARGAS, "202501")?.periodo).toBe(202610);
   });
 
-  it("sin cargas de la granularidad: null", () => {
-    expect(resolverCarga(CARGAS.filter((c) => c.granularidad === "mensual"), "semanal", null)).toBeNull();
+  it("sin cargas: null", () => {
+    expect(resolverCarga([], null)).toBeNull();
   });
 });
 
 describe("construirProductividad — periodos y selección", () => {
-  it("lista los periodos mensuales y semanales en orden cronológico con su etiqueta", () => {
+  it("lista los meses cargados en orden cronológico con su etiqueta", () => {
     const r = construirProductividad(entrada());
-    expect(r.periodos.mensual.map((p) => p.clave)).toEqual(["202608", "202609", "202610"]);
-    expect(r.periodos.mensual[2].etiqueta).toBe("Oct 2026");
-    expect(r.periodos.semanal.map((p) => p.clave)).toEqual(["2026-10-05"]);
-    expect(r.granularidad).toBe("mensual");
+    expect(r.periodos.map((p) => p.clave)).toEqual(["202608", "202609", "202610"]);
+    expect(r.periodos[2]).toMatchObject({ etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", parcial: false, corte: null });
+    expect(r).not.toHaveProperty("granularidad");
     expect(r.periodo).toBe("202610");
     expect(r.opciones.colores_area).toEqual({ [MG]: "#2A5299" });
   });
@@ -138,9 +138,9 @@ describe("construirProductividad — KPIs", () => {
       const periodo = 202501 + (i % 12) + Math.floor(i / 12) * 100;
       const mes = String(periodo % 100).padStart(2, "0");
       const anio = Math.floor(periodo / 100);
-      return { granularidad: "mensual", periodo, fecha_inicial: `${anio}-${mes}-01`, fecha_final: `${anio}-${mes}-28` };
+      return { periodo, fecha_inicial: `${anio}-${mes}-01`, fecha_final: `${anio}-${mes}-28` };
     });
-    const r2 = construirProductividad({ ...entrada(), cargas: muchas, carga: resolverCarga(muchas, "mensual", null) });
+    const r2 = construirProductividad({ ...entrada(), cargas: muchas, carga: resolverCarga(muchas, null) });
     expect(r2.kpis.serie).toHaveLength(12);
     expect(r2.kpis.serie[11].clave).toBe("202602");
   });
@@ -251,11 +251,11 @@ describe("construirProductividad — ventana de periodos", () => {
     const d = new Date(Date.UTC(2025, 8 + i, 1));
     const ini = d.toISOString().slice(0, 10);
     const fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
-    return { granularidad: "mensual" as const, periodo: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1, fecha_inicial: ini, fecha_final: fin };
+    return { periodo: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1, fecha_inicial: ini, fecha_final: fin };
   });
   const filas = MESES.map((c) => fila(c.fecha_inicial, "11", met(100, 90, 9, 10)));
   const con = (periodo: string | null) =>
-    construirProductividad(entrada({ periodo }, { cargas: MESES, carga: resolverCarga(MESES, "mensual", periodo), filas }));
+    construirProductividad(entrada({ periodo }, { cargas: MESES, carga: resolverCarga(MESES, periodo), filas }));
 
   it("la tendencia y el mapa de calor muestran los últimos 12 periodos hasta el seleccionado", () => {
     const r = con(null);
@@ -274,7 +274,7 @@ describe("construirProductividad — ventana de periodos", () => {
   });
 
   it("el selector de periodos sigue ofreciendo todos los meses cargados", () => {
-    expect(con(null).periodos.mensual).toHaveLength(14);
+    expect(con(null).periodos).toHaveLength(14);
   });
 });
 
@@ -282,8 +282,8 @@ describe("construirProductividad — sin datos", () => {
   it("sin cargas devuelve todo vacío sin fallar", () => {
     const r = construirProductividad({ ...entrada(), cargas: [], carga: null, filas: [], profesionales: [] });
     expect(r.periodo).toBeNull();
-    expect(r.periodos).toEqual({ mensual: [], semanal: [] });
-    expect(r.kpis).toEqual({ actual: null, anterior: null, periodo_anterior: null, serie: [] });
+    expect(r.periodos).toEqual([]);
+    expect(r.kpis).toEqual({ actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] });
     expect(r.tendencia).toEqual([]);
     expect(r.embudo).toBeNull();
     expect(r.mapa_calor.celdas).toEqual([]);
@@ -291,11 +291,33 @@ describe("construirProductividad — sin datos", () => {
     expect(r.matriz).toEqual({ areas: [], total: null });
     expect(r.profesionales).toEqual({ con_agenda: 0, destacados: 0, lista: [] });
   });
+});
 
-  it("semanal sin cargas semanales: vacío pero conserva la lista mensual", () => {
-    const r = construirProductividad(entrada({ granularidad: "semanal" }, { cargas: CARGAS.slice(0, 3), carga: null, filas: [] }));
-    expect(r.periodo).toBeNull();
-    expect(r.periodos.mensual).toHaveLength(3);
-    expect(r.periodos.semanal).toEqual([]);
+describe("construirProductividad — mes en curso (carga parcial)", () => {
+  const parcial = (periodo: string | null = null) =>
+    construirProductividad(entrada({ periodo }, { cargas: OCT_PARCIAL, carga: resolverCarga(OCT_PARCIAL, periodo) }));
+
+  it("marca el periodo parcial con su fecha de corte; los meses completos no", () => {
+    const r = parcial();
+    expect(r.periodos[2]).toMatchObject({
+      clave: "202610",
+      etiqueta_larga: "Octubre 2026",
+      fecha_final: "2026-10-12",
+      parcial: true,
+      corte: "acumulado al 12 oct",
+    });
+    expect(r.periodos[1]).toMatchObject({ parcial: false, corte: null });
+  });
+
+  it("los KPIs indican que el periodo seleccionado es parcial", () => {
+    expect(parcial().kpis.parcial).toBe(true);
+    expect(parcial("202609").kpis.parcial).toBe(false);
+    expect(construirProductividad(entrada()).kpis.parcial).toBe(false);
+  });
+
+  it("la tendencia y las sparklines marcan solo el punto parcial", () => {
+    const r = parcial();
+    expect(r.tendencia.map((p) => p.parcial)).toEqual([false, false, true]);
+    expect(r.kpis.serie.map((p) => p.parcial)).toEqual([false, false, true]);
   });
 });

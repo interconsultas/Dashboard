@@ -22,8 +22,8 @@ function req(qs = ""): Request {
 const plano = (sql: string) => sql.replace(/\s+/g, " ");
 
 const CARGAS = [
-  { granularidad: "mensual", periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-  { granularidad: "mensual", periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
+  { periodo: 202609, fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
+  { periodo: 202610, fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
 ];
 
 const METRICAS = {
@@ -43,7 +43,7 @@ function mockBD(opciones: { filas?: unknown[] } = {}) {
   mockQuery.mockImplementation((async (sql: string) => {
     const s = plano(sql);
     if (s.includes("FROM areas_servicio ORDER BY")) return [{ nombre: "Medicina general" }, { nombre: "Salud oral" }];
-    if (s.includes("SELECT DISTINCT granularidad")) return CARGAS;
+    if (s.includes("SELECT DISTINCT periodo")) return CARGAS;
     if (s.includes("v_citas_area_principal")) return PARES;
     if (s.includes("FROM v_citas_area")) return opciones.filas ?? FILAS;
     return [];
@@ -96,17 +96,18 @@ describe("GET /api/productividad/profesional", () => {
   });
 
   describe("consultas", () => {
-    it("filas del profesional por granularidad y documento, con parámetros", async () => {
-      await GET(req("documento=1053&granularidad=mensual"));
+    it("filas del profesional por documento, con parámetros; ignora la granularidad de enlaces viejos", async () => {
+      const res = await GET(req("documento=1053&granularidad=semanal"));
+      expect(res.status).toBe(200);
       const filas = llamada("FROM v_citas_area v WHERE");
-      expect(filas.sql).toContain("v.granularidad = $1");
-      expect(filas.sql).toContain("v.documento = $2");
-      expect(filas.params).toEqual(["mensual", "1053"]);
+      expect(filas.sql).toContain("v.documento = $1");
+      expect(filas.sql).not.toContain("granularidad");
+      expect(filas.params).toEqual(["1053"]);
     });
 
-    it("los pares se consultan para la carga seleccionada", async () => {
+    it("los pares se consultan para el mes seleccionado", async () => {
       await GET(req("documento=1053&periodo=202609"));
-      expect(llamada("v_citas_area_principal").params).toEqual(["mensual", "2026-09-01", "2026-09-30"]);
+      expect(llamada("v_citas_area_principal").params).toEqual([202609]);
     });
 
     it("nunca interpola los valores en el SQL", async () => {
@@ -139,7 +140,7 @@ describe("GET /api/productividad/profesional", () => {
       expect(body.tendencia.map((p: { clave: string }) => p.clave)).toEqual(["202609", "202610"]);
     });
 
-    it("404 si el profesional no tiene agenda en la granularidad", async () => {
+    it("404 si el profesional no tiene agenda en los meses cargados", async () => {
       mockBD({ filas: [] });
       const res = await GET(req("documento=999"));
       expect(res.status).toBe(404);

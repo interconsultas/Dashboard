@@ -13,14 +13,10 @@ const MG = ind({ ofertadas: 600, asignadas: 500, inasistidas: 100, disponibles: 
 const SO = ind({ ofertadas: 400, asignadas: 300, inasistidas: 20, disponibles: 100 });
 
 export const PRODUCTIVIDAD: RespuestaProductividad = {
-  granularidad: "mensual",
-  periodos: {
-    mensual: [
-      { clave: "202609", etiqueta: "Sep 2026", etiqueta_larga: "Septiembre 2026", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30" },
-      { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31" },
-    ],
-    semanal: [],
-  },
+  periodos: [
+    { clave: "202609", etiqueta: "Sep 2026", etiqueta_larga: "Septiembre 2026", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30", parcial: false, corte: null },
+    { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31", parcial: false, corte: null },
+  ],
   periodo: "202610",
   meta_inasistencia: 0.1,
   opciones: {
@@ -39,6 +35,7 @@ export const PRODUCTIVIDAD: RespuestaProductividad = {
     actual: OCT,
     anterior: SEP,
     periodo_anterior: "202609",
+    parcial: false,
     serie: [
       { clave: "202609", etiqueta: "Sep 2026", ...SEP },
       { clave: "202610", etiqueta: "Oct 2026", ...OCT },
@@ -72,10 +69,10 @@ export const FICHA: RespuestaFichaProfesional = {
   documento: "1053",
   nombre: "PROFESIONAL A",
   area_principal: "Salud oral",
-  granularidad: "mensual",
   periodo: "202610",
   meta_inasistencia: 0.1,
   etiqueta_periodo: "Octubre 2026",
+  corte: null,
   actual: SO,
   institucion: { pct_inasistencia: 0.15 },
   percentil: 80,
@@ -88,8 +85,7 @@ export const FICHA: RespuestaFichaProfesional = {
 };
 
 export const ALERTAS = {
-  granularidad: "mensual",
-  periodo: PRODUCTIVIDAD.periodos.mensual[1],
+  periodo: PRODUCTIVIDAD.periodos[1],
   siguiente: { clave: "202611", etiqueta: "Nov 2026", etiqueta_larga: "Noviembre 2026" },
   alertas: [],
   conteo: {},
@@ -134,3 +130,13 @@ export const ALERTAS = {
     servicios: [],
   },
 } as unknown as RespuestaAlertas;
+
+/** Octubre en curso: cargado del 1 al 12. */
+export const PRODUCTIVIDAD_PARCIAL: RespuestaProductividad = {
+  ...PRODUCTIVIDAD,
+  periodos: [
+    PRODUCTIVIDAD.periodos[0],
+    { ...PRODUCTIVIDAD.periodos[1], fecha_final: "2026-10-12", parcial: true, corte: "acumulado al 12 oct" },
+  ],
+  kpis: { ...PRODUCTIVIDAD.kpis, parcial: true },
+};

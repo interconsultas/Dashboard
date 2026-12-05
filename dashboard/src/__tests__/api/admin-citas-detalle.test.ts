@@ -50,10 +50,25 @@ const FILAS_SERVICIO = [
   },
 ];
 
-function mockConsultas(filas: unknown[] = FILAS_SERVICIO, periodos = [{ periodo: 202610 }, { periodo: 202609 }]) {
+const CARGA = [
+  {
+    fecha_inicial: "2026-12-01",
+    fecha_final: "2026-12-12",
+    archivo_fuente: "INFORME DETALLADO.xls",
+    cargado_en: new Date("2026-12-12T15:30:00Z"),
+  },
+];
+
+function mockConsultas(
+  filas: unknown[] = FILAS_SERVICIO,
+  periodos = [{ periodo: 202610 }, { periodo: 202609 }],
+  carga: unknown[] = CARGA
+) {
   mockQuery.mockImplementation((async (sql: string) =>
-    sql.includes("DISTINCT periodo") ? periodos : filas) as never);
+    sql.includes("DISTINCT periodo") ? periodos : sql.includes("archivo_fuente") ? carga : filas) as never);
 }
+
+const esDetalle = (sql: string) => !sql.includes("DISTINCT periodo") && !sql.includes("archivo_fuente");
 
 describe("GET /api/admin/citas/detalle", () => {
   beforeEach(() => {
@@ -88,14 +103,14 @@ describe("GET /api/admin/citas/detalle", () => {
     }
   );
 
-  it("consulta solo las cargas mensuales del periodo con parámetros", async () => {
+  it("consulta la carga del periodo con parámetros", async () => {
     await GET(reqGet("?periodo=202610"));
 
-    const detalle = mockQuery.mock.calls.find(([sql]) => !sql.includes("DISTINCT periodo"));
+    const detalle = mockQuery.mock.calls.find(([sql]) => esDetalle(sql));
     expect(detalle).toBeDefined();
     const [sql, params] = detalle!;
     expect(sql).toContain("FROM citas_profesional_servicio");
-    expect(sql).toContain("granularidad = 'mensual'");
+    expect(sql).not.toContain("granularidad");
     expect(sql).toContain("periodo = $1");
     expect(sql).toContain("LEFT JOIN servicios_citas");
     expect(sql).toContain("GROUP BY");
@@ -103,7 +118,35 @@ describe("GET /api/admin/citas/detalle", () => {
     expect(params).toEqual([202610]);
 
     const periodos = mockQuery.mock.calls.find(([sql]) => sql.includes("DISTINCT periodo"));
-    expect(periodos![0]).toContain("granularidad = 'mensual'");
+    expect(periodos![0]).not.toContain("granularidad");
+    const carga = mockQuery.mock.calls.find(([sql]) => sql.includes("archivo_fuente"));
+    expect(carga![0]).toContain("WHERE periodo = $1");
+    expect(carga![1]).toEqual([202610]);
+  });
+
+  it("informa el rango cargado del mes, el archivo, la fecha de carga y la cobertura", async () => {
+    const body = await (await GET(reqGet("?periodo=202612"))).json();
+
+    expect(body.carga).toEqual({
+      fecha_inicial: "2026-12-01",
+      fecha_final: "2026-12-12",
+      archivo_fuente: "INFORME DETALLADO.xls",
+      cargado_en: "2026-12-12T15:30:00.000Z",
+      dias_cubiertos: 12,
+      dias_mes: 31,
+    });
+  });
+
+  it("un mes completo cubre todos sus días; sin carga, carga es null", async () => {
+    mockConsultas(FILAS_SERVICIO, undefined, [
+      { fecha_inicial: "2026-02-01", fecha_final: "2026-02-28", archivo_fuente: null, cargado_en: new Date("2026-03-02T12:00:00Z") },
+    ]);
+    const completo = await (await GET(reqGet("?periodo=202602"))).json();
+    expect(completo.carga).toMatchObject({ dias_cubiertos: 28, dias_mes: 28, archivo_fuente: null });
+
+    mockConsultas([], [], []);
+    const vacio = await (await GET(reqGet("?periodo=202601"))).json();
+    expect(vacio.carga).toBeNull();
   });
 
   it("agrupa por profesional con sumas, número de servicios y desglose por servicio", async () => {
@@ -137,7 +180,7 @@ describe("GET /api/admin/citas/detalle", () => {
     ]);
   });
 
-  it("calcula los totales del periodo y lista los periodos con carga mensual", async () => {
+  it("calcula los totales del periodo y lista los periodos cargados", async () => {
     const body = await (await GET(reqGet("?periodo=202610"))).json();
 
     expect(body.totales).toEqual({
@@ -171,7 +214,7 @@ describe("GET /api/admin/citas/detalle", () => {
     expect(body.totales.pendientes_por_asistir).toBe(14);
   });
 
-  it("retorna listas vacías y totales en cero si el mes no tiene carga mensual", async () => {
+  it("retorna listas vacías y totales en cero si el mes no tiene carga", async () => {
     mockConsultas([], []);
 
     const body = await (await GET(reqGet("?periodo=202601"))).json();

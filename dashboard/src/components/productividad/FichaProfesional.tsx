@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
 import { aQueryString, type FiltrosProductividad } from "@/lib/productividad/filtros";
 import { opcionesServiciosFicha, opcionesTendenciaFicha } from "@/lib/productividad/graficas";
+import { etiquetaConCorte } from "@/lib/productividad/periodos";
 import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import type { RespuestaFichaProfesional } from "@/lib/productividad/tipos";
 import { urlInforme } from "@/lib/informes/descarga";
@@ -95,7 +96,9 @@ export function FichaProfesional({ documento, filtros, onCerrar }: Props) {
             <p className="text-sm text-tinta-3 mt-0.5">
               CC {documento}
               {data?.area_principal ? ` · ${data.area_principal}` : ""}
-              {data?.etiqueta_periodo ? ` · ${data.etiqueta_periodo}` : ""}
+              {data?.etiqueta_periodo
+                ? ` · ${etiquetaConCorte({ etiqueta_larga: data.etiqueta_periodo, corte: data.corte })}`
+                : ""}
             </p>
           </div>
           <button

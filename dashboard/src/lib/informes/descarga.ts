@@ -12,7 +12,7 @@ const RUTAS: Record<FormatoInforme, string> = { excel: "/api/informes/excel", pd
 
 /**
  * URL del informe. El mensual no lleva filtros de área, servicio ni
- * profesional, y solo lleva el periodo si es un mes (en semanal: el último mes).
+ * profesional: solo el periodo elegido (sin periodo: el último mes cargado).
  */
 export function urlInforme(
   formato: FormatoInforme,
@@ -22,7 +22,7 @@ export function urlInforme(
 ): string {
   const params = new URLSearchParams({ tipo });
   if (tipo === "mensual") {
-    if (filtros.granularidad === "mensual" && filtros.periodo) params.set("periodo", filtros.periodo);
+    if (filtros.periodo) params.set("periodo", filtros.periodo);
   } else {
     new URLSearchParams(aQueryString(filtros)).forEach((v, k) => params.set(k, v));
     if (tipo === "ficha" && documento) params.set("documento", documento);

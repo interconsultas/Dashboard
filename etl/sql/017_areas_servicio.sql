@@ -10,8 +10,8 @@
 --     Las cargas nunca reclasifican un servicio existente.
 --   - clasificar_area_servicio(nombre): ÚNICO lugar donde viven las
 --     reglas por defecto (sin tildes ni mayúsculas, gana la primera).
---   - v_citas_area / v_citas_area_principal: vistas simples (no
---     materializadas: ~1.000 filas por mes) que consulta el tablero.
+--   - Las vistas v_citas_area / v_citas_area_principal que consulta el
+--     tablero se definen en 023_citas_carga_mensual.sql (por periodo).
 --
 -- Depende solo de 016. No toca las vistas de 006/013/015, así que se
 -- puede ejecutar en cualquier orden respecto a ellas. Idempotente.
@@ -74,57 +74,3 @@ $$;
 UPDATE servicios_citas SET area = clasificar_area_servicio(nombre_servicio) WHERE area IS NULL;
 
 ALTER TABLE servicios_citas ALTER COLUMN area SET NOT NULL;
-
--- Cada fila del informe detallado con el servicio y su área
-CREATE OR REPLACE VIEW v_citas_area AS
-SELECT c.id,
-       c.tipo_documento,
-       c.documento,
-       c.nombre_profesional,
-       c.codigo_ips,
-       c.nombre_ips,
-       c.codigo_servicio,
-       s.nombre_servicio,
-       s.area,
-       a.orden AS area_orden,
-       c.plan_agrupador,
-       c.tiempo_servicio,
-       c.creadas,
-       c.bloqueadas,
-       c.ofertadas,
-       c.disponibles,
-       c.asignadas,
-       c.confirmadas,
-       c.confirmadas_sin_atencion,
-       c.inasistidas,
-       c.canceladas,
-       c.pendientes_por_asistir,
-       c.fecha_inicial,
-       c.fecha_final,
-       c.periodo,
-       c.granularidad
-FROM citas_profesional_servicio c
-JOIN servicios_citas s ON s.codigo_servicio = c.codigo_servicio
-JOIN areas_servicio a ON a.nombre = s.area;
-
--- Área principal de cada profesional en cada carga (mes o semana): la de
--- más citas asignadas; en empate, la primera según areas_servicio.orden.
-CREATE OR REPLACE VIEW v_citas_area_principal AS
-SELECT DISTINCT ON (granularidad, fecha_inicial, fecha_final, tipo_documento, documento)
-       granularidad,
-       periodo,
-       fecha_inicial,
-       fecha_final,
-       tipo_documento,
-       documento,
-       area AS area_principal,
-       asignadas AS asignadas_area_principal
-FROM (
-    SELECT granularidad, periodo, fecha_inicial, fecha_final, tipo_documento, documento,
-           area, area_orden, SUM(asignadas)::int AS asignadas
-    FROM v_citas_area
-    GROUP BY granularidad, periodo, fecha_inicial, fecha_final, tipo_documento, documento,
-             area, area_orden
-) por_area
-ORDER BY granularidad, fecha_inicial, fecha_final, tipo_documento, documento,
-         asignadas DESC, area_orden;

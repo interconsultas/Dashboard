@@ -18,7 +18,6 @@ import {
 import { parseIdNodo, type TipoObjeto } from "@/lib/inteligencia/ontologia";
 import { fusionarSubgrafos, type Subgrafo } from "@/lib/inteligencia/grafica";
 import type { RespuestaBusqueda, RespuestaEsquema, RespuestaVecindario } from "@/lib/inteligencia/tipos";
-import type { Granularidad } from "@/lib/productividad/periodos";
 import { usePuedeVer } from "@/components/layout/RolContext";
 import { Spinner } from "@/components/ui/Spinner";
 import { clasesBoton } from "@/components/ui/Boton";
@@ -46,7 +45,7 @@ const opcionesSWR = {
   },
 };
 
-/** URL de la API: modo y sus parámetros primero, luego granularidad y periodo. */
+/** URL de la API: modo y sus parámetros primero, luego el periodo. */
 function urlApi(modo: string, extra: Record<string, string>, estado: EstadoInteligencia): string {
   const params = new URLSearchParams({ modo, ...extra });
   const contexto = queryEstado({ ...estado, nodo: null });
@@ -82,7 +81,7 @@ function Alerta({ children }: { children: React.ReactNode }) {
 
 /**
  * Contenedor de Inteligencia: la pestaña vive en la URL (`?pestana=simulador`;
- * sin ella, el mapa). Al cambiar de pestaña se conservan granularidad y periodo.
+ * sin ella, el mapa). Al cambiar de pestaña se conserva el periodo.
  */
 export default function InteligenciaView() {
   const searchParams = useSearchParams();
@@ -134,7 +133,6 @@ function VistaMapa() {
   );
   const centrar = useCallback((id: string | null) => navegar({ ...estado, nodo: id }), [navegar, estado]);
 
-  const onGranularidad = (granularidad: Granularidad) => navegar({ ...estado, granularidad, periodo: null });
   const onPeriodo = (periodo: string) => navegar({ ...estado, periodo });
 
   /* ── Rastro de nodos visitados ── */
@@ -160,7 +158,7 @@ function VistaMapa() {
   const [extras, setExtras] = useState<Subgrafo[]>([]);
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
   const [errorExpandir, setErrorExpandir] = useState<string | null>(null);
-  const contextoClave = `${estado.granularidad}|${estado.periodo}|${nodo}`;
+  const contextoClave = `${estado.periodo}|${nodo}`;
   useEffect(() => {
     setExtras([]);
     setExpandidos(new Set());
@@ -222,7 +220,7 @@ function VistaMapa() {
 
   const onPestana = (p: Pestana) => {
     if (p === "mapa") return;
-    router.push(`${pathname}?${queryPestana(p, { granularidad: estado.granularidad, periodo: estado.periodo })}`, { scroll: false });
+    router.push(`${pathname}?${queryPestana(p, { periodo: estado.periodo })}`, { scroll: false });
   };
 
 
@@ -230,13 +228,7 @@ function VistaMapa() {
     <EncabezadoInteligencia pestana="mapa" onPestana={onPestana}>
       {validando && <Spinner className="h-4 w-4 text-primario/50" />}
       {contexto && (
-        <SelectorPeriodo
-          granularidad={estado.granularidad}
-          periodo={contexto.periodo?.clave ?? null}
-          periodos={contexto.periodos}
-          onGranularidad={onGranularidad}
-          onPeriodo={onPeriodo}
-        />
+        <SelectorPeriodo periodo={contexto.periodo?.clave ?? null} periodos={contexto.periodos} onPeriodo={onPeriodo} />
       )}
     </EncabezadoInteligencia>
   );
@@ -396,7 +388,6 @@ function VistaMapa() {
             aristas={vecindario && centro ? vecindario.aristas : []}
             mas={vecindario && centro ? vecindario.mas : []}
             expandidos={expandidos}
-            granularidad={estado.granularidad}
             periodo={periodoClave}
             veProductividad={veProductividad}
             onCentrar={(id) => centrar(id)}
