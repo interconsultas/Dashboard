@@ -44,7 +44,8 @@ def test_detalle_con_todas_las_columnas():
         assert columna in tabla
     for metrica in METRICAS:
         assert f"{metrica} INT NOT NULL" in tabla
-    assert "CHECK (granularidad IN ('mensual', 'semanal'))" in tabla
+    # Desde 023 no hay granularidad: una sola carga acumulada por mes (issue #59)
+    assert "granularidad" not in SQL
     assert "CHECK (fecha_final >= fecha_inicial)" in tabla
 
 
@@ -56,7 +57,7 @@ def test_llave_natural_unica_con_el_rango():
 
 
 def test_indices_de_consulta():
-    for columnas in ("(periodo)", "(documento)", "(codigo_servicio)", "(granularidad, fecha_inicial, fecha_final)"):
+    for columnas in ("(periodo)", "(documento)", "(codigo_servicio)"):
         assert re.search(
             rf"CREATE INDEX IF NOT EXISTS \S+ ON citas_profesional_servicio {re.escape(columnas)}",
             PLANO,

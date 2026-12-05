@@ -6,7 +6,8 @@ contenido, no por la extensión):
 - El "INFORME GENERAL DE CITAS DETALLADO POR PROFESIONAL" de Agenda Web
   (texto separado por tabuladores con extensión .xls, o el mismo informe
   guardado como .xlsx/.xls). Lo procesa citas_detallado.py: guarda el detalle
-  por servicio y, si el rango es un mes completo, alimenta citas_atendidas.
+  por servicio (una carga acumulada por mes, desde el día 1) y recalcula
+  citas_atendidas del mes.
 - El Excel de citas confirmadas por médico que se usaba antes, a la tabla
   citas_atendidas. Es idempotente: se puede ejecutar múltiples veces sin
   duplicar datos, y nunca elimina periodos. Una hoja (por defecto

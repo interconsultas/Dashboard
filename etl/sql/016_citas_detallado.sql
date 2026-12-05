@@ -9,11 +9,11 @@
 --     fusiona con otro código.
 --   - citas_profesional_servicio: una fila por profesional ×
 --     servicio × plan agrupador × tiempo de servicio × rango de
---     fechas del informe. Las cargas mensuales y semanales conviven
---     (columna granularidad); recargar el mismo rango lo reemplaza.
+--     fechas del informe. Una sola carga por mes, acumulada desde el
+--     día 1; una carga nueva reemplaza todo su periodo (023, #59).
 --
--- Las cargas mensuales alimentan citas_atendidas (SUM de las
--- confirmadas por documento y periodo) desde etl_citas.py.
+-- Cada carga recalcula citas_atendidas del mes (SUM de las
+-- confirmadas por documento) desde etl_citas.py.
 --
 -- Solo crea objetos nuevos: no depende de las vistas de 006/013/015
 -- ni las modifica, así que se puede ejecutar en cualquier orden
@@ -50,7 +50,6 @@ CREATE TABLE IF NOT EXISTS citas_profesional_servicio (
     fecha_inicial             DATE NOT NULL,
     fecha_final               DATE NOT NULL,
     periodo                   INT NOT NULL,   -- YYYYMM de fecha_inicial
-    granularidad              VARCHAR(10)  NOT NULL CHECK (granularidad IN ('mensual', 'semanal')),
     archivo_fuente            VARCHAR(255),
     cargado_en                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK (fecha_final >= fecha_inicial),
@@ -64,6 +63,3 @@ CREATE INDEX IF NOT EXISTS idx_cps_documento
     ON citas_profesional_servicio (documento);
 CREATE INDEX IF NOT EXISTS idx_cps_codigo_servicio
     ON citas_profesional_servicio (codigo_servicio);
--- Reemplazo del rango y validación de solapamientos en cada carga
-CREATE INDEX IF NOT EXISTS idx_cps_rango
-    ON citas_profesional_servicio (granularidad, fecha_inicial, fecha_final);

@@ -48,10 +48,11 @@ class TestEstructura:
     def test_la_funcion_es_inmutable(self):
         assert re.search(r"\$\$ LANGUAGE sql IMMUTABLE", PLANO, re.I)
 
-    def test_vistas_simples_no_materializadas(self):
+    def test_las_vistas_por_periodo_viven_en_023(self):
+        # 023 las recrea sin granularidad; volver a ejecutar 017 no debe pisarlas
         assert "MATERIALIZED" not in SQL.upper()
-        assert "CREATE OR REPLACE VIEW v_citas_area AS" in PLANO
-        assert "CREATE OR REPLACE VIEW v_citas_area_principal AS" in PLANO
+        assert "CREATE OR REPLACE VIEW" not in PLANO
+        assert "granularidad" not in SQL
 
     def test_init_db_ejecuta_017_despues_de_016(self):
         script = (RAIZ / "docker" / "init-db.sh").read_text(encoding="utf-8")

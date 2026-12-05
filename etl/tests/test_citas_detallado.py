@@ -111,8 +111,7 @@ def _como_numero(v):
 class CursorFalso:
     """Responde las consultas del ETL según el texto del SQL."""
 
-    def __init__(self, solapados=(), servicios_existentes=(), medicos=()):
-        self.solapados = list(solapados)
+    def __init__(self, servicios_existentes=(), medicos=()):
         self.servicios_existentes = list(servicios_existentes)
         self.medicos = list(medicos)
         self.ejecutados: list[tuple[str, object]] = []
@@ -122,9 +121,7 @@ class CursorFalso:
     def execute(self, sql, params=None):
         self.ejecutados.append((" ".join(sql.split()), params))
         s = " ".join(sql.split()).upper()
-        if s.startswith("SELECT DISTINCT FECHA_INICIAL"):
-            self._resultado = self.solapados
-        elif s.startswith("SELECT CODIGO_SERVICIO FROM SERVICIOS_CITAS"):
+        if s.startswith("SELECT CODIGO_SERVICIO FROM SERVICIOS_CITAS"):
             self._resultado = [(c,) for c in self.servicios_existentes]
         elif "FROM MEDICOS" in s:
             self._resultado = self.medicos
@@ -258,24 +255,37 @@ class TestParsearFecha:
         assert cd.parsear_fecha(valor) is None
 
 
-class TestGranularidad:
+class TestValidarRango:
 
     @pytest.mark.parametrize("ini, fin", [
         (date(2026, 10, 1), date(2026, 10, 31)),
-        (date(2026, 2, 1), date(2026, 2, 28)),
+        (date(2026, 12, 1), date(2026, 12, 5)),
+        (date(2026, 12, 1), date(2026, 12, 1)),
         (date(2028, 2, 1), date(2028, 2, 29)),
     ])
-    def test_un_mes_calendario_completo_es_mensual(self, ini, fin):
-        assert cd.granularidad(ini, fin) == "mensual"
+    def test_acepta_un_rango_desde_el_dia_1_dentro_del_mismo_mes(self, ini, fin):
+        cd.validar_rango(ini, fin)
 
-    @pytest.mark.parametrize("ini, fin", [
-        (date(2026, 10, 1), date(2026, 10, 7)),
-        (date(2026, 10, 2), date(2026, 10, 31)),
-        (date(2026, 10, 26), date(2026, 11, 1)),
-        (date(2026, 10, 1), date(2026, 11, 30)),
-    ])
-    def test_cualquier_otro_rango_es_semanal(self, ini, fin):
-        assert cd.granularidad(ini, fin) == "semanal"
+    def test_rechaza_un_informe_que_no_empieza_el_dia_1(self):
+        with pytest.raises(ec.ErrorArchivo, match="El informe debe empezar el 01/12/2026"):
+            cd.validar_rango(date(2026, 12, 2), date(2026, 12, 12))
+
+    def test_rechaza_un_informe_que_abarca_dos_meses(self):
+        with pytest.raises(ec.ErrorArchivo) as exc:
+            cd.validar_rango(date(2026, 9, 29), date(2026, 10, 5))
+
+        assert str(exc.value) == (
+            "El informe va del 29/09/2026 al 05/10/2026 y abarca dos meses; "
+            "genere un informe por mes."
+        )
+
+    def test_rechaza_un_informe_de_dos_meses_completos(self):
+        with pytest.raises(ec.ErrorArchivo, match="abarca dos meses"):
+            cd.validar_rango(date(2026, 10, 1), date(2026, 11, 30))
+
+    def test_rechaza_un_rango_del_mismo_mes_de_otro_anio(self):
+        with pytest.raises(ec.ErrorArchivo, match="abarca dos meses"):
+            cd.validar_rango(date(2025, 10, 1), date(2026, 10, 5))
 
 
 class TestParsearInforme:
@@ -283,19 +293,26 @@ class TestParsearInforme:
     def _informe(self, **kwargs):
         return cd.parsear_informe([list(f) for f in _filas_informe(**kwargs)])
 
-    def test_detecta_el_rango_el_periodo_y_la_granularidad(self):
+    def test_detecta_el_rango_y_el_periodo(self):
         informe = self._informe()
 
         assert informe.fecha_inicial == date(2026, 10, 1)
         assert informe.fecha_final == date(2026, 10, 31)
         assert informe.periodo == 202610
-        assert informe.granularidad == "mensual"
 
-    def test_un_rango_semanal_toma_el_periodo_de_la_fecha_inicial(self):
-        informe = self._informe(fecha_inicial="26/10/2026", fecha_final="1/11/2026")
+    def test_un_corte_parcial_del_mes_toma_el_periodo_del_mes(self):
+        informe = self._informe(fecha_inicial="1/12/2026", fecha_final="5/12/2026")
 
-        assert informe.periodo == 202610
-        assert informe.granularidad == "semanal"
+        assert informe.periodo == 202612
+        assert informe.fecha_final == date(2026, 12, 5)
+
+    def test_rechaza_un_informe_que_no_empieza_el_dia_1(self):
+        with pytest.raises(ec.ErrorArchivo, match="debe empezar el 01/12/2026"):
+            self._informe(fecha_inicial="2/12/2026", fecha_final="12/12/2026")
+
+    def test_rechaza_un_informe_que_abarca_dos_meses(self):
+        with pytest.raises(ec.ErrorArchivo, match="abarca dos meses"):
+            self._informe(fecha_inicial="29/9/2026", fecha_final="5/10/2026")
 
     def test_omite_las_filas_totales_y_vacias(self):
         informe = self._informe()
@@ -413,7 +430,7 @@ class TestParsearInforme:
 
 class TestCargarDetallado:
 
-    def test_inserta_el_detalle_con_el_rango_la_granularidad_y_el_archivo(self, tmp_path):
+    def test_inserta_el_detalle_con_el_rango_el_periodo_y_el_archivo(self, tmp_path):
         _, conn, cur = _cargar(_guardar_texto(tmp_path))
 
         filas = cur.lote("INSERT INTO citas_profesional_servicio")
@@ -423,9 +440,11 @@ class TestCargarDetallado:
             "CC", 1000001, "MARÍA JOSÉ PEÑA ÁVILA", "1712", "IPS DE PRUEBA SEDE 1",
             "50110", "POS", 20, 100,
         )
-        assert primera[-5:] == (
-            date(2026, 10, 1), date(2026, 10, 31), 202610, "mensual", "INFORME DETALLADO.xls",
+        assert primera[-4:] == (
+            date(2026, 10, 1), date(2026, 10, 31), 202610, "INFORME DETALLADO.xls",
         )
+        sql = next(s for s, _ in cur.lotes if s.upper().startswith("INSERT INTO CITAS_PROFESIONAL"))
+        assert "granularidad" not in sql
         assert conn.commits == 1 and conn.rollbacks == 0 and conn.cerrada
 
     def test_el_insert_es_parametrizado(self, tmp_path):
@@ -435,42 +454,44 @@ class TestCargarDetallado:
         assert "%s" in sql
         assert "1000001" not in sql
 
-    def test_recargar_el_mismo_rango_reemplaza_sus_filas(self, tmp_path):
-        _, _, cur = _cargar(_guardar_texto(tmp_path))
+    def test_una_carga_reemplaza_todo_el_periodo_aunque_el_rango_sea_distinto(self, tmp_path):
+        ruta = _guardar_texto(tmp_path, _filas_informe("1/12/2026", "12/12/2026"))
+
+        _, _, cur = _cargar(ruta)
 
         borrados = cur.sql("DELETE FROM citas_profesional_servicio")
         assert len(borrados) == 1
         sql, params = borrados[0]
-        assert "fecha_inicial = %s AND fecha_final = %s" in sql
-        assert params == (date(2026, 10, 1), date(2026, 10, 31))
-        assert cur.ejecutados.index(borrados[0]) > cur.ejecutados.index(
-            cur.sql("SELECT DISTINCT fecha_inicial")[0])
+        assert sql.endswith("WHERE periodo = %s")
+        assert params == (202612,)
+        assert cur.ejecutados.index(borrados[0]) > 0   # después del bloqueo
+        filas = cur.lote("INSERT INTO citas_profesional_servicio")
+        assert {f[-4:-1] for f in filas} == {(date(2026, 12, 1), date(2026, 12, 12), 202612)}
 
     def test_bloquea_las_cargas_concurrentes(self, tmp_path):
         _, _, cur = _cargar(_guardar_texto(tmp_path))
 
         assert "PG_ADVISORY_XACT_LOCK" in cur.ejecutados[0][0].upper()
 
-    def test_busca_solapamientos_solo_en_la_misma_granularidad(self, tmp_path):
+    def test_ya_no_busca_solapamientos(self, tmp_path):
         _, _, cur = _cargar(_guardar_texto(tmp_path))
 
-        sql, params = cur.sql("SELECT DISTINCT fecha_inicial")[0]
-        assert "granularidad = %s" in sql
-        assert params[0] == "mensual"
+        assert cur.sql("SELECT DISTINCT fecha_inicial") == []
+        assert not hasattr(cd, "SQL_SOLAPADOS")
+        assert not hasattr(cd, "granularidad")
 
-    def test_rechaza_un_rango_distinto_que_se_solapa(self, tmp_path):
-        ruta = _guardar_texto(tmp_path, _filas_informe("5/10/2026", "11/10/2026"))
-        cur = CursorFalso(solapados=[(date(2026, 10, 1), date(2026, 10, 7))], medicos=MEDICOS)
-        conn = ConexionFalsa(cur)
+    @pytest.mark.parametrize("ini, fin, mensaje", [
+        ("29/9/2026", "5/10/2026", "abarca dos meses"),
+        ("2/12/2026", "12/12/2026", "debe empezar el 01/12/2026"),
+    ])
+    def test_un_rango_invalido_no_escribe_nada(self, tmp_path, ini, fin, mensaje):
+        ruta = _guardar_texto(tmp_path, _filas_informe(ini, fin))
 
-        with patch.object(cd, "get_db_conn", return_value=conn), \
-             pytest.raises(ec.ErrorArchivo, match="se solapa") as exc:
+        with patch.object(cd, "get_db_conn") as get_conn, \
+             pytest.raises(ec.ErrorArchivo, match=mensaje):
             ec.cargar_citas(ruta)
 
-        assert "01/10/2026" in str(exc.value) and "07/10/2026" in str(exc.value)
-        assert cur.sql("DELETE") == []
-        assert cur.lotes == []
-        assert conn.commits == 0 and conn.rollbacks == 1 and conn.cerrada
+        get_conn.assert_not_called()
 
     def test_registra_los_servicios_en_el_catalogo_y_reporta_los_nuevos(self, tmp_path):
         resultado, _, cur = _cargar(_guardar_texto(tmp_path), servicios_existentes=["50110"])
@@ -502,26 +523,29 @@ class TestCargarDetallado:
         # Al actualizar un servicio existente nunca se reclasifica (editada o no)
         assert "area" not in actualizacion
 
-    def test_la_carga_mensual_alimenta_citas_atendidas_con_las_confirmadas(self, tmp_path):
-        resultado, _, cur = _cargar(_guardar_texto(tmp_path))
-
-        assert cur.lote("INSERT INTO citas_atendidas") == [
-            (1000001, 202610, 98, "PEÑA AVILA MARIA JOSE"),
-        ]
-        sql = next(s for s, _ in cur.lotes if s.upper().startswith("INSERT INTO CITAS_ATENDIDAS"))
-        assert "ON CONFLICT (documento, periodo) DO UPDATE SET" in sql
-        assert resultado["citas_atendidas"] == 1
-        assert resultado["periodos"] == [202610]
-
-    def test_la_carga_semanal_no_toca_citas_atendidas(self, tmp_path):
-        ruta = _guardar_texto(tmp_path, _filas_informe("1/10/2026", "7/10/2026"))
+    def test_recalcula_citas_atendidas_del_periodo_con_las_confirmadas(self, tmp_path):
+        ruta = _guardar_texto(tmp_path, _filas_informe("1/12/2026", "5/12/2026"))
 
         resultado, _, cur = _cargar(ruta)
 
-        assert cur.lote("INSERT INTO citas_atendidas") is None
-        assert resultado["granularidad"] == "semanal"
+        # Se borra el mes completo: un profesional que ya no viene no conserva su valor
+        borrados = cur.sql("DELETE FROM citas_atendidas")
+        assert borrados == [("DELETE FROM citas_atendidas WHERE periodo = %s", (202612,))]
+        assert cur.lote("INSERT INTO citas_atendidas") == [
+            (1000001, 202612, 98, "PEÑA AVILA MARIA JOSE"),
+        ]
+        sql = next(s for s, _ in cur.lotes if s.upper().startswith("INSERT INTO CITAS_ATENDIDAS"))
+        assert "ON CONFLICT" not in sql
+        assert resultado["citas_atendidas"] == 1
+        assert resultado["periodos"] == [202612]
+
+    def test_sin_profesionales_del_catalogo_igual_vacia_citas_atendidas_del_mes(self, tmp_path):
+        resultado, _, cur = _cargar(_guardar_texto(tmp_path), medicos=[])
+
+        assert len(cur.sql("DELETE FROM citas_atendidas")) == 1
+        assert not cur.lote("INSERT INTO citas_atendidas")
         assert resultado["citas_atendidas"] == 0
-        assert resultado["periodos"] == []
+        assert resultado["periodos"] == [202610]
 
     def test_resumen_con_las_claves_esperadas(self, tmp_path):
         resultado, _, _ = _cargar(_guardar_texto(tmp_path))
@@ -531,7 +555,6 @@ class TestCargarDetallado:
             "periodo": 202610,
             "fecha_inicial": "2026-10-01",
             "fecha_final": "2026-10-31",
-            "granularidad": "mensual",
             "filas": 5,
             "registros": 5,
             "filas_agrupadas": 0,
@@ -586,14 +609,14 @@ class TestCargarDetallado:
 
 class TestMainDetallado:
 
-    def test_un_solapamiento_termina_con_codigo_1_y_mensaje_en_stderr(self, tmp_path, capsys):
-        ruta = _guardar_texto(tmp_path, _filas_informe("5/10/2026", "11/10/2026"))
-        conn = ConexionFalsa(CursorFalso(solapados=[(date(2026, 10, 1), date(2026, 10, 7))]))
+    def test_un_rango_invalido_termina_con_codigo_1_y_mensaje_en_stderr(self, tmp_path, capsys):
+        ruta = _guardar_texto(tmp_path, _filas_informe("29/9/2026", "5/10/2026"))
 
-        with patch.object(cd, "get_db_conn", return_value=conn):
+        with patch.object(cd, "get_db_conn") as get_conn:
             codigo = ec.main(["--archivo", str(ruta)])
 
         err = capsys.readouterr().err
         assert codigo == 1
-        assert "se solapa" in err
+        assert "abarca dos meses" in err
         assert "Traceback" not in err
+        get_conn.assert_not_called()
