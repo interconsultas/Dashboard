@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import useSWR from "swr";
 import { fetcher, FetchError } from "@/lib/fetcher";
 import {
@@ -12,25 +12,39 @@ import {
   type EstadoSimulador,
   type Pestana,
 } from "@/lib/inteligencia/parametros";
+import { dondeActuar } from "@/lib/inteligencia/dondeActuar";
+import {
+  citasSugeridas,
+  guiaEscenario,
+  historialTasas,
+  planDisponibilidad,
+  planObjetivo,
+  type Objetivo,
+} from "@/lib/inteligencia/objetivos";
 import {
   baseDesdeIndicadores,
   limitesPalancas,
   normalizarPalancas,
-  objetivoMetaInasistencia,
   palancasBase,
+  palancasIguales,
   resultadoBase,
   resumenEscenario,
   simular,
   type ClavePalanca,
   type Palancas,
 } from "@/lib/inteligencia/simulador";
+import { pctMeta } from "@/lib/metas/indicadores";
 import { aQueryString } from "@/lib/productividad/filtros";
+import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { usePuedeVer } from "@/components/layout/RolContext";
 import { Spinner } from "@/components/ui/Spinner";
 import { EncabezadoInteligencia } from "./PestanasInteligencia";
 import { SelectorPeriodo } from "./SelectorPeriodo";
+import { SimuladorDondeActuar } from "./SimuladorDondeActuar";
+import { SimuladorObjetivos } from "./SimuladorObjetivos";
 import { SimuladorPalancas } from "./SimuladorPalancas";
+import { SimuladorPlan } from "./SimuladorPlan";
 import { SimuladorResultados } from "./SimuladorResultados";
 import { CLASES_CAMPO, CLASES_ETIQUETA_CAMPO } from "@/components/ui/clases";
 
@@ -45,8 +59,9 @@ const opcionesSWR = { keepPreviousData: true, revalidateOnFocus: false };
 function Esqueleto() {
   return (
     <div data-testid="simulador-cargando" className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-      <div className="lg:col-span-4 skeleton h-[480px] rounded-tarjeta" />
-      <div className="lg:col-span-8 skeleton h-[480px] rounded-tarjeta" />
+      <div className="lg:col-span-12 skeleton h-[140px] rounded-tarjeta" />
+      <div className="lg:col-span-7 skeleton h-[480px] rounded-tarjeta" />
+      <div className="lg:col-span-5 skeleton h-[480px] rounded-tarjeta" />
     </div>
   );
 }
@@ -106,17 +121,22 @@ function mensajeError(error: unknown): string {
 /* ── Component ──────────────────────────────────── */
 
 /**
- * Inteligencia › Simulador "¿qué pasa si…?". Toma los totales del periodo de
- * GET /api/productividad (con área y servicio) y proyecta un escenario con
- * las palancas. Todo el estado vive en la URL para compartir el escenario;
- * al cambiar periodo o filtros las palancas movidas se conservan (ver
- * EstadoSimulador) y se recortan a los límites de la nueva base.
+ * Inteligencia › Simulador asistido por objetivos. Toma los totales del
+ * periodo de GET /api/productividad (con área y servicio): el usuario elige
+ * qué quiere lograr, el simulador arma el plan (lib/inteligencia/objetivos),
+ * dice si es realista frente al historial y dónde actuar. Las palancas
+ * quedan como "Ajustar el escenario", partiendo del plan. Todo el estado vive
+ * en la URL para compartir el escenario; las palancas de la URL son ajustes
+ * sobre el plan (sin objetivo, sobre la realidad, como en los enlaces
+ * anteriores) y al cambiar periodo o filtros se conservan (ver EstadoSimulador).
  */
 export function SimuladorVista() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const veCitas = usePuedeVer(RUTA_CITAS);
+  /** Panel "Ajustar el escenario": null = automático (desplegado si hay ajustes). */
+  const [abierto, setAbierto] = useState<boolean | null>(null);
 
   const estado = useMemo(() => leerEstadoSimulador(new URLSearchParams(searchParams.toString())), [searchParams]);
 
@@ -148,35 +168,77 @@ export function SimuladorVista() {
   const onPeriodo = (periodo: string) => navegar({ ...estado, periodo });
   const onArea = (area: string | null) => navegar({ ...estado, area, servicio: null });
   const onServicio = (servicio: string | null) => navegar({ ...estado, servicio });
+  const onElegir = (objetivo: Objetivo) => {
+    if (objetivo === estado.objetivo) return;
+    navegar({ ...estado, objetivo, citas: null, palancas: {} });
+  };
+  const onCitas = (citas: number) => {
+    if (estado.objetivo === "atender") navegar({ ...estado, citas }, true);
+    else navegar({ ...estado, objetivo: "atender", citas, palancas: {} });
+  };
+  const onVolverPlan = () => navegar({ ...estado, palancas: {} }, true);
 
   /* ── Modelo ── */
 
   const base = data ? baseDesdeIndicadores(data.kpis.actual, data.profesionales.con_agenda, data.meta_inasistencia) : null;
   const modelo = useMemo(() => {
-    if (!base) return null;
+    if (!base || !data) return null;
     const real = palancasBase(base);
-    const palancas = normalizarPalancas(base, { ...real, ...estado.palancas });
     const actual = resultadoBase(base);
+    const historial = historialTasas(data.kpis.serie ?? []);
+    const plan = estado.objetivo ? planObjetivo(estado.objetivo, base, historial, estado.citas) : null;
+    // Las palancas de la URL son ajustes sobre el plan (o sobre la realidad)
+    const referencia = normalizarPalancas(base, { ...real, ...plan?.palancas });
+    const palancas = normalizarPalancas(base, { ...referencia, ...estado.palancas });
     const escenario = simular(base, palancas);
+    const corte = data.periodos.find((p) => p.clave === data.periodo)?.corte ?? null;
+    const mejorDisponibilidad = planDisponibilidad(base, historial);
     return {
       real,
+      referencia,
       palancas,
+      personalizado: !palancasIguales(palancas, referencia),
       limites: limitesPalancas(base),
       actual,
       escenario,
-      resumen: resumenEscenario(actual, escenario, palancas, real),
+      plan,
+      corte,
+      guia: plan ? guiaEscenario(plan, escenario, actual) : null,
+      donde: plan ? dondeActuar(data, plan.objetivo, { area: estado.area, servicio: estado.servicio }) : null,
+      resumen: resumenEscenario(actual, escenario, palancas, real, corte),
+      citas: estado.citas ?? citasSugeridas(actual),
+      figuras: {
+        inasistencia: `Hoy ${fmtPct(actual.pct_inasistencia)} · meta ${pctMeta(base.meta)} %`,
+        disponibilidad:
+          `Hoy ${fmtPct(actual.pct_disponibilidad)} sin asignar` +
+          (mejorDisponibilidad.realismo.nivel !== "sin_historial" ? ` · mejor mes ${fmtPct(mejorDisponibilidad.valorObjetivo)}` : ""),
+        atender: `Hoy ${fmtNumero(actual.atendidas)} atendidas`,
+      } satisfies Record<Objetivo, string>,
     };
     // base se deriva de data: se memoriza por sus valores
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base?.ofertadas, base?.disponibles, base?.asignadas, base?.inasistidas, base?.profesionales, estado.palancas]);
+  }, [
+    data,
+    base?.ofertadas,
+    base?.disponibles,
+    base?.asignadas,
+    base?.inasistidas,
+    base?.profesionales,
+    base?.meta,
+    estado.palancas,
+    estado.objetivo,
+    estado.citas,
+    estado.area,
+    estado.servicio,
+  ]);
 
-  /** Guarda la palanca recortada; si vuelve al valor real se quita de la URL. */
+  /** Guarda la palanca recortada; si vuelve al valor del plan (o al real) se quita de la URL. */
   const fijarPalancas = (cambios: Partial<Palancas>) => {
     if (!base || !modelo) return;
     const efectivas = normalizarPalancas(base, { ...modelo.palancas, ...cambios });
     const palancas: Partial<Palancas> = { ...estado.palancas };
     for (const clave of Object.keys(cambios) as ClavePalanca[]) {
-      if (Math.abs(efectivas[clave] - modelo.real[clave]) < TOLERANCIA) delete palancas[clave];
+      if (Math.abs(efectivas[clave] - modelo.referencia[clave]) < TOLERANCIA) delete palancas[clave];
       else palancas[clave] = efectivas[clave];
     }
     navegar({ ...estado, palancas }, true);
@@ -245,23 +307,54 @@ export function SimuladorVista() {
       </Aviso>
     );
   } else {
+    const etiquetaPeriodo = data.periodos.find((p) => p.clave === data.periodo)?.etiqueta_larga ?? "el periodo";
+    const resultados = (
+      <SimuladorResultados base={modelo.actual} escenario={modelo.escenario} resumen={modelo.plan ? undefined : modelo.resumen} />
+    );
     cuerpo = (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <div className="lg:col-span-4 min-w-0">
-          <SimuladorPalancas
-            palancas={modelo.palancas}
-            real={modelo.real}
-            limites={modelo.limites}
-            profesionalesBase={base.profesionales}
-            meta={base.meta}
-            onCambiar={(clave, valor) => fijarPalancas({ [clave]: valor })}
-            onRestablecer={onRestablecer}
-            onLlevarMeta={() => fijarPalancas({ pctInasistencia: objetivoMetaInasistencia(base.meta) })}
-          />
-        </div>
-        <div className="lg:col-span-8 min-w-0">
-          <SimuladorResultados base={modelo.actual} escenario={modelo.escenario} resumen={modelo.resumen} />
-        </div>
+      <div className="space-y-3">
+        <SimuladorObjetivos
+          objetivo={estado.objetivo}
+          etiquetaPeriodo={etiquetaPeriodo}
+          figuras={modelo.figuras}
+          citas={modelo.citas}
+          onElegir={onElegir}
+          onCitas={onCitas}
+        />
+        {/* Arriba, junto a los objetivos: al mover una palanca el plan y los resultados quedan a la vista debajo */}
+        <SimuladorPalancas
+          palancas={modelo.palancas}
+          real={modelo.real}
+          referencia={modelo.referencia}
+          limites={modelo.limites}
+          profesionalesBase={base.profesionales}
+          meta={base.meta}
+          abierto={abierto ?? modelo.personalizado}
+          guia={modelo.guia}
+          onAlternar={() => setAbierto(!(abierto ?? modelo.personalizado))}
+          onCambiar={(clave, valor) => fijarPalancas({ [clave]: valor })}
+          onRestablecer={onRestablecer}
+        />
+        {modelo.plan ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <div className="lg:col-span-7 min-w-0 space-y-3">
+              <SimuladorPlan
+                plan={modelo.plan}
+                actual={modelo.actual}
+                escenario={modelo.escenario}
+                personalizado={modelo.personalizado}
+                corte={modelo.corte}
+                onVolver={onVolverPlan}
+              />
+              {resultados}
+            </div>
+            <div className="lg:col-span-5 min-w-0">
+              {modelo.donde && <SimuladorDondeActuar donde={modelo.donde} objetivo={modelo.plan.objetivo} />}
+            </div>
+          </div>
+        ) : (
+          resultados
+        )}
       </div>
     );
   }

@@ -3,9 +3,9 @@ import type { Pestana } from "@/lib/inteligencia/parametros";
 
 /** Pestañas de la sección (`disponible` permite anunciar una pestaña futura). */
 const PESTANAS: readonly { clave: Pestana; etiqueta: string; disponible: boolean }[] = [
-  { clave: "mapa", etiqueta: "Mapa de relaciones", disponible: true },
   { clave: "simulador", etiqueta: "Simulador", disponible: true },
   { clave: "alertas", etiqueta: "Alertas", disponible: true },
+  { clave: "mapa", etiqueta: "Mapa de relaciones", disponible: true },
 ];
 
 const SUBTITULO: Record<Pestana, string> = {
