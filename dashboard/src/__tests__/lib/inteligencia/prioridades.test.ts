@@ -152,9 +152,11 @@ describe("candidatosPrioridad", () => {
     expect(psico.referencia).toBe("por encima de la meta del 10 %");
     expect(psico.profesionales).toBeCloseTo(2.77);
     expect(psico.revisar).toBe("Revisar recordatorios y sobreagenda en Psicosocial");
-    expect(psico.enlace).toBe("/dashboard/productividad?periodo=202610&area=Psicosocial");
+    // Productividad filtrada por el área y los servicios de la prioridad
+    expect(psico.enlace).toBe("/dashboard/productividad?periodo=202610&area=Psicosocial&servicio=1&servicio=4&servicio=2&servicio=3");
     expect(psico.detalle.map((d) => d.nombre)).toEqual(["Servicio 1", "Servicio 4", "Servicio 2", "Servicio 3"]);
     expect(psico.detalle[0].enlace).toBe(alertas[0].enlace);
+    expect(psico.detalle[0].texto).toBe("36,0 % de inasistencia · 130 citas sobre la meta del 10 %");
     const nutri = c.find((x) => x.id === "inasistencia|Nutrición")!;
     expect(nutri.titular).toBe("Nutrición: 1 servicio con inasistencia sostenida sobre 20 % — Servicio 5 (30 %)");
   });
@@ -169,10 +171,12 @@ describe("candidatosPrioridad", () => {
       referencia: "sin asignar por encima del 15 %",
       titular: "Nutrición: 2 servicios con más de 15 % de citas sin asignar — Servicio 2 (25 %) y Servicio 3 (20 %)",
       revisar: "Reasignar o reducir oferta en Nutrición",
+      enlace: "/dashboard/productividad?periodo=202610&area=Nutrici%C3%B3n&servicio=2&servicio=3",
     });
+    expect(c[0].detalle[0].texto).toBe("25,0 % sin asignar · 40 citas por encima del 15 %");
   });
 
-  it("profesionales: una sola prioridad con el exceso combinado y los 3 de mayor exceso en el detalle", () => {
+  it("profesionales: una sola prioridad con el exceso combinado y todos en el detalle, de mayor a menor exceso", () => {
     const c = candidatosPrioridad(
       entrada([profesional("1", 0.4, 100), profesional("2", 0.5, 100), profesional("3", 0.35, 100), profesional("4", 0.6, 100)])
     );
@@ -185,9 +189,11 @@ describe("candidatosPrioridad", () => {
       referencia: "por encima de la meta del 10 %",
       titular: "4 profesionales con inasistencia sobre 30 %",
       revisar: "Conversar con los profesionales listados",
-      enlace: "/dashboard/productividad?periodo=202610",
+      // Productividad filtrada por los profesionales de la prioridad
+      enlace: "/dashboard/productividad?periodo=202610&profesional=4&profesional=2&profesional=1&profesional=3",
     });
-    expect(c[0].detalle.map((d) => d.nombre)).toEqual(["Profesional 4", "Profesional 2", "Profesional 1"]);
+    expect(c[0].detalle.map((d) => d.nombre)).toEqual(["Profesional 4", "Profesional 2", "Profesional 1", "Profesional 3"]);
+    expect(c[0].detalle[0].texto).toBe("60,0 % de inasistencia · 50 citas sobre la meta del 10 %");
     expect(c[0].detalle[0].enlace).toBe("/dashboard/productividad?periodo=202610&ficha=4");
   });
 
@@ -220,7 +226,7 @@ describe("candidatosPrioridad", () => {
     const [c] = candidatosPrioridad(entrada([servicio("Psicosocial", "1", 0.3, 1000)], { ofertaPorProfesional: null }));
     expect(c.profesionales).toBeNull();
     const [s] = candidatosPrioridad(entrada([servicio("Psicosocial", "1", 0.3, 1000)], { periodo: "202611" }));
-    expect(s.enlace).toBe("/dashboard/productividad?periodo=202611&area=Psicosocial");
+    expect(s.enlace).toBe("/dashboard/productividad?periodo=202611&area=Psicosocial&servicio=1");
   });
 
   it("sin alertas no hay candidatos", () => {
