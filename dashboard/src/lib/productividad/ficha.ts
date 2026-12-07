@@ -18,10 +18,10 @@ import {
 } from "./construir";
 import type { FiltrosProductividad } from "./filtros";
 import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
-import { indicadores, sumarMetricas, type Metricas } from "./metricas";
+import { indicadores, sumarMetricas, type Indicadores, type Metricas } from "./metricas";
 import { claveCarga, etiquetaCorte, etiquetaLargaCarga } from "./periodos";
-import { MIN_ASIGNADAS_PERCENTIL, percentilInasistencia } from "./profesionales";
-import type { NodoServicio, RespuestaFichaProfesional } from "./tipos";
+import { MIN_ASIGNADAS_PERCENTIL, mediana, percentilInasistencia } from "./profesionales";
+import type { CompaneroPar, ComparacionPares, NodoServicio, RespuestaFichaProfesional } from "./tipos";
 
 /** Una fila por carga (mes) × servicio del profesional. */
 export interface FilaFichaBD extends FilaServicioBD {
@@ -77,6 +77,7 @@ function totalesPorDocumento(pares: readonly FilaProfesionalBD[]) {
     const principal = [...filas].sort((a, b) => b.asignadas - a.asignadas || a.codigo_servicio.localeCompare(b.codigo_servicio))[0];
     return {
       documento,
+      nombre: principal.nombre,
       servicio: principal.codigo_servicio,
       area: principal.area,
       ...indicadores(sumarMetricas(filas.map(soloMetricas))),
@@ -101,6 +102,27 @@ function grupoDePares(documento: string, totales: readonly TotalesProfesional[],
     return { grupo: { tipo: "servicio" as const, nombre: nombreServicio(propio.servicio) }, miembros: mismoServicio };
   }
   return { grupo: { tipo: "area" as const, nombre: propio.area }, miembros: totales.filter((t) => t.area === propio.area) };
+}
+
+/**
+ * Su % de inasistencia frente al de los demás miembros del grupo con ≥ 50
+ * asignadas, con su nombre (los mismos roles ven los nombres en el tablero).
+ */
+function compararConPares(documento: string, actual: Indicadores, miembros: readonly TotalesProfesional[]): ComparacionPares {
+  const companeros: CompaneroPar[] = miembros
+    .filter((t) => t.documento !== documento && conPercentil(t) && t.pct_inasistencia !== null)
+    .map((t) => ({ documento: t.documento, nombre: t.nombre, pct_inasistencia: t.pct_inasistencia as number, asignadas: t.asignadas }))
+    .sort((x, y) => x.pct_inasistencia - y.pct_inasistencia || x.nombre.localeCompare(y.nombre, "es"));
+  const valores = companeros.map((p) => p.pct_inasistencia);
+  const propio = actual.asignadas >= MIN_ASIGNADAS_PERCENTIL ? actual.pct_inasistencia : null;
+  const grupo = propio === null ? valores : [...valores, propio];
+  return {
+    companeros,
+    propio,
+    puesto: propio === null ? null : 1 + valores.filter((v) => v < propio).length,
+    total: grupo.length,
+    mediana: mediana(grupo),
+  };
 }
 
 export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | null {
@@ -130,6 +152,7 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
       percentil: null,
       pares: 0,
       grupo_pares: null,
+      comparacion: null,
       servicios: [],
     };
   }
@@ -153,6 +176,7 @@ export function construirFicha(e: EntradaFicha): RespuestaFichaProfesional | nul
     percentil: actual ? percentilInasistencia(actual, miembros) : null,
     pares: miembros.filter(conPercentil).length,
     grupo_pares: grupo?.grupo ?? null,
+    comparacion: actual && grupo ? compararConPares(e.documento, actual, miembros) : null,
     servicios: serviciosDe(delPeriodo),
   };
 }

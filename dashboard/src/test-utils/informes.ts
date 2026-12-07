@@ -78,6 +78,17 @@ export const FICHA: RespuestaFichaProfesional = {
   percentil: 80,
   pares: 25,
   grupo_pares: { tipo: "servicio", nombre: "HIGIENE" },
+  comparacion: {
+    companeros: [
+      { documento: "2", nombre: "PROFESIONAL DOS", pct_inasistencia: 0.05, asignadas: 120 },
+      { documento: "3", nombre: "PROFESIONAL TRES", pct_inasistencia: 0.1, asignadas: 90 },
+      { documento: "4", nombre: "PROFESIONAL CUATRO", pct_inasistencia: 0.12, asignadas: 60 },
+    ],
+    propio: 20 / 300,
+    puesto: 2,
+    total: 4,
+    mediana: 0.0833,
+  },
   servicios: [{ codigo: "22", nombre: "HIGIENE", ...SO }],
   tendencia: [
     { clave: "202609", etiqueta: "Sep 2026", ...SEP },

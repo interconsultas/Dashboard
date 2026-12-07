@@ -137,9 +137,9 @@ describe("prepararKpis", () => {
     expect(k.find((x) => x.clave === "con_agenda")).toMatchObject({ valor: "2", variacion: null, semaforo: null });
   });
 
-  it("ficha: percentil e institución sin variación", () => {
+  it("ficha: puesto entre pares e institución sin variación", () => {
     const k = prepararKpis(informeFicha(FICHA, AHORA).kpis, 0.1);
-    expect(k.find((x) => x.clave === "percentil")!.valor).toBe("80");
+    expect(k.find((x) => x.clave === "puesto")).toMatchObject({ valor: "2", variacion: null });
     expect(k.find((x) => x.clave === "institucion")!.valor).toBe("15,0 %");
   });
 });

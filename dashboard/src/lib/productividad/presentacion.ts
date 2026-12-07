@@ -4,6 +4,7 @@
  * etiquetas visibles y la matriz cubren el contraste de los tonos claros.
  */
 import { AREA_SIN_CLASIFICAR } from "@/lib/citas/areas";
+import type { ComparacionPares } from "./tipos";
 import { COLORES, ESCALA_SECUENCIAL, FUENTE_TEXTO, PALETA_CATEGORICA, PASO_TINTA_CLARA } from "@/lib/tema/tokens";
 
 /* ── Colores (salen de los tokens de diseño: lib/tema/tokens) ── */
@@ -91,10 +92,40 @@ export function sinAnio(etiqueta: string): string {
   return etiqueta.replace(/\s+\d{4}$/, "");
 }
 
-/** "15 profesionales de TOMA DE MUESTRAS" / "8 profesionales del área Laboratorio" / "120 pares". */
-export function descripcionPares(pares: number, grupo: { tipo: "servicio" | "area"; nombre: string } | null): string {
-  if (!grupo) return `${fmtNumero(pares)} pares`;
-  return grupo.tipo === "servicio"
-    ? `${fmtNumero(pares)} profesionales de ${grupo.nombre}`
-    : `${fmtNumero(pares)} profesionales del área ${grupo.nombre}`;
+/** "Puesto 9 de 9 en LABORATORIO TOMA DE MUESTRA" / "Puesto 2 de 8 en el área Laboratorio". */
+export function puestoEnGrupo(puesto: number, total: number, grupo: { tipo: "servicio" | "area"; nombre: string } | null): string {
+  const base = `Puesto ${fmtNumero(puesto)} de ${fmtNumero(total)}`;
+  if (!grupo) return base;
+  return grupo.tipo === "servicio" ? `${base} en ${grupo.nombre}` : `${base} en el área ${grupo.nombre}`;
+}
+
+/** Fila del ranking de inasistencia de la ficha: un compañero o el propio profesional. */
+export interface FilaRankingPares {
+  documento: string;
+  nombre: string;
+  pct_inasistencia: number;
+  asignadas: number;
+  /** 1 = menor inasistencia; los empates comparten el mejor puesto. */
+  puesto: number;
+  propio: boolean;
+}
+
+/** Compañeros y el profesional (si tiene valor propio) de menor a mayor inasistencia. */
+export function rankingPares(
+  c: ComparacionPares,
+  profesional: { documento: string; nombre: string; asignadas: number }
+): FilaRankingPares[] {
+  const filas = c.companeros.map((p) => ({ ...p, propio: false }));
+  if (c.propio !== null) filas.push({ ...profesional, pct_inasistencia: c.propio, propio: true });
+  // Orden estable: los compañeros ya vienen por nombre; a igual %, el profesional va primero
+  filas.sort((x, y) => x.pct_inasistencia - y.pct_inasistencia || Number(y.propio) - Number(x.propio));
+  return filas.map((f) => ({ ...f, puesto: 1 + filas.filter((o) => o.pct_inasistencia < f.pct_inasistencia).length }));
+}
+
+/** Filas visibles del ranking plegado: las `limite` primeras y siempre la del profesional. */
+export function filasVisiblesPares<T extends { propio: boolean }>(filas: readonly T[], expandido: boolean, limite = 10): T[] {
+  if (expandido || filas.length <= limite) return [...filas];
+  const primeras = filas.slice(0, limite);
+  const propia = filas.find((f) => f.propio);
+  return propia && !primeras.includes(propia) ? [...primeras, propia] : primeras;
 }

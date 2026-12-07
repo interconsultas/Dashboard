@@ -3,6 +3,7 @@
  * importan echarts (los degradados van como objetos planos), así que se
  * prueban sin canvas.
  */
+import { escaparHtml } from "@/lib/html";
 import {
   AZUL_SERIE,
   ESCALA_SECUENCIAL,
@@ -19,7 +20,7 @@ import {
 } from "./presentacion";
 import { COLORES, PASO_TINTA_CLARA } from "@/lib/tema/tokens";
 import { umbralesDispersion, TOP_PARETO, type FilaPareto } from "./profesionales";
-import type { Embudo, NodoArea, NodoServicio, PuntoSerie, ResumenProfesional, RespuestaProductividad } from "./tipos";
+import type { ComparacionPares, Embudo, NodoArea, NodoServicio, PuntoSerie, ResumenProfesional, RespuestaProductividad } from "./tipos";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- los parámetros de los formatters de ECharts no tienen un tipo útil */
 
@@ -222,7 +223,7 @@ export function opcionesCalor(mapa: RespuestaProductividad["mapa_calor"], areasS
     grid: { left: 150, right: 20, top: 8, bottom: 78 },
     tooltip: {
       formatter: (p: any) =>
-        `<b>${areas[p.value[1]]}</b> · ${mapa.periodos[p.value[0]].etiqueta}<br>% inasistencia: <b>${fmtPuntos(p.value[2])}</b><br>${fmtNumero(p.value[3])} de ${fmtNumero(p.value[4])} asignadas`,
+        `<b>${escaparHtml(areas[p.value[1]])}</b> · ${mapa.periodos[p.value[0]].etiqueta}<br>% inasistencia: <b>${fmtPuntos(p.value[2])}</b><br>${fmtNumero(p.value[3])} de ${fmtNumero(p.value[4])} asignadas`,
     },
     xAxis: {
       type: "category",
@@ -320,9 +321,9 @@ export function opcionesArbol(
       formatter: (p: any) => {
         const d = p.data ?? {};
         if (d.codigo) {
-          return `<b>${d.name}</b><br>${fmtNumero(d.value)} citas perdidas<br>Inasistidas ${fmtNumero(d.inasistidas)} (${fmtPct(d.pct_inasistencia)}) · Disponibles ${fmtNumero(d.disponibles)} (${fmtPct(d.pct_disponibilidad)})`;
+          return `<b>${escaparHtml(d.name)}</b><br>${fmtNumero(d.value)} citas perdidas<br>Inasistidas ${fmtNumero(d.inasistidas)} (${fmtPct(d.pct_inasistencia)}) · Disponibles ${fmtNumero(d.disponibles)} (${fmtPct(d.pct_disponibilidad)})`;
         }
-        return d.name ? `<b>${d.name}</b><br>${fmtNumero(d.value)} citas perdidas` : "";
+        return d.name ? `<b>${escaparHtml(d.name)}</b><br>${fmtNumero(d.value)} citas perdidas` : "";
       },
     },
     series: [
@@ -366,7 +367,7 @@ export function opcionesDispersion(puntos: ResumenProfesional[]) {
       formatter: (p: any) => {
         const d = puntos[p.dataIndex];
         if (!d) return "";
-        return `<b>${d.nombre}</b><br>${d.area_principal ?? "Sin área"}<br>Asignadas ${fmtNumero(d.asignadas)} · Inasistidas ${fmtNumero(d.inasistidas)}<br>% inasistencia <b>${fmtPct(d.pct_inasistencia)}</b><br>Disponibles sin asignar ${fmtNumero(d.disponibles)}<br><span style="opacity:.7">Clic para ver la ficha</span>`;
+        return `<b>${escaparHtml(d.nombre)}</b><br>${escaparHtml(d.area_principal ?? "Sin área")}<br>Asignadas ${fmtNumero(d.asignadas)} · Inasistidas ${fmtNumero(d.inasistidas)}<br>% inasistencia <b>${fmtPct(d.pct_inasistencia)}</b><br>Disponibles sin asignar ${fmtNumero(d.disponibles)}<br><span style="opacity:.7">Clic para ver la ficha</span>`;
       },
     },
     xAxis: {
@@ -444,7 +445,7 @@ export function opcionesPareto(filas: FilaPareto[]) {
       axisPointer: { type: "shadow" },
       formatter: (p: any) => {
         const d = top[p[0].dataIndex];
-        return `<b>${d.nombre}</b><br>Inasistidas ${fmtNumero(d.inasistidas)} · Disponibles ${fmtNumero(d.disponibles)}<br>Acumulado: ${fmtPct(d.acumulado, 0)} del total<br><span style="opacity:.7">Clic para ver la ficha</span>`;
+        return `<b>${escaparHtml(d.nombre)}</b><br>Inasistidas ${fmtNumero(d.inasistidas)} · Disponibles ${fmtNumero(d.disponibles)}<br>Acumulado: ${fmtPct(d.acumulado, 0)} del total<br><span style="opacity:.7">Clic para ver la ficha</span>`;
       },
     },
     xAxis: { type: "value" },
@@ -500,7 +501,7 @@ export function opcionesServiciosFicha(servicios: NodoServicio[]) {
       axisPointer: { type: "shadow" },
       formatter: (p: any) => {
         const d = servicios[p[0].dataIndex];
-        return `<b>${d.nombre}</b><br>Asignadas ${fmtNumero(d.asignadas)} · Inasistidas ${fmtNumero(d.inasistidas)} (${fmtPct(d.pct_inasistencia)})`;
+        return `<b>${escaparHtml(d.nombre)}</b><br>Asignadas ${fmtNumero(d.asignadas)} · Inasistidas ${fmtNumero(d.inasistidas)} (${fmtPct(d.pct_inasistencia)})`;
       },
     },
     xAxis: { type: "value" },
@@ -536,4 +537,77 @@ export function opcionesServiciosFicha(servicios: NodoServicio[]) {
 export function opcionesTendenciaFicha(serie: PuntoSerie[], seleccionado: string | null, meta: number) {
   const { dataZoom: _zoom, ...base } = opcionesTendencia(serie, seleccionado, meta);
   return { ...base, grid: { left: 46, right: 24, top: 24, bottom: 28 } };
+}
+
+/** Desfase vertical alterno de los compañeros: separa puntos cercanos sin azar (mismo dibujo siempre). */
+const DESFASE_PARES = 0.35;
+
+/**
+ * Franja de puntos del % de inasistencia: gris = compañeros del grupo (con
+ * nombre en el tooltip y su documento para abrir su ficha con un clic),
+ * azul = el profesional, con la meta como referencia.
+ */
+export function opcionesComparacionPares(c: ComparacionPares, meta: number) {
+  const metaPct = enPuntos(meta) as number;
+  const pares = c.companeros.map((p, i) => ({
+    value: [enPuntos(p.pct_inasistencia) as number, i % 2 === 0 ? DESFASE_PARES : -DESFASE_PARES],
+    documento: p.documento,
+    nombre: p.nombre,
+    asignadas: p.asignadas,
+  }));
+  const propio = enPuntos(c.propio);
+  const maximo = Math.max(metaPct, propio ?? 0, ...pares.map((p) => p.value[0]));
+  return {
+    grid: { left: 16, right: 24, top: 34, bottom: 28 },
+    tooltip: {
+      trigger: "item",
+      formatter: (p: any) =>
+        p.seriesIndex === 1
+          ? `Este profesional · <b>${fmtPct(p.value[0] / 100)}</b>`
+          : `<b>${escaparHtml(p.data.nombre)}</b> · ${fmtPct(p.value[0] / 100)}<br>${fmtNumero(p.data.asignadas)} asignadas<br><span style="opacity:.7">Clic para ver su ficha</span>`,
+    },
+    xAxis: {
+      type: "value",
+      min: 0,
+      // Siguiente múltiplo de 5 por encima del mayor valor: ningún punto queda pegado al borde
+      max: (Math.floor(maximo / 5) + 1) * 5,
+      axisLabel: { formatter: (v: number) => `${v} %` },
+    },
+    yAxis: { type: "value", show: false, min: -1, max: 1 },
+    series: [
+      {
+        name: "Compañeros",
+        type: "scatter",
+        data: pares,
+        cursor: "pointer",
+        symbolSize: 10,
+        itemStyle: { color: COLORES.referencia, borderColor: COLORES.superficie, borderWidth: 2 },
+        markLine: {
+          symbol: "none",
+          silent: true,
+          lineStyle: { type: "dashed", color: COLORES.referencia, width: 2 },
+          label: { formatter: `Meta ${fmtPuntos(metaPct)}`, color: TINTA_3, fontSize: 11, position: "end" },
+          data: [{ xAxis: metaPct }],
+        },
+      },
+      {
+        name: "Este profesional",
+        type: "scatter",
+        z: 3,
+        cursor: "default",
+        data: propio === null ? [] : [[propio, 0]],
+        symbolSize: 16,
+        itemStyle: { color: COLORES.primario, borderColor: COLORES.superficie, borderWidth: 2 },
+        label: {
+          show: true,
+          position: "top",
+          distance: 8,
+          color: TINTA,
+          fontSize: 11.5,
+          fontWeight: 600,
+          formatter: `Este profesional · ${fmtPct(c.propio)}`,
+        },
+      },
+    ],
+  };
 }
