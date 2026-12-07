@@ -10,11 +10,16 @@ import {
 const qs = (s: string) => new URLSearchParams(s);
 
 describe("leerPestana", () => {
-  it("mapa por defecto; simulador si se pide", () => {
-    expect(leerPestana(qs(""))).toBe("mapa");
-    expect(leerPestana(qs("pestana=otra"))).toBe("mapa");
+  it("simulador por defecto; mapa o alertas si se piden", () => {
+    expect(leerPestana(qs(""))).toBe("simulador");
+    expect(leerPestana(qs("pestana=otra"))).toBe("simulador");
+    expect(leerPestana(qs("pestana=mapa"))).toBe("mapa");
     expect(leerPestana(qs("pestana=simulador"))).toBe("simulador");
     expect(leerPestana(qs("pestana=alertas"))).toBe("alertas");
+  });
+
+  it("los enlaces anteriores al mapa (con nodo y sin pestaña) siguen abriendo el mapa", () => {
+    expect(leerPestana(qs("nodo=servicio%3A11&periodo=202611"))).toBe("mapa");
   });
 });
 
@@ -27,10 +32,10 @@ describe("estado de Alertas en la URL", () => {
 describe("queryPestana", () => {
   const ctx = { periodo: "202611" };
   it("conserva el periodo al cambiar de pestaña (Alertas usa siempre el último periodo)", () => {
-    expect(queryPestana("mapa", ctx)).toBe("periodo=202611");
+    expect(queryPestana("mapa", ctx)).toBe("pestana=mapa&periodo=202611");
     expect(queryPestana("simulador", ctx)).toBe("pestana=simulador&periodo=202611");
     expect(queryPestana("alertas", ctx)).toBe("pestana=alertas");
-    expect(queryPestana("mapa", { periodo: null })).toBe("");
+    expect(queryPestana("mapa", { periodo: null })).toBe("pestana=mapa");
   });
 });
 

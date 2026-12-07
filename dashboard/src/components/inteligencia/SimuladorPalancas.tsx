@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { cx } from "@/components/ui/clases";
 import { pctMeta } from "@/lib/metas/indicadores";
 import { fmtNumero } from "@/lib/productividad/presentacion";
 import { palancasIguales, type ClavePalanca, type LimitesPalancas, type Palancas } from "@/lib/inteligencia/simulador";
@@ -8,14 +9,20 @@ interface Props {
   palancas: Palancas;
   /** Valores que reproducen la realidad. */
   real: Palancas;
+  /** Valores del plan sugerido (sin objetivo, la realidad): a ellos vuelve Restablecer. */
+  referencia: Palancas;
   limites: LimitesPalancas;
   profesionalesBase: number;
   /** Meta de inasistencia del año (fracción). */
   meta: number;
+  /** Panel desplegado. */
+  abierto: boolean;
+  /** Frase del objetivo con el escenario actual; null sin objetivo. */
+  guia: string | null;
+  onAlternar: () => void;
   onCambiar: (clave: ClavePalanca, valor: number) => void;
   /** null = todas. */
   onRestablecer: (clave: ClavePalanca | null) => void;
-  onLlevarMeta: () => void;
 }
 
 interface DefPalanca {
@@ -75,6 +82,7 @@ function Palanca({
   def,
   valor,
   real,
+  plan,
   rango,
   textoReal,
   onCambiar,
@@ -83,6 +91,8 @@ function Palanca({
   def: DefPalanca;
   valor: number;
   real: number;
+  /** Valor del plan (o el real sin objetivo). */
+  plan: number;
   rango: { min: number; max: number };
   textoReal: string;
   onCambiar: (v: number) => void;
@@ -94,8 +104,9 @@ function Palanca({
   const min = aUi(rango.min);
   const max = aUi(rango.max);
   const fijo = min === max;
-  const posicionReal = max > min ? ((aUi(real) - min) / (max - min)) * 100 : 0;
-  const movida = Math.abs(valor - real) > 1e-9;
+  const posicion = (v: number) => (max > min ? ((aUi(v) - min) / (max - min)) * 100 : 0);
+  const movida = Math.abs(valor - plan) > 1e-9;
+  const conPlan = Math.abs(plan - real) > 1e-9;
 
   const cambiar = (texto: string) => {
     if (texto.trim() === "") return;
@@ -140,7 +151,15 @@ function Palanca({
               aria-hidden
               title="Valor real"
               className="absolute top-full -mt-0.5 h-2 w-0.5 bg-tinta-3 rounded"
-              style={{ left: `calc(${posicionReal}% - 1px)` }}
+              style={{ left: `calc(${posicion(real)}% - 1px)` }}
+            />
+          )}
+          {!fijo && conPlan && (
+            <span
+              aria-hidden
+              title="Valor del plan"
+              className="absolute top-full -mt-0.5 h-2.5 w-1 bg-primario rounded"
+              style={{ left: `calc(${posicion(plan)}% - 2px)` }}
             />
           )}
         </div>
@@ -157,7 +176,7 @@ function Palanca({
         />
         <span className="w-4 text-xs text-tinta-3">{def.porcentaje ? "%" : ""}</span>
       </div>
-      {/* El valor elegido ya está en el campo: debajo solo va la referencia real */}
+      {/* El valor elegido ya está en el campo: debajo solo van la referencia real y la del plan */}
       <p className="text-[11px] text-tinta-3 mt-1.5">{textoReal}</p>
     </div>
   );
@@ -165,53 +184,88 @@ function Palanca({
 
 /* ── Component ──────────────────────────────────── */
 
-/** Controles del simulador: un deslizador con campo numérico por palanca. */
-export function SimuladorPalancas({ palancas, real, limites, profesionalesBase, meta, onCambiar, onRestablecer, onLlevarMeta }: Props) {
+/**
+ * "Ajustar el escenario": panel desplegable con un deslizador y un campo
+ * numérico por palanca. Las palancas parten del plan sugerido; la guía dice,
+ * mientras se mueven, cuánto falta para el objetivo.
+ */
+export function SimuladorPalancas({
+  palancas,
+  real,
+  referencia,
+  limites,
+  profesionalesBase,
+  meta,
+  abierto,
+  guia,
+  onAlternar,
+  onCambiar,
+  onRestablecer,
+}: Props) {
+  const idPanel = useId();
   const defs = definiciones(profesionalesBase, meta);
-  const textoReal = (d: DefPalanca) =>
-    d.clave === "deltaProfesionales"
-      ? `Real: ${fmtNumero(profesionalesBase)} ${profesionalesBase === 1 ? "profesional" : "profesionales"}` +
-        (palancas.deltaProfesionales !== 0
-          ? ` · escenario: ${fmtNumero(profesionalesBase + palancas.deltaProfesionales)}`
-          : "")
-      : d.clave === "deltaOferta"
-        ? "Real: oferta actual"
-        : `Real: ${fmtPct1(real[d.clave])}`;
-  const enMeta = palancas.pctInasistencia < meta;
+  const textoReal = (d: DefPalanca) => {
+    if (d.clave === "deltaProfesionales") {
+      return (
+        `Real: ${fmtNumero(profesionalesBase)} ${profesionalesBase === 1 ? "profesional" : "profesionales"}` +
+        (palancas.deltaProfesionales !== 0 ? ` · escenario: ${fmtNumero(profesionalesBase + palancas.deltaProfesionales)}` : "")
+      );
+    }
+    if (d.clave === "deltaOferta") return "Real: oferta actual";
+    const plan = Math.abs(referencia[d.clave] - real[d.clave]) > 1e-9 ? ` · plan: ${fmtPct1(referencia[d.clave])}` : "";
+    return `Real: ${fmtPct1(real[d.clave])}${plan}`;
+  };
 
   return (
-    <section aria-label="Palancas del escenario" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-titulo text-sm font-bold text-tinta">Palancas</h2>
+    <section aria-label="Palancas del escenario" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta">
+      <div className="flex items-center justify-between gap-2 p-4">
         <button
           type="button"
-          onClick={() => onRestablecer(null)}
-          disabled={palancasIguales(palancas, real)}
-          className="text-xs font-semibold text-primario border border-borde rounded-control px-2 py-1 hover:bg-superficie-2 disabled:opacity-40"
+          aria-expanded={abierto}
+          aria-controls={idPanel}
+          onClick={onAlternar}
+          className="flex items-center gap-2 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primario/40"
         >
-          Restablecer todo
+          <span aria-hidden className={cx("text-primario transition-transform", abierto && "rotate-90")}>
+            ▸
+          </span>
+          <span className="font-titulo text-sm font-bold text-tinta">Ajustar el escenario</span>
         </button>
+        {abierto && (
+          <button
+            type="button"
+            onClick={() => onRestablecer(null)}
+            disabled={palancasIguales(palancas, referencia)}
+            className="text-xs font-semibold text-primario border border-borde rounded-control px-2 py-1 hover:bg-superficie-2 disabled:opacity-40"
+          >
+            Restablecer todo
+          </button>
+        )}
       </div>
-      {defs.map((d) => (
-        <Palanca
-          key={d.clave}
-          def={d}
-          valor={palancas[d.clave]}
-          real={real[d.clave]}
-          rango={limites[d.clave]}
-          textoReal={textoReal(d)}
-          onCambiar={(v) => onCambiar(d.clave, v)}
-          onRestablecer={() => onRestablecer(d.clave)}
-        />
-      ))}
-      <button
-        type="button"
-        onClick={onLlevarMeta}
-        disabled={enMeta}
-        className="mt-3 w-full rounded-control bg-primario px-3 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
-      >
-        Llevar a la meta (menos del {pctMeta(meta)} % de inasistencia)
-      </button>
+      {abierto && (
+        <div id={idPanel} className="px-4 pb-4">
+          {guia && (
+            <p aria-live="polite" className="rounded-control bg-primario-suave px-3 py-2 text-sm text-primario">
+              {guia}
+            </p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 md:gap-x-6">
+            {defs.map((d) => (
+              <Palanca
+                key={d.clave}
+                def={d}
+                valor={palancas[d.clave]}
+                real={real[d.clave]}
+                plan={referencia[d.clave]}
+                rango={limites[d.clave]}
+                textoReal={textoReal(d)}
+                onCambiar={(v) => onCambiar(d.clave, v)}
+                onRestablecer={() => onRestablecer(d.clave)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

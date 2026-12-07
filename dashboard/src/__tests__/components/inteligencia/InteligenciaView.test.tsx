@@ -123,12 +123,24 @@ describe("InteligenciaView", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     for (const k of Object.keys(mockGraficos)) delete mockGraficos[k];
-    mockParams = new URLSearchParams();
+    // El mapa ya no es la pestaña por defecto: se pide explícitamente
+    mockParams = new URLSearchParams("pestana=mapa");
     respuestas = { esquema: { data: ESQUEMA }, vecindario: { data: VECINDARIO } };
     mockSWR();
   });
 
   describe("estructura", () => {
+    it("sin pestaña en la URL abre el simulador", () => {
+      mockParams = new URLSearchParams();
+      renderVista();
+      expect(screen.getByRole("tab", { name: "Simulador" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("el mapa de relaciones es la última pestaña", () => {
+      renderVista();
+      expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Simulador", "Alertas", "Mapa de relaciones"]);
+    });
+
     it("muestra el encabezado y las tres pestañas habilitadas", () => {
       renderVista();
       expect(screen.getByRole("heading", { name: "Inteligencia" })).toBeInTheDocument();
@@ -142,7 +154,7 @@ describe("InteligenciaView", () => {
     });
 
     it("la pestaña Alertas solo lleva la pestaña (evalúa el último mes)", () => {
-      mockParams = new URLSearchParams("granularidad=semanal&periodo=202609");
+      mockParams = new URLSearchParams("pestana=mapa&granularidad=semanal&periodo=202609");
       renderVista();
       fireEvent.click(screen.getByRole("tab", { name: "Alertas" }));
       expect(ultimaUrl()).toEqual({ pestana: "alertas" });
@@ -190,7 +202,7 @@ describe("InteligenciaView", () => {
       mockParams = new URLSearchParams("nodo=profesional%3A1053");
       renderVista();
       fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "202609" } });
-      expect(ultimaUrl()).toEqual({ periodo: "202609", nodo: "profesional:1053" });
+      expect(ultimaUrl()).toEqual({ pestana: "mapa", periodo: "202609", nodo: "profesional:1053" });
     });
 
     it("no ofrece el selector Mensual/Semanal", () => {
@@ -199,7 +211,7 @@ describe("InteligenciaView", () => {
     });
 
     it("pasa el periodo a la API e ignora la granularidad de enlaces anteriores", () => {
-      mockParams = new URLSearchParams("granularidad=semanal&periodo=202609");
+      mockParams = new URLSearchParams("pestana=mapa&granularidad=semanal&periodo=202609");
       renderVista();
       expect(claves()).toContain("/api/inteligencia/grafo?modo=esquema&periodo=202609");
     });
@@ -220,7 +232,7 @@ describe("InteligenciaView", () => {
       fireEvent.click(screen.getByRole("button", { name: /Servicios/ }));
       expect(claves()).toContain("/api/inteligencia/grafo?modo=buscar&tipo=servicio&limite=100");
       fireEvent.click(screen.getByRole("button", { name: /CONSULTA/ }));
-      expect(ultimaUrl()).toEqual({ nodo: "servicio:11" });
+      expect(ultimaUrl()).toEqual({ pestana: "mapa", nodo: "servicio:11" });
     });
 
     it("clic en un tipo del modelo también lista sus instancias", () => {
@@ -282,7 +294,7 @@ describe("InteligenciaView", () => {
         mockGraficos["Mapa de relaciones de PROFESIONAL A"].eventos!.click({ dataType: "node", data: { id: "servicio:11" } } as never);
         jest.runAllTimers();
       });
-      expect(ultimaUrl()).toEqual({ nodo: "servicio:11" });
+      expect(ultimaUrl()).toEqual({ pestana: "mapa", nodo: "servicio:11" });
 
       mockParams = new URLSearchParams("nodo=servicio%3A11");
       respuestas.vecindario = { data: { ...VECINDARIO, vecindario: { ...VECINDARIO.vecindario, centro: SERV, mas: [] } } };
@@ -294,7 +306,7 @@ describe("InteligenciaView", () => {
       const rastro = screen.getByRole("navigation", { name: "Recorrido" });
       expect(within(rastro).getByRole("button", { name: "PROFESIONAL A" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Volver" }));
-      expect(ultimaUrl()).toEqual({ nodo: "profesional:1053" });
+      expect(ultimaUrl()).toEqual({ pestana: "mapa", nodo: "profesional:1053" });
       jest.useRealTimers();
     });
 
@@ -323,7 +335,7 @@ describe("InteligenciaView", () => {
       renderVista();
       const vecinos = screen.getByRole("list", { name: "Vecinos" });
       fireEvent.click(within(vecinos).getByRole("button", { name: "CONSULTA" }));
-      expect(ultimaUrl()).toEqual({ nodo: "servicio:11" });
+      expect(ultimaUrl()).toEqual({ pestana: "mapa", nodo: "servicio:11" });
       await act(async () => {
         fireEvent.click(within(vecinos).getByRole("button", { name: "Expandir CONSULTA" }));
       });
@@ -335,7 +347,7 @@ describe("InteligenciaView", () => {
       renderVista();
       expect(screen.getByRole("alert")).toHaveTextContent("El elemento no existe en el periodo");
       fireEvent.click(screen.getByRole("button", { name: "Ver el modelo" }));
-      expect(ultimaUrl()).toEqual({});
+      expect(ultimaUrl()).toEqual({ pestana: "mapa" });
     });
   });
 });
@@ -358,6 +370,16 @@ describe("InteligenciaView › Simulador", () => {
       profesionales: [],
     },
     kpis: { actual: ACTUAL, anterior: null, periodo_anterior: null, serie: [] },
+    matriz: {
+      areas: [
+        {
+          area: "Medicina general",
+          ...ACTUAL,
+          servicios: [{ codigo: "50110", nombre: "CONSULTA MEDICINA", ...ACTUAL }],
+        },
+      ],
+      total: ACTUAL,
+    },
     profesionales: { con_agenda: 10, destacados: 0, lista: [] },
   };
 
@@ -387,15 +409,28 @@ describe("InteligenciaView › Simulador", () => {
     expect(claves()).toContain("/api/productividad?periodo=202609&area=Medicina+general&servicio=50110");
   });
 
-  it("con las palancas reales el escenario es igual a la realidad", () => {
+  it("sin objetivo pregunta qué quiere lograr y el escenario es igual a la realidad", () => {
     renderVista();
+    expect(screen.getByRole("heading", { name: "¿Qué quiere lograr en Octubre 2026?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ajustar el escenario/ })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("Mueva las palancas para comparar un escenario con lo que pasó en el periodo.")).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Asistidas" })).getByText("= sin cambio")).toBeInTheDocument();
   });
 
-  it("lee las palancas de la URL y resume el escenario", () => {
+  it("las palancas van arriba, antes del plan y de los resultados", () => {
+    mockParams = new URLSearchParams("pestana=simulador&objetivo=inasistencia");
+    renderVista();
+    const palancas = screen.getByRole("button", { name: /Ajustar el escenario/ });
+    const resultados = screen.getByRole("group", { name: "Asistidas" });
+    const plan = screen.getByRole("heading", { name: "Plan sugerido" });
+    expect(palancas.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(palancas.compareDocumentPosition(resultados) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("los enlaces anteriores (solo palancas) abren el escenario personalizado con el panel desplegado", () => {
     mockParams = new URLSearchParams("pestana=simulador&prof=5&inas=10");
     renderVista();
+    expect(screen.getByRole("button", { name: /Ajustar el escenario/ })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("slider", { name: "Δ profesionales" })).toHaveValue("5");
     expect(
       screen.getByText(/^Con 5 profesionales más y la inasistencia en 10 %, se atenderían 495 citas más en el periodo/)
@@ -404,19 +439,75 @@ describe("InteligenciaView › Simulador", () => {
 
   it("mover una palanca reemplaza la URL", () => {
     renderVista();
+    fireEvent.click(screen.getByRole("button", { name: /Ajustar el escenario/ }));
     fireEvent.change(screen.getByRole("slider", { name: "Δ profesionales" }), { target: { value: "3" } });
     expect(ultimoReplace()).toEqual({ pestana: "simulador", prof: "3" });
   });
 
-  it("Llevar a la meta fija la inasistencia en 9,9 % y Restablecer todo limpia las palancas", () => {
+  it("elegir un objetivo lo pone en la URL (push) y suelta las palancas", () => {
     mockParams = new URLSearchParams("pestana=simulador&prof=2");
     renderVista();
-    fireEvent.click(screen.getByRole("button", { name: /Llevar a la meta/ }));
-    expect(ultimoReplace()).toEqual({ pestana: "simulador", prof: "2", inas: "9.9" });
+    fireEvent.click(screen.getByRole("radio", { name: /Llevar la inasistencia a la meta/ }));
+    expect(ultimaUrl()).toEqual({ pestana: "simulador", objetivo: "inasistencia" });
+  });
+
+  it("con el objetivo de inasistencia: plan, palanca en 9,9 % y dónde actuar", () => {
+    mockParams = new URLSearchParams("pestana=simulador&objetivo=inasistencia");
+    renderVista();
+    expect(screen.getByRole("radio", { name: /Llevar la inasistencia a la meta/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("heading", { name: "Plan sugerido" })).toBeInTheDocument();
+    expect(screen.getByText(/Bajar la inasistencia de 20,0 % a 9,9 %/)).toBeInTheDocument();
+    expect(screen.getByText("Sin historial suficiente")).toBeInTheDocument();
+    expect(screen.queryByText("Escenario personalizado")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver Medicina general en Productividad" })).toHaveAttribute(
+      "href",
+      "/dashboard/productividad?periodo=202610&area=Medicina+general"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Ajustar el escenario/ }));
+    expect(screen.getByRole("slider", { name: "% inasistencia objetivo" })).toHaveValue("9.9");
+    expect(screen.getByRole("button", { name: "Restablecer todo" })).toBeDisabled();
+    expect(screen.getByText("Con estos ajustes la inasistencia queda bajo la meta del 10 %.")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider", { name: "Δ profesionales" }), { target: { value: "3" } });
+    expect(ultimoReplace()).toEqual({ pestana: "simulador", objetivo: "inasistencia", prof: "3" });
+  });
+
+  it("con ajustes sobre el plan: escenario personalizado, guía y volver al plan sugerido", () => {
+    mockParams = new URLSearchParams("pestana=simulador&objetivo=inasistencia&inas=14");
+    renderVista();
+    expect(screen.getByText("Escenario personalizado")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ajustar el escenario/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Con estos ajustes aún faltan 37 inasistencias por evitar para la meta.")).toHaveAttribute("aria-live", "polite");
+    // Volver a mover la palanca al valor del plan la quita de la URL
+    fireEvent.change(screen.getByRole("slider", { name: "% inasistencia objetivo" }), { target: { value: "9.9" } });
+    expect(ultimoReplace()).toEqual({ pestana: "simulador", objetivo: "inasistencia" });
+    fireEvent.click(screen.getByRole("button", { name: "Volver al plan sugerido" }));
+    expect(ultimoReplace()).toEqual({ pestana: "simulador", objetivo: "inasistencia" });
+  });
+
+  it("atender: N sugerida en el campo y al cambiarla va a la URL", () => {
+    mockParams = new URLSearchParams("pestana=simulador&objetivo=atender");
+    renderVista();
+    const campo = screen.getByRole("spinbutton", { name: "Citas atendidas más" });
+    expect(campo).toHaveValue(40);
+    fireEvent.change(campo, { target: { value: "120" } });
+    expect(ultimoReplace()).toEqual({ pestana: "simulador", objetivo: "atender", citas: "120" });
+  });
+
+  it("Restablecer todo limpia las palancas", () => {
+    mockParams = new URLSearchParams("pestana=simulador&prof=2");
+    renderVista();
     fireEvent.click(screen.getByRole("button", { name: "Restablecer todo" }));
     expect(ultimoReplace()).toEqual({ pestana: "simulador" });
     fireEvent.click(screen.getByRole("button", { name: "Restablecer Δ profesionales" }));
     expect(ultimoReplace()).toEqual({ pestana: "simulador" });
+  });
+
+  it("cambiar el periodo conserva el objetivo", () => {
+    mockParams = new URLSearchParams("pestana=simulador&objetivo=disponibilidad");
+    renderVista();
+    fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "202609" } });
+    expect(ultimaUrl()).toEqual({ pestana: "simulador", periodo: "202609", objetivo: "disponibilidad" });
   });
 
   it("cambiar el periodo conserva las palancas", () => {
@@ -441,7 +532,7 @@ describe("InteligenciaView › Simulador", () => {
     mockParams = new URLSearchParams("pestana=simulador&periodo=202609&area=Salud+oral&prof=1");
     renderVista();
     fireEvent.click(screen.getByRole("tab", { name: "Mapa de relaciones" }));
-    expect(ultimaUrl()).toEqual({ periodo: "202609" });
+    expect(ultimaUrl()).toEqual({ pestana: "mapa", periodo: "202609" });
   });
 
   it("estados de carga, error, sin permiso, sin cargas y sin citas en el filtro", () => {
