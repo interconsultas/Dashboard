@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
 import { fmtNumero } from "@/lib/citas/detalle";
@@ -19,6 +19,8 @@ interface Props {
   editable: boolean;
   /** Se llama tras cada cambio guardado (para recargar la lista de servicios). */
   onCambio: () => void;
+  /** Sube cuando se guarda una asignación de servicios: recarga los conteos. */
+  version?: number;
 }
 
 /** Nombre de cada color de la paleta de áreas, para lectores de pantalla y el título. */
@@ -46,8 +48,12 @@ const accionCls = "text-xs font-semibold text-primario hover:underline disabled:
  * Catálogo de áreas de servicio: crear, renombrar, cambiar el color y eliminar
  * (solo sin servicios). «Sin clasificar» es protegida y va siempre al final.
  */
-export function CatalogoAreas({ editable, onCambio }: Props) {
+export function CatalogoAreas({ editable, onCambio, version = 0 }: Props) {
   const { data, mutate } = useSWR<RespuestaCatalogoAreas>(API, fetcher, { revalidateOnFocus: false });
+  // Una asignación de servicios guardada en la tabla cambia los conteos por área
+  useEffect(() => {
+    if (version > 0) void mutate();
+  }, [version, mutate]);
   const [nueva, setNueva] = useState("");
   const [renombrando, setRenombrando] = useState<{ nombre: string; valor: string } | null>(null);
   const [eliminar, setEliminar] = useState<AreaCatalogo | null>(null);
