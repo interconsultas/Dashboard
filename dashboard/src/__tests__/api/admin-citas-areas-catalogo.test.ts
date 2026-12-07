@@ -82,6 +82,10 @@ describe("/api/admin/citas/areas/catalogo", () => {
       const [sql, params] = escritura()!;
       expect(sql).toContain("INSERT INTO areas_servicio (nombre, orden, color)");
       expect(sql).toContain("MAX(orden) FILTER (WHERE NOT protegida)");
+      // Postgres deduce varchar en la columna y text en lower(): sin el tipo
+      // explícito rechaza la sentencia ("inconsistent types deduced for parameter $1")
+      expect(sql).toContain("SELECT $1::varchar,");
+      expect(sql).toContain("lower(nombre) = lower($1::varchar)");
       // Recibe el primer color libre de la paleta
       expect(params).toEqual(["Salud mental", "#D9669B"]);
     });
@@ -102,7 +106,8 @@ describe("/api/admin/citas/areas/catalogo", () => {
       const res = await PATCH(req({ nombre: "Salud oral", nuevoNombre: "Odontología" }));
       expect(res.status).toBe(200);
       const [sql, params] = escritura()!;
-      expect(sql).toContain("UPDATE areas_servicio SET nombre = $2 WHERE nombre = $1 AND NOT protegida");
+      expect(sql).toContain("UPDATE areas_servicio SET nombre = $2::varchar WHERE nombre = $1::varchar AND NOT protegida");
+      expect(sql).toContain("lower(o.nombre) = lower($2::varchar) AND o.nombre <> $1::varchar");
       expect(params).toEqual(["Salud oral", "Odontología"]);
     });
 
