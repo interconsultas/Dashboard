@@ -110,6 +110,16 @@ function razon(numerador: number, denominador: number): number | null {
   return denominador > 0 ? numerador / denominador : null;
 }
 
+/**
+ * Inasistencias que habría que evitar para quedar estrictamente bajo la meta
+ * (igual que en Productividad): inasistidas − el mayor entero con
+ * inasistidas ÷ asignadas < meta.
+ */
+export function inasistidasSobreMeta(asignadas: number, inasistidas: number, meta: number): number {
+  const permitidas = Math.max(0, Math.ceil(asignadas * meta) - 1);
+  return Math.max(0, inasistidas - permitidas);
+}
+
 function recortar(v: number, r: Rango): number {
   return Math.min(r.max, Math.max(r.min, v));
 }
@@ -179,9 +189,6 @@ function resultado(
 ): ResultadoSimulador {
   const perdidas = inasistidas + disponibles;
   const ofertaPorProfesional = razon(ofertadas, profesionales);
-  // Estrictamente por debajo de la meta, igual que en Productividad.
-  // Mayor número entero de inasistidas con inasistidas ÷ asignadas < meta.
-  const permitidas = Math.max(0, Math.ceil(asignadas * meta) - 1);
   return {
     meta,
     profesionales,
@@ -196,7 +203,7 @@ function resultado(
     oferta_por_profesional: ofertaPorProfesional,
     profesionales_equivalentes_perdidos: ofertaPorProfesional ? perdidas / ofertaPorProfesional : null,
     cumple_meta: asignadas > 0 ? inasistidas / asignadas < meta : null,
-    inasistencias_a_evitar: Math.max(0, inasistidas - permitidas),
+    inasistencias_a_evitar: inasistidasSobreMeta(asignadas, inasistidas, meta),
   };
 }
 
@@ -241,12 +248,31 @@ function cambioCitas(verbo: string, delta: number): string {
   return `se ${verbo} ${fmtEntero(delta)} ${Math.abs(delta) === 1 ? "cita" : "citas"} ${delta > 0 ? "más" : "menos"}`;
 }
 
+/**
+ * "equivale a la agenda de ~3,7 profesionales promedio": citas ÷ (ofertadas ÷
+ * profesionales) de la base. Con el mes en curso (`corte`, "acumulado al 15
+ * nov") aclara que la agenda no es de un mes completo. null sin oferta.
+ */
+export function textoEquivalencia(
+  citas: number,
+  base: Pick<ResultadoSimulador, "oferta_por_profesional">,
+  corte: string | null = null
+): string | null {
+  if (!base.oferta_por_profesional) return null;
+  const k = Math.abs(citas) / base.oferta_por_profesional;
+  const n = k.toLocaleString("es-CO", { maximumFractionDigits: 1 });
+  let texto = `equivale a la agenda de ~${n} ${n === "1" ? "profesional" : "profesionales"} promedio`;
+  if (corte) texto += ` (agenda ${corte.replace(/^acumulado/, "acumulada")}, no de un mes completo)`;
+  return texto;
+}
+
 /** "Con 3 profesionales más y la inasistencia en 10 %, se atenderían N citas más en el periodo…" */
 export function resumenEscenario(
   base: ResultadoSimulador,
   escenario: ResultadoSimulador,
   palancas: Palancas,
-  real: Palancas
+  real: Palancas,
+  corte: string | null = null
 ): string {
   const partes: string[] = [];
   const dp = palancas.deltaProfesionales;
@@ -266,9 +292,7 @@ export function resumenEscenario(
   const dAtendidas = escenario.atendidas - base.atendidas;
   const dPerdidas = escenario.perdidas - base.perdidas;
   let texto = `Con ${enumerar(partes)}, ${cambioCitas("atenderían", dAtendidas)} en el periodo y ${cambioCitas("perderían", dPerdidas)}`;
-  if (dPerdidas !== 0 && base.oferta_por_profesional) {
-    const k = Math.abs(dPerdidas) / base.oferta_por_profesional;
-    texto += ` — equivale a ${k.toLocaleString("es-CO", { maximumFractionDigits: 1 })} ${k === 1 ? "profesional" : "profesionales"}`;
-  }
+  const equivalencia = dPerdidas !== 0 ? textoEquivalencia(dPerdidas, base, corte) : null;
+  if (equivalencia) texto += ` — ${equivalencia}`;
   return `${texto}.`;
 }

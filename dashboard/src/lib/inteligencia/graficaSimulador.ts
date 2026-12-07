@@ -2,7 +2,7 @@
  * Opción de ECharts del simulador: Actual vs Escenario en barras
  * horizontales (un solo eje de valores). Función pura, se prueba sin canvas.
  */
-import { AZUL_SERIE, TINTA_2, fmtNumero } from "@/lib/productividad/presentacion";
+import { TINTA_2, fmtNumero } from "@/lib/productividad/presentacion";
 import { COLORES } from "@/lib/tema/tokens";
 import type { Diferencia, MetricaComparada } from "./simulador";
 
@@ -16,9 +16,13 @@ export const METRICAS_GRAFICA: { clave: Exclude<MetricaComparada, "perdidas">; e
   { clave: "disponibles", etiqueta: "Disponibles" },
 ];
 
-/** Gris neutro para la realidad; el azul de la serie para el escenario. */
-export const COLOR_ACTUAL = COLORES.referencia;
-export const COLOR_ESCENARIO = AZUL_SERIE;
+/**
+ * Colores del logo: azul primario para la realidad, verde de acento para el
+ * escenario. El verde no llega a 3:1 sobre blanco; lo compensan la etiqueta de
+ * valor en cada barra y la leyenda.
+ */
+export const COLOR_ACTUAL = COLORES.primario;
+export const COLOR_ESCENARIO = COLORES.acento;
 
 const fmtDelta = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtNumero(Math.abs(v))}`;
 

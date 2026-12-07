@@ -4,6 +4,7 @@
  */
 import { esClavePeriodo } from "@/lib/productividad/periodos";
 import { esClaveValida, esTipoObjeto, parseIdNodo, type TipoObjeto } from "./ontologia";
+import { esObjetivo, type Objetivo } from "./objetivos";
 import type { Palancas } from "./simulador";
 
 export type Modo = "esquema" | "vecindario" | "buscar";
@@ -134,14 +135,17 @@ export function queryEstadoAlertas(): string {
 export function queryPestana(p: Pestana, ctx: { periodo: string | null }): string {
   if (p === "alertas") return queryEstadoAlertas();
   if (p === "simulador") {
-    return queryEstadoSimulador({ periodo: ctx.periodo, area: null, servicio: null, palancas: {} });
+    return queryEstadoSimulador({ periodo: ctx.periodo, area: null, servicio: null, objetivo: null, citas: null, palancas: {} });
   }
   return queryEstado({ periodo: ctx.periodo, nodo: null });
 }
 
 /**
- * Estado del simulador en la URL. Solo se guardan las palancas que el usuario
- * movió: las ausentes siguen al valor real del periodo y filtro elegidos.
+ * Estado del simulador en la URL. `objetivo` elige el plan sugerido
+ * (lib/inteligencia/objetivos); `citas` es la N de "atender N citas más"
+ * (sin ella, la sugerida). Las palancas son ajustes del usuario sobre el plan
+ * (o sobre la realidad sin objetivo, como en los enlaces anteriores): las
+ * ausentes siguen al plan o al valor real del periodo y filtro elegidos.
  * Δ profesionales y Δ oferta son relativos a la base, así que se conservan al
  * cambiar de periodo o área (recortados a los nuevos límites); los % objetivo
  * se conservan como metas absolutas.
@@ -151,8 +155,14 @@ export interface EstadoSimulador {
   area: string | null;
   /** codigo_servicio */
   servicio: string | null;
+  /** null = sin objetivo (las palancas parten de la realidad). */
+  objetivo: Objetivo | null;
+  /** Solo con objetivo "atender"; null = las citas sugeridas. */
+  citas: number | null;
   palancas: Partial<Palancas>;
 }
+
+const RE_CITAS = /^\d{1,6}$/;
 
 const RE_SERVICIO = /^[A-Za-z0-9._-]{1,20}$/;
 const MAX_AREA = 80;
@@ -171,6 +181,10 @@ export function leerEstadoSimulador(params: URLSearchParams): EstadoSimulador {
   const periodo = texto(params, "periodo");
   const area = texto(params, "area");
   const servicio = texto(params, "servicio");
+  const textoObjetivo = texto(params, "objetivo");
+  const objetivo = textoObjetivo !== null && esObjetivo(textoObjetivo) ? textoObjetivo : null;
+  const textoCitas = texto(params, "citas");
+  const citas = objetivo === "atender" && textoCitas !== null && RE_CITAS.test(textoCitas) && Number(textoCitas) > 0 ? Number(textoCitas) : null;
   const palancas: Partial<Palancas> = {};
   for (const { clave, param, porcentaje, min } of PALANCAS_URL) {
     const v = texto(params, param);
@@ -183,6 +197,8 @@ export function leerEstadoSimulador(params: URLSearchParams): EstadoSimulador {
     periodo: periodo !== null && esClavePeriodo(periodo) ? periodo : null,
     area: area !== null && area.length <= MAX_AREA ? area : null,
     servicio: servicio !== null && RE_SERVICIO.test(servicio) ? servicio : null,
+    objetivo,
+    citas,
     palancas,
   };
 }
@@ -193,6 +209,8 @@ export function queryEstadoSimulador(e: EstadoSimulador): string {
   if (e.periodo) params.set("periodo", e.periodo);
   if (e.area) params.set("area", e.area);
   if (e.servicio) params.set("servicio", e.servicio);
+  if (e.objetivo) params.set("objetivo", e.objetivo);
+  if (e.objetivo === "atender" && e.citas !== null && e.citas > 0) params.set("citas", String(Math.round(e.citas)));
   for (const { clave, param, porcentaje } of PALANCAS_URL) {
     const v = e.palancas[clave];
     if (v === undefined || !Number.isFinite(v)) continue;
