@@ -9,6 +9,9 @@ import {
   fmtNumero,
   fmtPct,
   fmtVariacion,
+  filasVisiblesPares,
+  puestoEnGrupo,
+  rankingPares,
   sinAnio,
 } from "@/lib/productividad/presentacion";
 
@@ -85,5 +88,84 @@ describe("colorDeArea", () => {
     const colores = { "Salud oral": "#7DB33F" };
     expect(colorDeArea("Salud oral", colores)).toBe("#7DB33F");
     expect(colorDeArea("Sin clasificar", colores)).toBe(colorArea("Otra", []));
+  });
+});
+
+describe("puestoEnGrupo", () => {
+  it("puesto, total y grupo de comparación", () => {
+    expect(puestoEnGrupo(9, 9, { tipo: "servicio", nombre: "LABORATORIO TOMA DE MUESTRA" })).toBe(
+      "Puesto 9 de 9 en LABORATORIO TOMA DE MUESTRA"
+    );
+    expect(puestoEnGrupo(2, 1200, { tipo: "area", nombre: "Laboratorio" })).toBe("Puesto 2 de 1.200 en el área Laboratorio");
+    expect(puestoEnGrupo(1, 3, null)).toBe("Puesto 1 de 3");
+  });
+});
+
+describe("rankingPares", () => {
+  const par = (documento: string, nombre: string, pct_inasistencia: number, asignadas = 100) => ({
+    documento,
+    nombre,
+    pct_inasistencia,
+    asignadas,
+  });
+  const EL = { documento: "1", nombre: "PROFESIONAL UNO", asignadas: 150 };
+
+  it("compañeros y el profesional de menor a mayor inasistencia, con su puesto (1 = menor)", () => {
+    const filas = rankingPares(
+      { companeros: [par("2", "ANA", 0.05), par("3", "LUIS", 0.3, 80)], propio: 0.2, puesto: 2, total: 3, mediana: 0.2 },
+      EL
+    );
+    expect(filas).toEqual([
+      { documento: "2", nombre: "ANA", pct_inasistencia: 0.05, asignadas: 100, puesto: 1, propio: false },
+      { documento: "1", nombre: "PROFESIONAL UNO", pct_inasistencia: 0.2, asignadas: 150, puesto: 2, propio: true },
+      { documento: "3", nombre: "LUIS", pct_inasistencia: 0.3, asignadas: 80, puesto: 3, propio: false },
+    ]);
+  });
+
+  it("los empates comparten puesto", () => {
+    const filas = rankingPares(
+      {
+        companeros: [par("2", "ANA", 0.1), par("3", "LUIS", 0.1), par("4", "SARA", 0.2)],
+        propio: 0.1,
+        puesto: 1,
+        total: 4,
+        mediana: 0.1,
+      },
+      EL
+    );
+    expect(filas.map((f) => [f.documento, f.puesto])).toEqual([
+      ["1", 1],
+      ["2", 1],
+      ["3", 1],
+      ["4", 4],
+    ]);
+  });
+
+  it("sin valor propio solo van los compañeros", () => {
+    const filas = rankingPares({ companeros: [par("2", "ANA", 0.1)], propio: null, puesto: null, total: 1, mediana: 0.1 }, EL);
+    expect(filas.map((f) => f.documento)).toEqual(["2"]);
+  });
+});
+
+describe("filasVisiblesPares", () => {
+  const filas = Array.from({ length: 13 }, (_, i) => ({ documento: String(i), propio: i === 11 }));
+
+  it("hasta 10 filas: todas", () => {
+    expect(filasVisiblesPares(filas.slice(0, 10), false)).toHaveLength(10);
+  });
+
+  it("con más de 10: las 10 primeras y siempre la del profesional", () => {
+    expect(filasVisiblesPares(filas, false).map((f) => f.documento)).toEqual([
+      "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "11",
+    ]);
+  });
+
+  it("si el profesional está entre las 10 primeras no se repite", () => {
+    const conEl = filas.map((f, i) => ({ ...f, propio: i === 3 }));
+    expect(filasVisiblesPares(conEl, false)).toHaveLength(10);
+  });
+
+  it("expandida: todas", () => {
+    expect(filasVisiblesPares(filas, true)).toHaveLength(13);
   });
 });

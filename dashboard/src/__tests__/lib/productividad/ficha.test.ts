@@ -120,6 +120,70 @@ describe("construirFicha", () => {
     expect(f.percentil).toBeNull();
   });
 
+  describe("comparación con sus pares", () => {
+    const companero = (documento: string, pct_inasistencia: number, asignadas: number, nombre = `PROFESIONAL ${documento}`) => ({
+      documento,
+      nombre,
+      pct_inasistencia,
+      asignadas,
+    });
+
+    it("los demás pares (≥ 50 asignadas) con nombre, ordenados, su puesto, el total y la mediana del grupo", () => {
+      const f = construirFicha(entrada())!;
+      // Grupo: área Medicina general → 1 (20 %), 2 (5 %), 3 (40 %), 4 (50 %); 5 tiene < 50 asignadas
+      expect(f.comparacion).toEqual({
+        companeros: [companero("2", 0.05, 100), companero("3", 0.4, 100), companero("4", 0.5, 60)],
+        propio: 0.2,
+        puesto: 2,
+        total: 4,
+        mediana: expect.any(Number),
+      });
+      expect(f.comparacion!.mediana).toBeCloseTo(0.3);
+    });
+
+    it("no se incluye a sí mismo ni a quienes tienen menos de 50 asignadas", () => {
+      const docs = construirFicha(entrada())!.comparacion!.companeros.map((p) => p.documento);
+      expect(docs).not.toContain("1");
+      expect(docs).not.toContain("5");
+    });
+
+    it("a igual inasistencia los compañeros se ordenan por nombre", () => {
+      const pares = [...PARES, { ...par("9", "11", met(100, 5)), nombre: "ANA PEREZ" }];
+      const f = construirFicha(entrada({ pares }))!;
+      expect(f.comparacion!.companeros.map((p) => p.nombre)).toEqual(["ANA PEREZ", "PROFESIONAL 2", "PROFESIONAL 3", "PROFESIONAL 4"]);
+    });
+
+    it("a igual inasistencia comparten el mejor puesto", () => {
+      const f = construirFicha(entrada({ pares: [...PARES, par("9", "11", met(100, 20))] }))!;
+      expect(f.comparacion).toMatchObject({ puesto: 2, total: 5, mediana: 0.2 });
+    });
+
+    it("con el mismo servicio principal, el puesto se calcula dentro de ese grupo", () => {
+      const pares = [...PARES, par("6", "11", met(100, 30)), par("7", "11", met(80, 4))];
+      const f = construirFicha(entrada({ pares }))!;
+      expect(f.grupo_pares?.tipo).toBe("servicio");
+      // 2 (5 %) y 7 (5 %) tienen menos inasistencia
+      expect(f.comparacion).toMatchObject({ propio: 0.2, puesto: 3, total: 6 });
+    });
+
+    it("solo él en el grupo: sin compañeros, puesto 1 de 1", () => {
+      const f = construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, areas: [SO] } }))!;
+      expect(f.comparacion).toEqual({ companeros: [], propio: 0.4, puesto: 1, total: 1, mediana: 0.4 });
+    });
+
+    it("con menos de 50 asignadas: sin valor propio ni puesto, con los demás pares", () => {
+      const filas = [fila("2026-10-01", "152", met(40, 10))];
+      const pares = [par("1", "152", met(40, 10)), par("5", "152", met(60, 6)), par("6", "152", met(30, 3))];
+      const f = construirFicha(entrada({ filas, pares }))!;
+      expect(f.comparacion).toEqual({ companeros: [companero("5", 0.1, 60)], propio: null, puesto: null, total: 1, mediana: 0.1 });
+    });
+
+    it("sin totales en el periodo o sin cargas no hay comparación", () => {
+      expect(construirFicha(entrada({ filtros: { ...FILTROS_VACIOS, servicios: ["12"] } }))!.comparacion).toBeNull();
+      expect(construirFicha(entrada({ carga: null }))!.comparacion).toBeNull();
+    });
+  });
+
   describe("grupo de pares", () => {
     // Profesionales cuyo servicio principal (más asignadas) es 11
     const MISMO_SERVICIO = [par("6", "11", met(100, 30)), par("7", "11", met(80, 4))];

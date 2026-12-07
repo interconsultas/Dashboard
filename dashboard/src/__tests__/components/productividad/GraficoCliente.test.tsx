@@ -54,7 +54,7 @@ describe("GraficoCliente", () => {
     const tam = (width: number, height: number) => [{ contentRect: { width, height } }];
 
     const { unmount } = render(<GraficoCliente opcion={{}} etiqueta="Tamaño" />);
-    const chart = { resize: jest.fn(), getWidth: () => 400, getHeight: () => 300 };
+    const chart = { resize: jest.fn(), isDisposed: () => false, getWidth: () => 400, getHeight: () => 300 };
     act(() => (mockReactECharts.mock.calls[0][0].onChartReady as (c: unknown) => void)(chart));
     expect(observe).toHaveBeenCalledWith(screen.getByRole("img", { name: "Tamaño" }));
 
@@ -67,6 +67,31 @@ describe("GraficoCliente", () => {
 
     unmount();
     expect(disconnect).toHaveBeenCalled();
+    global.ResizeObserver = original;
+  });
+
+  it("no toca una gráfica ya liberada si el aviso de tamaño llega tarde", () => {
+    let alCambiar: (entradas: unknown[]) => void = () => {};
+    const original = global.ResizeObserver;
+    global.ResizeObserver = jest.fn((cb: (entradas: unknown[]) => void) => {
+      alCambiar = cb;
+      return { observe: jest.fn(), disconnect: jest.fn(), unobserve: jest.fn() };
+    }) as unknown as typeof ResizeObserver;
+
+    render(<GraficoCliente opcion={{}} etiqueta="Liberada" />);
+    // ECharts liberada: getWidth falla como en el navegador
+    const chart = {
+      resize: jest.fn(),
+      isDisposed: () => true,
+      getWidth: () => {
+        throw new TypeError("Cannot read properties of null (reading 'getWidth')");
+      },
+      getHeight: () => 0,
+    };
+    act(() => (mockReactECharts.mock.calls[0][0].onChartReady as (c: unknown) => void)(chart));
+
+    expect(() => act(() => alCambiar([{ contentRect: { width: 520, height: 300 } }]))).not.toThrow();
+    expect(chart.resize).not.toHaveBeenCalled();
     global.ResizeObserver = original;
   });
 

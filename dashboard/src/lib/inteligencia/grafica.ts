@@ -2,6 +2,7 @@
  * Opciones de ECharts del mapa de relaciones (serie `graph`). Funciones
  * puras: no importan echarts, así que se prueban sin canvas.
  */
+import { escaparHtml } from "@/lib/html";
 import { TINTA, TINTA_2, fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import { TOOLTIP_TEMA } from "@/lib/tema/graficas";
 import { COLORES } from "@/lib/tema/tokens";
@@ -22,9 +23,7 @@ const cajaTooltip = {
 
 const categorias = TIPOS_OBJETO.map((t) => ({ name: defTipo(t).etiqueta, itemStyle: { color: colorTipo(t) } }));
 
-function escapar(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-}
+const escapar = escaparHtml;
 
 export function fmtMetrica(v: number | null, formato: FormatoMetrica): string {
   if (v === null) return "—";

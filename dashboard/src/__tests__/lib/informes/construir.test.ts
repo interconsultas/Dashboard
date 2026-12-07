@@ -218,14 +218,30 @@ describe("informeFicha", () => {
     expect(m.archivo).toBe("Ficha_1053_Octubre_2026");
   });
 
-  it("incluye la comparación con la institución y el percentil", () => {
+  it("incluye la comparación con la institución y el puesto entre sus pares", () => {
     expect(m.kpis.find((k) => k.clave === "pct_inasistencia")).toMatchObject({ valor: 20 / 300 });
     expect(m.kpis.find((k) => k.clave === "institucion")).toMatchObject({ tipo: "porcentaje", valor: 0.15 });
-    expect(m.kpis.find((k) => k.clave === "percentil")).toMatchObject({ tipo: "entero", valor: 80 });
-    expect(m.kpis.find((k) => k.clave === "pares")).toMatchObject({ valor: 25 });
-    expect(m.notas).toEqual(["Percentil frente a 25 profesionales de HIGIENE."]);
+    expect(m.kpis.find((k) => k.clave === "percentil")).toBeUndefined();
+    expect(m.kpis.find((k) => k.clave === "puesto")).toMatchObject({
+      etiqueta: "Puesto entre pares (1 = menor inasistencia)",
+      tipo: "entero",
+      valor: 2,
+    });
+    expect(m.kpis.find((k) => k.clave === "pares")).toMatchObject({
+      etiqueta: "Profesionales comparados (≥ 50 asignadas)",
+      tipo: "entero",
+      valor: 4,
+    });
+    expect(m.notas).toEqual(["Puesto 2 de 4 en HIGIENE; mediana del grupo 8,3 %."]);
     // Las canceladas no se informan: vuelven a la oferta como disponibles
     expect(m.kpis.find((k) => k.clave === "canceladas")).toBeUndefined();
+  });
+
+  it("con menos de 50 asignadas: sin puesto y con la nota que lo explica", () => {
+    const sinPuesto = informeFicha({ ...FICHA, comparacion: { ...FICHA.comparacion!, propio: null, puesto: null, total: 3 } }, GENERADO);
+    expect(sinPuesto.kpis.find((k) => k.clave === "puesto")).toMatchObject({ valor: null });
+    expect(sinPuesto.kpis.find((k) => k.clave === "pares")).toMatchObject({ valor: 3 });
+    expect(sinPuesto.notas).toEqual(["Sin comparación: el profesional tiene menos de 50 citas asignadas."]);
   });
 
   it("trae las hojas de servicios y tendencia", () => {

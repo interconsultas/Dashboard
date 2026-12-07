@@ -100,6 +100,31 @@ export interface RespuestaProductividad {
   };
 }
 
+/** Un compañero del grupo de pares (≥ 50 asignadas). */
+export interface CompaneroPar {
+  documento: string;
+  nombre: string;
+  pct_inasistencia: number;
+  asignadas: number;
+}
+
+/**
+ * % de inasistencia del profesional frente a su grupo de pares. Solo cuentan
+ * quienes tienen ≥ 50 asignadas.
+ */
+export interface ComparacionPares {
+  /** Los demás miembros del grupo, de menor a mayor inasistencia (a igualdad, por nombre). */
+  companeros: CompaneroPar[];
+  /** Su % de inasistencia; null con menos de 50 asignadas. */
+  propio: number | null;
+  /** Puesto por inasistencia ascendente, él incluido (1 = menor; empates comparten el mejor); null sin valor propio. */
+  puesto: number | null;
+  /** Profesionales comparados, él incluido si tiene ≥ 50 asignadas. */
+  total: number;
+  /** Mediana del grupo, él incluido; null sin profesionales comparados. */
+  mediana: number | null;
+}
+
 /** Contrato de GET /api/productividad/profesional (ficha individual). */
 export interface RespuestaFichaProfesional {
   documento: string;
@@ -127,6 +152,8 @@ export interface RespuestaFichaProfesional {
    * menos de 5, su área. null sin totales en el periodo.
    */
   grupo_pares: { tipo: "servicio" | "area"; nombre: string } | null;
+  /** Comparación con su grupo de pares; null sin totales en el periodo. */
+  comparacion: ComparacionPares | null;
   /** Servicios del periodo, de más a menos asignadas. */
   servicios: NodoServicio[];
   /** Hasta 12 periodos cargados que terminan en el seleccionado. */

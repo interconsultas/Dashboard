@@ -104,11 +104,11 @@ describe("DocumentoMensual", () => {
 });
 
 describe("DocumentoFicha", () => {
-  it("indicadores del profesional, percentil, gráficas y tablas de servicios y tendencia", () => {
+  it("indicadores del profesional, puesto entre pares, gráficas y tablas de servicios y tendencia", () => {
     pintar(informeFicha(FICHA, AHORA), { servicios: "data:s", tendencia: "data:t" });
     // En la banda y como título de la primera página
     expect(screen.getAllByText("Ficha del profesional")).toHaveLength(2);
-    expect(screen.getByText("Percentil (mejor que el % de pares)")).toBeInTheDocument();
+    expect(screen.getByText("Puesto entre pares (1 = menor inasistencia)")).toBeInTheDocument();
     expect(screen.getByText("Servicios que atiende")).toBeInTheDocument();
     expect(screen.getByText("Servicios")).toBeInTheDocument();
     expect(screen.getByText("Tendencia")).toBeInTheDocument();

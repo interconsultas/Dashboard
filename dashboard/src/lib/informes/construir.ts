@@ -6,7 +6,7 @@
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
 import type { Indicadores } from "@/lib/productividad/metricas";
 import { etiquetaConCorte } from "@/lib/productividad/periodos";
-import { descripcionPares } from "@/lib/productividad/presentacion";
+import { fmtPct, puestoEnGrupo } from "@/lib/productividad/presentacion";
 import type {
   NodoServicio,
   PeriodoCarga,
@@ -387,8 +387,17 @@ export function informeMensual(
 
 /* ── Ficha del profesional ────────────────────── */
 
-/** Ficha individual: indicadores del periodo, institución, percentil, servicios y tendencia. */
+/** "Puesto 9 de 9 en LABORATORIO TOMA DE MUESTRA; mediana del grupo 12,0 %." o por qué no hay puesto. */
+function notaComparacion(ficha: RespuestaFichaProfesional): string[] {
+  const c = ficha.comparacion;
+  if (!c) return [];
+  if (c.puesto === null) return ["Sin comparación: el profesional tiene menos de 50 citas asignadas."];
+  return [`${puestoEnGrupo(c.puesto, c.total, ficha.grupo_pares)}; mediana del grupo ${fmtPct(c.mediana)}.`];
+}
+
+/** Ficha individual: indicadores del periodo, institución, puesto entre pares, servicios y tendencia. */
 export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): ModeloInforme {
+  const c = ficha.comparacion;
   const i = ficha.tendencia.findIndex((p) => p.clave === ficha.periodo);
   const previo = i > 0 ? ficha.tendencia[i - 1] : null;
   const a = ficha.actual;
@@ -410,8 +419,8 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
       ...kpisIndicadores(a, previo, ficha.corte !== null),
       kpiSimple("confirmadas", "Citas confirmadas", "entero", a?.confirmadas ?? null),
       kpiSimple("institucion", "% inasistencia de la institución", "porcentaje", ficha.institucion.pct_inasistencia),
-      kpiSimple("percentil", "Percentil (mejor que el % de pares)", "entero", ficha.percentil),
-      kpiSimple("pares", "Pares comparados (≥ 50 asignadas)", "entero", ficha.pares),
+      kpiSimple("puesto", "Puesto entre pares (1 = menor inasistencia)", "entero", c?.puesto ?? null),
+      kpiSimple("pares", "Profesionales comparados (≥ 50 asignadas)", "entero", c?.total ?? null),
     ],
     tablas: [
       {
@@ -424,9 +433,6 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
       tablaTendencia(ficha.tendencia),
     ],
     series: [serieTendencia(ficha.tendencia)],
-    notas:
-      ficha.percentil === null
-        ? ["Sin percentil: el profesional tiene menos de 50 citas asignadas."]
-        : [`Percentil frente a ${descripcionPares(ficha.pares, ficha.grupo_pares)}.`],
+    notas: notaComparacion(ficha),
   };
 }

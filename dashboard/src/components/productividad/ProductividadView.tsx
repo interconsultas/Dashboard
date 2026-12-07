@@ -240,7 +240,7 @@ export default function ProductividadView() {
         </>
       )}
 
-      {ficha && <FichaProfesional documento={ficha} filtros={filtros} onCerrar={cerrarFicha} />}
+      {ficha && <FichaProfesional documento={ficha} filtros={filtros} onCerrar={cerrarFicha} onVerFicha={abrirFicha} />}
     </div>
   );
 }

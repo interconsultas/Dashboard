@@ -1,5 +1,6 @@
 import {
   opcionesArbol,
+  opcionesComparacionPares,
   opcionesCalor,
   opcionesDispersion,
   opcionesEmbudo,
@@ -307,5 +308,107 @@ describe("opcionesTendenciaFicha", () => {
     expect(o.dataZoom).toBeUndefined();
     expect(o.series[0].data).toEqual([10, null, 15]);
     expect(o.series[0].markLine.data).toEqual([{ yAxis: 10 }]);
+  });
+});
+
+describe("opcionesComparacionPares", () => {
+  const par = (documento: string, nombre: string, pct_inasistencia: number, asignadas = 100) => ({
+    documento,
+    nombre,
+    pct_inasistencia,
+    asignadas,
+  });
+  const COMP = {
+    companeros: [par("2", "ANA PEREZ", 0.05), par("3", "LUIS GOMEZ", 0.12, 150), par("4", "SARA DIAZ", 0.3)],
+    propio: 0.45,
+    puesto: 4,
+    total: 4,
+    mediana: 0.21,
+  };
+  const o: any = opcionesComparacionPares(COMP, 0.1);
+
+  it("eje de % de inasistencia desde 0 hasta el múltiplo de 5 siguiente al mayor valor (o la meta)", () => {
+    expect(o.xAxis).toMatchObject({ type: "value", min: 0, max: 50 });
+    expect(o.xAxis.axisLabel.formatter(20)).toBe("20 %");
+    expect(o.yAxis.show).toBe(false);
+    expect(opcionesComparacionPares({ ...COMP, companeros: [par("2", "ANA PEREZ", 0.02)], propio: 0.03 }, 0.1).xAxis.max).toBe(15);
+    expect(opcionesComparacionPares({ ...COMP, companeros: [], propio: 0 }, 0).xAxis.max).toBe(5);
+  });
+
+  it("los compañeros: puntos grises con anillo blanco y desfase vertical alterno (determinista)", () => {
+    const pares = o.series[0];
+    expect(pares.type).toBe("scatter");
+    expect(pares.data.map((d: any) => d.value[0])).toEqual([5, 12, 30]);
+    const ys = pares.data.map((d: any) => d.value[1]);
+    expect(ys[0]).not.toBe(ys[1]);
+    expect(ys[0]).toBe(ys[2]);
+    expect(pares.symbolSize).toBeGreaterThanOrEqual(10);
+    expect(pares.itemStyle).toMatchObject({ color: COLORES.referencia, borderColor: COLORES.superficie, borderWidth: 2 });
+  });
+
+  it("el profesional: punto más grande en el azul primario con etiqueta directa en tinta", () => {
+    const propio = o.series[1];
+    expect(propio.data).toEqual([[45, 0]]);
+    expect(propio.symbolSize).toBeGreaterThan(o.series[0].symbolSize);
+    expect(propio.itemStyle).toMatchObject({ color: COLORES.primario, borderColor: COLORES.superficie, borderWidth: 2 });
+    expect(propio.label.show).toBe(true);
+    expect(propio.label.color).toBe(COLORES.tinta);
+    expect(propio.label.formatter).toBe("Este profesional · 45,0 %");
+  });
+
+  it("sin valor propio no dibuja su punto", () => {
+    const sinPropio: any = opcionesComparacionPares({ ...COMP, propio: null, puesto: null }, 0.1);
+    expect(sinPropio.series[1].data).toEqual([]);
+  });
+
+  it("línea de meta punteada en gris de referencia", () => {
+    const ml = o.series[0].markLine;
+    expect(ml.data).toEqual([{ xAxis: 10 }]);
+    expect(ml.lineStyle).toMatchObject({ type: "dashed", color: COLORES.referencia });
+    expect(ml.label.formatter).toBe("Meta 10 %");
+  });
+
+  it("cada compañero lleva su documento para abrir su ficha con un clic; cursor de enlace solo en ellos", () => {
+    expect(o.series[0].data.map((d: any) => d.documento)).toEqual(["2", "3", "4"]);
+    expect(o.series[0].cursor).toBe("pointer");
+    expect(o.series[1].cursor).toBe("default");
+  });
+
+  it("tooltip por punto: nombre, % y asignadas del compañero; el profesional se identifica como tal", () => {
+    expect(o.tooltip.trigger).toBe("item");
+    const p = o.series[0].data[1];
+    expect(o.tooltip.formatter({ seriesIndex: 0, data: p, value: p.value })).toBe(
+      '<b>LUIS GOMEZ</b> · 12,0 %<br>150 asignadas<br><span style="opacity:.7">Clic para ver su ficha</span>'
+    );
+    expect(o.tooltip.formatter({ seriesIndex: 1, value: [45, 0] })).toBe("Este profesional · <b>45,0 %</b>");
+  });
+});
+
+describe("los tooltips muestran los nombres como texto, no como HTML", () => {
+  const MALICIOSO = '<img src=x onerror="alert(1)">';
+  const ESCAPADO = "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;";
+
+  it("dispersión", () => {
+    const o: any = opcionesDispersion([prof("1", 100, 10, 0, MALICIOSO)]);
+    const html = o.tooltip.formatter({ dataIndex: 0 });
+    expect(html).toContain(ESCAPADO);
+    expect(html).not.toContain("<img");
+  });
+
+  it("Pareto", () => {
+    const o: any = opcionesPareto(pareto([prof("1", 100, 20, 30, MALICIOSO)]).filas);
+    const html = o.tooltip.formatter([{ dataIndex: 0 }]);
+    expect(html).toContain(ESCAPADO);
+    expect(html).not.toContain("<img");
+  });
+
+  it("comparación con sus pares", () => {
+    const o: any = opcionesComparacionPares(
+      { companeros: [{ documento: "2", nombre: MALICIOSO, pct_inasistencia: 0.1, asignadas: 80 }], propio: 0.2, puesto: 2, total: 2, mediana: 0.15 },
+      0.1
+    );
+    const html = o.tooltip.formatter({ seriesIndex: 0, value: [10, 0], data: { nombre: MALICIOSO, asignadas: 80 } });
+    expect(html).toContain(ESCAPADO);
+    expect(html).not.toContain("<img");
   });
 });

@@ -27,10 +27,13 @@ jest.mock("@/components/productividad/Grafico", () => ({
 
 // La ficha consulta su propia API; aquí basta saber si se abre y con qué documento
 jest.mock("@/components/productividad/FichaProfesional", () => ({
-  FichaProfesional: (props: { documento: string; onCerrar: () => void }) => (
+  FichaProfesional: (props: { documento: string; onCerrar: () => void; onVerFicha: (documento: string) => void }) => (
     <div role="dialog" aria-label={`Ficha ${props.documento}`}>
       <button type="button" onClick={props.onCerrar}>
         Cerrar ficha
+      </button>
+      <button type="button" onClick={() => props.onVerFicha("2077")}>
+        Ficha de un compañero
       </button>
     </div>
   ),
@@ -249,6 +252,15 @@ describe("ProductividadView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cerrar ficha" }));
       const q = ultimaUrl();
       expect(q.get("ficha")).toBeNull();
+      expect(q.get("area")).toBe("Salud oral");
+    });
+
+    it("desde la ficha, un compañero abre su propia ficha y conserva los filtros", () => {
+      mockParams = new URLSearchParams("area=Salud%20oral&ficha=1053");
+      render(<ProductividadView />);
+      fireEvent.click(screen.getByRole("button", { name: "Ficha de un compañero" }));
+      const q = ultimaUrl();
+      expect(q.get("ficha")).toBe("2077");
       expect(q.get("area")).toBe("Salud oral");
     });
 
