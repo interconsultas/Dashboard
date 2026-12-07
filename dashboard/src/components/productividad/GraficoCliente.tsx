@@ -37,7 +37,9 @@ export default function GraficoCliente({ opcion, etiqueta, eventos, onListo, cla
     const observador = new ResizeObserver((entradas) => {
       const chart = instancia.current;
       const caja = entradas[entradas.length - 1]?.contentRect;
-      if (!chart || !caja) return;
+      // Al desmontar, ECharts puede liberar la instancia antes de que llegue el
+      // último aviso de tamaño: una instancia liberada no se toca.
+      if (!chart || chart.isDisposed() || !caja) return;
       if (Math.round(caja.width) === chart.getWidth() && Math.round(caja.height) === chart.getHeight()) return;
       chart.resize();
     });
