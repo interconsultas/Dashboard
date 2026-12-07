@@ -37,7 +37,7 @@ import { CLAVES_REGLAS, type ClaveRegla, type Gravedad, type ReglaAlerta } from 
 /** Servicios con proyección en el panel (los de más asignadas en el último periodo). */
 export const MAX_SERVICIOS_PROYECTADOS = 8;
 
-const RUTA_PRODUCTIVIDAD = "/dashboard/productividad";
+export const RUTA_PRODUCTIVIDAD = "/dashboard/productividad";
 
 /* ── Tipos ─────────────────────────────────── */
 

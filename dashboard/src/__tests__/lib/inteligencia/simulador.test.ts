@@ -8,6 +8,8 @@ import {
   compararEscenario,
   resumenEscenario,
   objetivoMetaInasistencia,
+  inasistidasSobreMeta,
+  textoEquivalencia,
   type BaseSimulador,
 } from "@/lib/inteligencia/simulador";
 import { indicadores, metricasVacias } from "@/lib/productividad/metricas";
@@ -187,7 +189,7 @@ describe("resumenEscenario", () => {
     const p = { ...palancasBase(BASE), deltaProfesionales: 3, pctInasistencia: 0.1 };
     const texto = resumenEscenario(resultadoBase(BASE), simular(BASE, p), p, palancasBase(BASE));
     expect(texto).toBe(
-      "Con 3 profesionales más y la inasistencia en 10 %, se atenderían 333 citas más en el periodo y se perderían 33 citas menos — equivale a 0,3 profesionales."
+      "Con 3 profesionales más y la inasistencia en 10 %, se atenderían 333 citas más en el periodo y se perderían 33 citas menos — equivale a la agenda de ~0,3 profesionales promedio."
     );
   });
 
@@ -214,5 +216,47 @@ describe("meta del año en el simulador", () => {
     // 180 de 900 = 20 %: no cumple con 10 %, cumple con 25 %
     expect(resultadoBase(BASE)).toMatchObject({ meta: 0.1, cumple_meta: false });
     expect(resultadoBase({ ...BASE, meta: 0.25 })).toMatchObject({ meta: 0.25, cumple_meta: true, inasistencias_a_evitar: 0 });
+  });
+});
+
+describe("inasistidasSobreMeta", () => {
+  it("inasistencias a evitar para quedar estrictamente bajo la meta", () => {
+    expect(inasistidasSobreMeta(900, 180, 0.1)).toBe(91);
+    expect(inasistidasSobreMeta(900, 90, 0.1)).toBe(1);
+    expect(inasistidasSobreMeta(900, 89, 0.1)).toBe(0);
+    expect(inasistidasSobreMeta(0, 0, 0.1)).toBe(0);
+  });
+
+  it("coincide con inasistencias_a_evitar del resultado", () => {
+    expect(resultadoBase(BASE).inasistencias_a_evitar).toBe(inasistidasSobreMeta(900, 180, 0.1));
+  });
+});
+
+describe("textoEquivalencia", () => {
+  const base = resultadoBase(BASE); // 100 ofertadas por profesional
+
+  it("expresa las citas en agendas de profesionales promedio", () => {
+    expect(textoEquivalencia(370, base)).toBe("equivale a la agenda de ~3,7 profesionales promedio");
+    expect(textoEquivalencia(-100, base)).toBe("equivale a la agenda de ~1 profesional promedio");
+  });
+
+  it("con el mes en curso aclara que la agenda es acumulada", () => {
+    expect(textoEquivalencia(250, base, "acumulado al 15 nov")).toBe(
+      "equivale a la agenda de ~2,5 profesionales promedio (agenda acumulada al 15 nov, no de un mes completo)"
+    );
+  });
+
+  it("sin oferta por profesional no hay equivalencia", () => {
+    const vacia = resultadoBase({ ofertadas: 0, disponibles: 0, asignadas: 0, inasistidas: 0, profesionales: 0, meta: 0.1 });
+    expect(textoEquivalencia(10, vacia)).toBeNull();
+  });
+});
+
+describe("resumenEscenario con el mes en curso", () => {
+  it("añade la nota de agenda acumulada a la equivalencia", () => {
+    const p = { ...palancasBase(BASE), pctInasistencia: 0.1 };
+    expect(resumenEscenario(resultadoBase(BASE), simular(BASE, p), p, palancasBase(BASE), "acumulado al 15 nov")).toMatch(
+      /promedio \(agenda acumulada al 15 nov, no de un mes completo\)\.$/
+    );
   });
 });

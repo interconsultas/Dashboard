@@ -1,4 +1,5 @@
 import { opcionesComparacion, METRICAS_GRAFICA } from "@/lib/inteligencia/graficaSimulador";
+import { COLORES } from "@/lib/tema/tokens";
 import { compararEscenario, palancasBase, resultadoBase, simular } from "@/lib/inteligencia/simulador";
 
 const BASE = { ofertadas: 1000, disponibles: 100, asignadas: 900, inasistidas: 180, profesionales: 10, meta: 0.1 };
@@ -34,5 +35,10 @@ describe("opcionesComparacion", () => {
     expect(html).toContain("1.000");
     expect(html).toContain("1.500");
     expect(html).toContain("+500");
+  });
+
+  it("usa los colores del logo: Actual en el azul primario, Escenario en el verde de acento", () => {
+    expect(op.series[0].itemStyle.color).toBe(COLORES.primario);
+    expect(op.series[1].itemStyle.color).toBe(COLORES.acento);
   });
 });
