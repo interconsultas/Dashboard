@@ -139,14 +139,15 @@ function nombrados(medidas: readonly Medida[]): string {
 
 const cantidad = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
 
-function detalle(m: Medida): DetallePrioridad {
+/** "36,0 % de inasistencia · 130 citas sobre la meta del 10 %" / "25,0 % sin asignar · 40 citas por encima del 15 %" */
+function detalle(m: Medida, meta: number): DetallePrioridad {
   const v = m.alerta.valores;
-  const sobre = m.alerta.regla === "disponibilidad_servicio" ? `sin asignar sobre el ${fmtUmbral(v.umbral)}` : "sobre la meta";
-  return {
-    nombre: m.alerta.ambito.nombre,
-    texto: `${fmtPct(v.actual)} · ${fmtNumero(Math.max(0, Math.round(m.impacto)))} citas ${sobre}`,
-    enlace: m.alerta.enlace,
-  };
+  const citas = fmtNumero(Math.max(0, Math.round(m.impacto)));
+  const texto =
+    m.alerta.regla === "disponibilidad_servicio"
+      ? `${fmtPct(v.actual)} sin asignar · ${citas} citas por encima del ${fmtUmbral(v.umbral)}`
+      : `${fmtPct(v.actual)} de inasistencia · ${citas} citas sobre la meta del ${fmtUmbral(meta)}`;
+  return { nombre: m.alerta.ambito.nombre, texto, enlace: m.alerta.enlace };
 }
 
 const suma = (medidas: readonly Medida[]) => medidas.reduce((s, m) => s + m.impacto, 0);
@@ -157,6 +158,12 @@ export function candidatosPrioridad(e: EntradaPrioridades): Candidato[] {
   const de = (regla: Alerta["regla"]) => medidas.filter((m) => m.alerta.regla === regla);
   const filtros = { periodo: e.periodo, servicios: [], profesionales: [] };
   const enlace = (area: string | null) => `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...filtros, areas: area ? [area] : [] })}`;
+  // Productividad filtrada por lo que nombra la prioridad: los servicios de su área o sus profesionales
+  const enlaceServicios = (area: string, lista: readonly Medida[]) =>
+    `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...filtros, areas: [area], servicios: lista.map((m) => m.alerta.ambito.id) })}`;
+  const enlaceProfesionales = (lista: readonly Medida[]) =>
+    `${RUTA_PRODUCTIVIDAD}?${aQueryString({ ...filtros, areas: [], profesionales: lista.map((m) => m.alerta.ambito.id) })}`;
+  const detalleDe = (m: Medida) => detalle(m, e.meta);
   const crear = (c: Omit<Candidato, "citas" | "profesionales">, impacto: number): Candidato => {
     const citas = Math.max(0, Math.round(impacto));
     return { ...c, citas, profesionales: e.ofertaPorProfesional ? citas / e.ofertaPorProfesional : null };
@@ -182,8 +189,8 @@ export function candidatosPrioridad(e: EntradaPrioridades): Candidato[] {
           titular,
           referencia: sobreMeta,
           revisar: `Revisar recordatorios y sobreagenda en ${area}`,
-          enlace: enlace(area),
-          detalle: lista.map(detalle),
+          enlace: enlaceServicios(area, lista),
+          detalle: lista.map(detalleDe),
         },
         suma(lista)
       )
@@ -201,8 +208,8 @@ export function candidatosPrioridad(e: EntradaPrioridades): Candidato[] {
           titular: `${area}: ${n} con más de ${fmtUmbral(lista[0].alerta.valores.umbral)} de citas sin asignar — ${nombrados(lista)}`,
           referencia: `sin asignar por encima del ${fmtUmbral(lista[0].alerta.valores.umbral)}`,
           revisar: `Reasignar o reducir oferta en ${area}`,
-          enlace: enlace(area),
-          detalle: lista.map(detalle),
+          enlace: enlaceServicios(area, lista),
+          detalle: lista.map(detalleDe),
         },
         suma(lista)
       )
@@ -220,8 +227,8 @@ export function candidatosPrioridad(e: EntradaPrioridades): Candidato[] {
           titular: `${cantidad(profesionales.length, "profesional", "profesionales")} con inasistencia sobre ${fmtUmbral(profesionales[0].alerta.valores.umbral)}`,
           referencia: sobreMeta,
           revisar: "Conversar con los profesionales listados",
-          enlace: enlace(null),
-          detalle: profesionales.slice(0, MAX_NOMBRADOS).map(detalle),
+          enlace: enlaceProfesionales(profesionales),
+          detalle: profesionales.map(detalleDe),
         },
         suma(profesionales)
       )
