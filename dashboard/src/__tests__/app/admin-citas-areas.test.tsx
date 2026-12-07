@@ -42,6 +42,7 @@ const CATALOGO = [
 
 describe("/admin/citas/areas", () => {
   const mutate = jest.fn();
+  const mutateCatalogo = jest.fn();
   const mockFetch = jest.fn();
 
   beforeEach(() => {
@@ -49,7 +50,7 @@ describe("/admin/citas/areas", () => {
     // La página consulta los servicios y el catálogo de áreas
     mockUseSWR.mockImplementation((clave: string) =>
       clave === "/api/admin/citas/areas/catalogo"
-        ? { data: { areas: CATALOGO }, error: undefined, isLoading: false, mutate: jest.fn() }
+        ? { data: { areas: CATALOGO }, error: undefined, isLoading: false, mutate: mutateCatalogo }
         : { data: DATOS, error: undefined, isLoading: false, mutate }
     );
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({ actualizados: 1 }) });
@@ -85,24 +86,22 @@ describe("/admin/citas/areas", () => {
     expect(screen.getByText(/Oct 2026/)).toBeInTheDocument();
   });
 
-  it("guarda solo los servicios cambiados", async () => {
+  it("al elegir un área la guarda al instante y lo confirma en la fila, sin botón Guardar", async () => {
     render(<RolProvider rol="admin"><AreasServicioPage /></RolProvider>);
-
-    const guardar = screen.getByRole("button", { name: "Guardar" });
-    expect(guardar).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Área de CONSULTA ODONTOLOGICA TRATAMIENTO"), {
       target: { value: "Enfermería" },
     });
-    fireEvent.click(guardar);
 
     await waitFor(() => expect(mutate).toHaveBeenCalled());
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toBe("/api/admin/citas/areas");
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body)).toEqual({
-      cambios: [{ codigo_servicio: "19", area: "Enfermería" }],
-    });
+    expect(JSON.parse(init.body)).toEqual({ cambios: [{ codigo_servicio: "19", area: "Enfermería" }] });
+    expect(await within(fila("CONSULTA ODONTOLOGICA TRATAMIENTO")).findByText("Guardado en Enfermería")).toBeInTheDocument();
+    // El catálogo recarga sus conteos de servicios
+    expect(mutateCatalogo).toHaveBeenCalled();
   });
 
   it("marca como pendientes los servicios en «Sin clasificar»", () => {
@@ -111,20 +110,19 @@ describe("/admin/citas/areas", () => {
     expect(within(fila("ELECTROCARDIOGRAMA")).queryByText("Pendiente de clasificar")).not.toBeInTheDocument();
   });
 
-  it("muestra el error del servidor", async () => {
+  it("si el servidor rechaza el cambio muestra el error y la fila vuelve a su área", async () => {
     mockFetch.mockResolvedValue({ ok: false, json: async () => ({ error: "Fila 1 (19): área no válida" }) });
     render(<RolProvider rol="admin"><AreasServicioPage /></RolProvider>);
 
-    fireEvent.change(screen.getByLabelText("Área de CONSULTA ODONTOLOGICA TRATAMIENTO"), {
-      target: { value: "Enfermería" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const selector = screen.getByLabelText("Área de CONSULTA ODONTOLOGICA TRATAMIENTO");
+    fireEvent.change(selector, { target: { value: "Enfermería" } });
 
     expect(await screen.findByText("Fila 1 (19): área no válida")).toBeInTheDocument();
+    expect(selector).toHaveValue("Salud oral");
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("con Citas en ver queda en solo consulta: sin Guardar y áreas bloqueadas", () => {
+  it("con Citas en ver queda en solo consulta: áreas bloqueadas", () => {
     const permisos = { ...PERMISOS_POR_DEFECTO.direccion_medica, citas: "ver" as const };
     render(<RolProvider rol="direccion_medica" permisos={permisos}><AreasServicioPage /></RolProvider>);
 

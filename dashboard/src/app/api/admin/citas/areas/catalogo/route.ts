@@ -62,9 +62,11 @@ export async function POST(request: Request) {
   const usados = new Set(catalogo.map((a) => a.color));
   const color = PALETA_AREAS.find((c) => !usados.has(c)) ?? null;
   const creadas = await query<{ nombre: string }>(
+    // Tipos explícitos: $1 va a la columna (varchar) y a lower() (text); sin el
+    // cast Postgres rechaza la sentencia por tipos inconsistentes
     `INSERT INTO areas_servicio (nombre, orden, color)
-     SELECT $1, COALESCE(MAX(orden) FILTER (WHERE NOT protegida), 0) + 1, $2 FROM areas_servicio
-     WHERE NOT EXISTS (SELECT 1 FROM areas_servicio WHERE lower(nombre) = lower($1))
+     SELECT $1::varchar, COALESCE(MAX(orden) FILTER (WHERE NOT protegida), 0) + 1, $2::varchar FROM areas_servicio
+     WHERE NOT EXISTS (SELECT 1 FROM areas_servicio WHERE lower(nombre) = lower($1::varchar))
      RETURNING nombre`,
     [valido.nombre, color]
   );
@@ -109,8 +111,8 @@ export async function PATCH(request: Request) {
   }
   if (valido) {
     const renombradas = await query<{ nombre: string }>(
-      `UPDATE areas_servicio SET nombre = $2 WHERE nombre = $1 AND NOT protegida
-         AND NOT EXISTS (SELECT 1 FROM areas_servicio o WHERE lower(o.nombre) = lower($2) AND o.nombre <> $1)
+      `UPDATE areas_servicio SET nombre = $2::varchar WHERE nombre = $1::varchar AND NOT protegida
+         AND NOT EXISTS (SELECT 1 FROM areas_servicio o WHERE lower(o.nombre) = lower($2::varchar) AND o.nombre <> $1::varchar)
        RETURNING nombre`,
       [actual, valido.nombre]
     );

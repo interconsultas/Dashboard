@@ -11,7 +11,6 @@ import { AREA_SIN_CLASIFICAR, type AreasServicio, type CambioArea } from "@/lib/
 import { SkeletonTable } from "@/components/ui/SkeletonCard";
 import { ErrorState } from "@/components/layout/ErrorState";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
-import { clasesBoton } from "@/components/ui/Boton";
 import { CatalogoAreas } from "@/components/citas/CatalogoAreas";
 
 const API = "/api/admin/citas/areas";
@@ -21,9 +20,12 @@ type Seleccion = Record<string, string>;
 
 export default function AreasServicioPage() {
   const [seleccion, setSeleccion] = useState<Seleccion>({});
-  const [saving, setSaving] = useState(false);
+  /** Servicio que se está guardando y último guardado (para confirmarlo en su fila). */
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState<CambioArea | null>(null);
   const [error, setError] = useState("");
-  const [exito, setExito] = useState("");
+  /** Sube con cada asignación guardada: el catálogo recarga sus conteos de servicios. */
+  const [versionServicios, setVersionServicios] = useState(0);
 
   // Sin revalidar al enfocar: la tabla no debe recargarse mientras se edita
   // Con nivel 'ver' la página queda en solo consulta (la API rechaza las escrituras)
@@ -48,32 +50,33 @@ export default function AreasServicioPage() {
     setSeleccion(originales);
   }, [originales]);
 
-  const cambiados: CambioArea[] = (data?.servicios ?? [])
-    .filter((f) => seleccion[f.codigo_servicio] !== originales[f.codigo_servicio])
-    .map((f) => ({ codigo_servicio: f.codigo_servicio, area: seleccion[f.codigo_servicio] }));
-  const hayCambios = cambiados.length > 0;
-
-  async function guardar(cambios: CambioArea[], mensaje: string) {
+  /** Elegir un área la guarda al instante; si falla, la fila vuelve a su área. */
+  async function asignar(cambio: CambioArea) {
+    const anterior = seleccion[cambio.codigo_servicio];
+    setSeleccion((prev) => ({ ...prev, [cambio.codigo_servicio]: cambio.area }));
     setError("");
-    setExito("");
-    setSaving(true);
+    setGuardado(null);
+    setGuardando(cambio.codigo_servicio);
     try {
       const res = await fetch(API, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cambios }),
+        body: JSON.stringify({ cambios: [cambio] }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error ?? "No se pudieron guardar las áreas");
+        setError(json.error ?? "No se pudo guardar el área");
+        setSeleccion((prev) => ({ ...prev, [cambio.codigo_servicio]: anterior }));
         return;
       }
       await mutate();
-      setExito(mensaje);
+      setGuardado(cambio);
+      setVersionServicios((v) => v + 1);
     } catch {
-      setError("No se pudieron guardar las áreas");
+      setError("No se pudo guardar el área");
+      setSeleccion((prev) => ({ ...prev, [cambio.codigo_servicio]: anterior }));
     } finally {
-      setSaving(false);
+      setGuardando(null);
     }
   }
 
@@ -84,27 +87,16 @@ export default function AreasServicioPage() {
         titulo="Áreas de servicio"
         subtitulo="Área de productividad a la que pertenece cada servicio de Agenda Web"
         acciones={
-          <>
-            {editable ? (
-              <button
-                type="button"
-                onClick={() => guardar(cambiados, "Áreas guardadas")}
-                disabled={saving || !hayCambios}
-                className={clasesBoton({ variante: "secundario" })}
-              >
-                {saving ? "Guardando…" : "Guardar"}
-              </button>
-            ) : (
-              <p className="text-xs text-tinta-3 bg-superficie-2 border border-borde rounded-control px-3 py-2">
-                Solo consulta: no puede cambiar las áreas.
-              </p>
-            )}
-          </>
+          editable ? undefined : (
+            <p className="text-xs text-tinta-3 bg-superficie-2 border border-borde rounded-control px-3 py-2">
+              Solo consulta: no puede cambiar las áreas.
+            </p>
+          )
         }
       />
 
       {/* Un cambio en el catálogo (p. ej. renombrar) cambia las áreas de los servicios */}
-      <CatalogoAreas editable={editable} onCambio={() => void mutate()} />
+      <CatalogoAreas editable={editable} onCambio={() => void mutate()} version={versionServicios} />
 
       {errorCarga && !data ? (
         <ErrorState
@@ -119,11 +111,6 @@ export default function AreasServicioPage() {
           {error && (
             <p className="text-xs text-critico bg-critico-suave border border-critico/30 rounded-control px-3 py-2">
               {error}
-            </p>
-          )}
-          {exito && (
-            <p className="text-xs text-bien bg-bien-suave border border-bien/30 rounded-control px-3 py-2">
-              {exito}
             </p>
           )}
 
@@ -165,12 +152,8 @@ export default function AreasServicioPage() {
                         className="w-full max-w-xs border border-borde rounded-control px-3 py-1.5 text-sm text-tinta-2 focus:outline-none"
                         aria-label={`Área de ${f.nombre_servicio}`}
                         value={seleccion[f.codigo_servicio] ?? f.area}
-                        disabled={!editable}
-                        onChange={(e) => {
-                          const area = e.target.value;
-                          setSeleccion((prev) => ({ ...prev, [f.codigo_servicio]: area }));
-                          setExito("");
-                        }}
+                        disabled={!editable || guardando === f.codigo_servicio}
+                        onChange={(e) => void asignar({ codigo_servicio: f.codigo_servicio, area: e.target.value })}
                       >
                         {data.areas.map((a) => (
                           <option key={a} value={a}>
@@ -178,9 +161,15 @@ export default function AreasServicioPage() {
                           </option>
                         ))}
                       </select>
-                      {f.area === AREA_SIN_CLASIFICAR && (
-                        <p className="text-xs text-atencion mt-1">Pendiente de clasificar</p>
-                      )}
+                      <p aria-live="polite" className="text-xs mt-1 empty:hidden">
+                        {guardando === f.codigo_servicio ? (
+                          <span className="text-tinta-3">Guardando…</span>
+                        ) : guardado?.codigo_servicio === f.codigo_servicio ? (
+                          <span className="text-bien">Guardado en {guardado.area}</span>
+                        ) : f.area === AREA_SIN_CLASIFICAR ? (
+                          <span className="text-atencion">Pendiente de clasificar</span>
+                        ) : null}
+                      </p>
                     </td>
                   </tr>
                 ))}
@@ -188,8 +177,9 @@ export default function AreasServicioPage() {
             </table>
           </div>
           <p className="text-xs text-tinta-3">
-            Los servicios nuevos entran en «Sin clasificar» y su área se asigna en el resultado de la
-            carga o aquí. Un área elegida queda fija: las cargas siguientes no la cambian.
+            Al elegir un área se guarda al instante. Los servicios nuevos entran en «Sin clasificar» y
+            su área se asigna en el resultado de la carga o aquí. Un área elegida queda fija: las
+            cargas siguientes no la cambian.
           </p>
         </>
       )}
