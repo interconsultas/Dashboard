@@ -8,7 +8,8 @@ import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 interface Props {
   base: ResultadoSimulador;
   escenario: ResultadoSimulador;
-  resumen: string;
+  /** Resumen en lenguaje llano; con un objetivo la implicación va en el plan y no se pasa. */
+  resumen?: string;
 }
 
 /** Si subir la métrica es bueno o malo para la IPS. */
@@ -112,7 +113,7 @@ function TarjetaMeta({ base, escenario }: { base: ResultadoSimulador; escenario:
 
 /* ── Component ──────────────────────────────────── */
 
-/** Resultado del escenario frente a la realidad: tarjetas, gráfica y resumen. */
+/** Resultado del escenario frente a la realidad: tarjetas, gráfica y, sin objetivo, el resumen. */
 export function SimuladorResultados({ base, escenario, resumen }: Props) {
   const comparacion = useMemo(() => compararEscenario(base, escenario), [base, escenario]);
   const opcion = useMemo(() => opcionesComparacion(comparacion), [comparacion]);
@@ -127,9 +128,11 @@ export function SimuladorResultados({ base, escenario, resumen }: Props) {
 
   return (
     <section aria-label="Resultado del escenario" className="space-y-3">
-      <p role="status" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-4 text-sm text-primario">
-        {resumen}
-      </p>
+      {resumen && (
+        <p role="status" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-4 text-sm text-primario">
+          {resumen}
+        </p>
+      )}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {TARJETAS.map((t) => (
           <Tarjeta key={t.clave} titulo={t.titulo} d={comparacion[t.clave]} subirEsBueno={SUBIR_ES_BUENO[t.clave]} detalle={detalle[t.clave]} />

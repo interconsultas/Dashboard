@@ -121,9 +121,20 @@ export function queryEstado(e: EstadoInteligencia): string {
 
 export type Pestana = "mapa" | "simulador" | "alertas";
 
+/**
+ * El simulador es la pestaña por defecto. Los enlaces anteriores al mapa no
+ * llevaban pestaña: si traen un nodo, siguen abriendo el mapa.
+ */
 export function leerPestana(params: URLSearchParams): Pestana {
   const p = params.get("pestana");
-  return p === "simulador" || p === "alertas" ? p : "mapa";
+  if (p === "mapa" || p === "simulador" || p === "alertas") return p;
+  return params.get("nodo") !== null ? "mapa" : "simulador";
+}
+
+/** URL del mapa: la pestaña explícita (no es la de por defecto) y su estado. */
+export function queryEstadoMapa(e: EstadoInteligencia): string {
+  const estado = queryEstado(e);
+  return `pestana=mapa${estado ? `&${estado}` : ""}`;
 }
 
 /** Alertas: solo la pestaña; siempre se evalúa el último mes cargado. */
@@ -137,7 +148,7 @@ export function queryPestana(p: Pestana, ctx: { periodo: string | null }): strin
   if (p === "simulador") {
     return queryEstadoSimulador({ periodo: ctx.periodo, area: null, servicio: null, objetivo: null, citas: null, palancas: {} });
   }
-  return queryEstado({ periodo: ctx.periodo, nodo: null });
+  return queryEstadoMapa({ periodo: ctx.periodo, nodo: null });
 }
 
 /**

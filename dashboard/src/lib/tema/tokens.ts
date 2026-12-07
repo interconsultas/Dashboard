@@ -136,6 +136,7 @@ export const PARES_TEXTO: readonly [Token | "blanco", Token | "blanco"][] = [
   ["tinta", "fondo"],
   ["tinta", "superficie"],
   ["tinta", "superficie-2"],
+  ["tinta", "primario-suave"],
   ["tinta-2", "fondo"],
   ["tinta-2", "superficie"],
   ["tinta-2", "superficie-2"],

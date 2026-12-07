@@ -10,6 +10,7 @@ import {
   leerEstado,
   leerPestana,
   queryEstado,
+  queryEstadoMapa,
   queryPestana,
   MAX_LIMITE,
   type EstadoInteligencia,
@@ -126,8 +127,7 @@ function VistaMapa() {
 
   const navegar = useCallback(
     (e: EstadoInteligencia) => {
-      const qs = queryEstado(e);
-      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      router.push(`${pathname}?${queryEstadoMapa(e)}`, { scroll: false });
     },
     [router, pathname]
   );
