@@ -37,6 +37,8 @@ interface Tile {
   titulo: string;
   valor: string;
   icono: React.ReactNode;
+  /** Cómo se calcula: tooltip del ícono. */
+  ayuda: string;
   detalle?: React.ReactNode;
   delta?: Delta | typeof MES_EN_CURSO | null;
   serie?: { valores: (number | null)[]; fmt: (v: number) => string };
@@ -160,6 +162,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
     {
       titulo: "Citas ofertadas",
       icono: ICONOS.calendario,
+      ayuda: "Total de citas ofertadas en el informe de Agenda Web: la capacidad de la agenda.",
       valor: fmtNumero(actual.ofertadas),
       detalle: "Capacidad de la agenda",
       delta: delta((i) => i.ofertadas, "relativa", "neutral"),
@@ -168,6 +171,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
     {
       titulo: "Citas asignadas",
       icono: ICONOS.check,
+      ayuda: "Citas ofertadas que se asignaron a un paciente. % de lo ofertado = asignadas ÷ ofertadas.",
       valor: fmtNumero(actual.asignadas),
       detalle: `${fmtPct(actual.ofertadas > 0 ? actual.asignadas / actual.ofertadas : null)} de lo ofertado`,
       serie: serie((i) => i.asignadas, fmtNumero),
@@ -176,6 +180,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
       titulo: "Citas inasistidas",
       valor: fmtNumero(actual.inasistidas),
       icono: ICONOS.ausente,
+      ayuda: `Citas asignadas a las que el paciente no asistió. % inasistencia = inasistidas ÷ asignadas; la meta es menos del ${pctMeta(meta)} %.`,
       detalle: <PctInasistencia pct={actual.pct_inasistencia} meta={meta} />,
       delta: delta((i) => i.pct_inasistencia, "puntos", "subir_es_malo"),
       serie: serie((i) => i.pct_inasistencia, fmtPctSerie),
@@ -183,6 +188,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
     {
       titulo: "Citas disponibles",
       icono: ICONOS.libre,
+      ayuda: "Citas ofertadas que no se asignaron. % de lo ofertado = disponibles ÷ ofertadas.",
       valor: fmtNumero(actual.disponibles),
       detalle: `${fmtPct(actual.pct_disponibilidad)} de lo ofertado`,
       delta: delta((i) => i.pct_disponibilidad, "puntos", "subir_es_malo"),
@@ -191,6 +197,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
     {
       titulo: "Citas perdidas",
       icono: ICONOS.perdidas,
+      ayuda: "Citas perdidas = inasistidas + disponibles.",
       valor: fmtNumero(actual.perdidas),
       detalle: "Inasistidas + disponibles",
       delta: delta((i) => i.perdidas, "relativa", "subir_es_malo"),
@@ -199,6 +206,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
     {
       titulo: "Profesionales con agenda",
       icono: ICONOS.personas,
+      ayuda: `Profesionales con citas en el periodo. En meta: ${MIN_ASIGNADAS_DESTACADO} o más citas asignadas e inasistencia menor al ${pctMeta(meta)} %.`,
       valor: fmtNumero(profesionales.con_agenda),
       detalle: <EnMeta profesionales={profesionales} meta={meta} onFiltrar={onFiltrarProfesionales} />,
     },
@@ -212,6 +220,7 @@ export function TarjetasKpi({ kpis, profesionales, etiquetaAnterior, meta, onFil
           etiqueta={t.titulo}
           valor={t.valor}
           icono={t.icono}
+          ayuda={t.ayuda}
           detalle={t.detalle ?? null}
           variacion={
             t.delta === MES_EN_CURSO ? (
