@@ -90,7 +90,7 @@ describe("prepararTabla", () => {
   it("formatea las celdas, alinea los números a la derecha y marca el semáforo con texto", () => {
     const t = prepararTabla(tabla("areas"), { meta: 0.1 });
     expect(t.columnas.map((c) => c.etiqueta)).toEqual([
-      "Área", "Ofertadas", "Asignadas", "Asistidas", "Inasistidas", "% inasistencia", "Sin asignar", "% disponibilidad", "Citas perdidas",
+      "Área", "Ofertadas", "Asignadas", "Confirmadas", "Inasistidas", "% inasistencia", "Sin asignar", "% disponibilidad", "Citas perdidas",
     ]);
     expect(t.columnas[0].alineacion).toBe("izquierda");
     expect(t.columnas[1].alineacion).toBe("derecha");

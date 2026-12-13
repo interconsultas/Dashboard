@@ -137,7 +137,7 @@ export function SimuladorObjetivos({ objetivo, etiquetaPeriodo, figuras, citas, 
               {o === "atender" && (
                 <div className="mt-2 flex items-center gap-2 pl-[46px]">
                   <label htmlFor={idCitas} className="text-xs text-tinta-2">
-                    Citas atendidas más
+                    Citas confirmadas más
                   </label>
                   <input
                     id={idCitas}

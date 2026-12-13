@@ -167,6 +167,7 @@ describe("FichaProfesional", () => {
     expect(screen.queryByText(/bloqueadas/)).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: /servicios/i })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /tendencia/i })).toBeInTheDocument();
+    expect(screen.getByText("Confirmadas e inasistidas por servicio")).toBeInTheDocument();
   });
 
   it("el periodo lleva la marca de corte con un mes en curso; sin ella con el mes completo", () => {

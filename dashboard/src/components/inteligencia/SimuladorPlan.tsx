@@ -25,7 +25,7 @@ const TONO_REALISMO: Record<NivelRealismo, TonoEstado> = {
   sin_historial: "neutral",
 };
 
-const citasAtendidas = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNumero(Math.abs(n))} ${Math.abs(n) === 1 ? "cita atendida" : "citas atendidas"}`;
+const citasAtendidas = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNumero(Math.abs(n))} ${Math.abs(n) === 1 ? "cita confirmada" : "citas confirmadas"}`;
 
 function textoYaCumple(plan: PlanObjetivo, actual: ResultadoSimulador): string {
   if (plan.objetivo === "inasistencia") {

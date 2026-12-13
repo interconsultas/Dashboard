@@ -152,7 +152,7 @@ export function opcionesEmbudo(e: Embudo) {
   const pasos: [string, number][] = [
     ["Ofertadas", e.ofertadas],
     ["Asignadas", e.asignadas],
-    ["Asistidas", e.atendidas],
+    ["Confirmadas", e.atendidas],
   ];
   const colores = [ESCALA_SECUENCIAL[2], ESCALA_SECUENCIAL[4], ESCALA_SECUENCIAL[5]];
   const pctDe = (v: number, base: number) => (base > 0 ? v / base : null);
@@ -513,7 +513,7 @@ export function opcionesServiciosFicha(servicios: NodoServicio[]) {
       axisLabel: { color: TINTA, fontSize: 11 },
     },
     series: [
-      { name: "Asistidas", type: "bar", stack: "asignadas", barWidth: 14, itemStyle: { color: ESCALA_SECUENCIAL[4] }, data: servicios.map((s) => s.atendidas) },
+      { name: "Confirmadas", type: "bar", stack: "asignadas", barWidth: 14, itemStyle: { color: ESCALA_SECUENCIAL[4] }, data: servicios.map((s) => s.atendidas) },
       {
         name: "Inasistidas",
         type: "bar",

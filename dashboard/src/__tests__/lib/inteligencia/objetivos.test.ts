@@ -227,7 +227,7 @@ describe("guiaEscenario", () => {
 
   it("atender: citas que faltan o el objetivo cumplido", () => {
     const plan = planAtender(BASE, HISTORIAL, 100);
-    expect(guiaEscenario(plan, ACTUAL, ACTUAL)).toBe("Con estos ajustes aún faltan 100 citas atendidas para el objetivo de +100.");
+    expect(guiaEscenario(plan, ACTUAL, ACTUAL)).toBe("Con estos ajustes aún faltan 100 citas confirmadas para el objetivo de +100.");
     expect(guiaEscenario(plan, plan.escenario, ACTUAL)).toBe("Con estos ajustes se atenderían 127 citas más: se cumple el objetivo de +100.");
   });
 });

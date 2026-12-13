@@ -11,7 +11,7 @@ import type { Diferencia, MetricaComparada } from "./simulador";
 export const METRICAS_GRAFICA: { clave: Exclude<MetricaComparada, "perdidas">; etiqueta: string }[] = [
   { clave: "ofertadas", etiqueta: "Ofertadas" },
   { clave: "asignadas", etiqueta: "Asignadas" },
-  { clave: "atendidas", etiqueta: "Asistidas" },
+  { clave: "atendidas", etiqueta: "Confirmadas" },
   { clave: "inasistidas", etiqueta: "Inasistidas" },
   { clave: "disponibles", etiqueta: "Disponibles" },
 ];
