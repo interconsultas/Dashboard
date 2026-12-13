@@ -89,6 +89,7 @@ describe("informeVista", () => {
     expect(m.kpis.find((k) => k.clave === "asignadas")).toMatchObject({ valor: 800, anterior: 700, variacion: "relativa" });
     expect(m.kpis.find((k) => k.clave === "pct_disponibilidad")!.formula).toEqual({ numerador: "disponibles", denominador: "ofertadas" });
     expect(m.kpis.find((k) => k.clave === "con_agenda")).toMatchObject({ valor: 2, anterior: null, variacion: null });
+    expect(m.kpis.find((k) => k.clave === "atendidas")!.etiqueta).toBe("Citas confirmadas");
   });
 
   it("trae las hojas por área, servicio, profesional y tendencia", () => {

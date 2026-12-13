@@ -75,7 +75,7 @@ describe("opcionesEmbudo", () => {
     expect(o.series[0].data.map((d: any) => [d.name, d.value])).toEqual([
       ["Ofertadas", 100],
       ["Asignadas", 90],
-      ["Asistidas", 80],
+      ["Confirmadas", 80],
     ]);
     expect(o.graphic[0].style.text).toContain("no asignadas");
     expect(o.graphic[1].style.text).toContain("inasistidas");
@@ -290,8 +290,8 @@ describe("opcionesServiciosFicha", () => {
   });
   const o: any = opcionesServiciosFicha([servicio("11", 100, 10), servicio("12", 40, 20)]);
 
-  it("asistidas (asignadas − inasistidas) apiladas con inasistidas", () => {
-    expect(o.series.map((s: any) => s.name)).toEqual(["Asistidas", "Inasistidas"]);
+  it("confirmadas (asignadas − inasistidas) apiladas con inasistidas", () => {
+    expect(o.series.map((s: any) => s.name)).toEqual(["Confirmadas", "Inasistidas"]);
     expect(o.series[0].data).toEqual([90, 20]);
     expect(o.series[1].data).toEqual([10, 20]);
     expect(o.yAxis.data).toEqual(["SERVICIO 11", "SERVICIO 12"]);

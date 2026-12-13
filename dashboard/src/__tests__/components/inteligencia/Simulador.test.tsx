@@ -134,7 +134,7 @@ describe("SimuladorResultados", () => {
 
   it("cada tarjeta muestra base → escenario y la diferencia con su sentido", () => {
     renderResultados();
-    const atendidas = screen.getByRole("group", { name: "Asistidas" });
+    const atendidas = screen.getByRole("group", { name: "Confirmadas" });
     expect(within(atendidas).getByText("720")).toBeInTheDocument();
     expect(within(atendidas).getByText("1.215")).toBeInTheDocument();
     expect(within(atendidas).getByText(/▲ 495/)).toHaveAttribute("data-sentido", "bueno");
@@ -182,7 +182,7 @@ describe("SimuladorResultados", () => {
 const FIGURAS = {
   inasistencia: "Hoy 20,0 % · meta 10 %",
   disponibilidad: "Hoy 10,0 % sin asignar · mejor mes 6,0 %",
-  atender: "Hoy 720 atendidas",
+  atender: "Hoy 720 confirmadas",
 };
 
 describe("SimuladorObjetivos", () => {
@@ -222,7 +222,7 @@ describe("SimuladorObjetivos", () => {
 
   it("atender lleva el campo de N citas", () => {
     const { onCitas } = renderObjetivos("atender");
-    const campo = screen.getByRole("spinbutton", { name: "Citas atendidas más" });
+    const campo = screen.getByRole("spinbutton", { name: "Citas confirmadas más" });
     expect(campo).toHaveValue(40);
     fireEvent.change(campo, { target: { value: "120" } });
     expect(onCitas).toHaveBeenLastCalledWith(120);
@@ -248,8 +248,8 @@ describe("SimuladorPlan", () => {
     expect(pasos).toHaveLength(2);
     expect(pasos[0]).toHaveTextContent("1");
     expect(pasos[0]).toHaveTextContent("Bajar la inasistencia de 20,0 % a 9,9 %");
-    expect(within(pasos[0]).getByText("+91 citas atendidas")).toHaveClass("text-bien");
-    expect(screen.getByText(/\+127 citas atendidas en el periodo — equivale a la agenda de ~1,3 profesionales promedio/)).toBeInTheDocument();
+    expect(within(pasos[0]).getByText("+91 citas confirmadas")).toHaveClass("text-bien");
+    expect(screen.getByText(/\+127 citas confirmadas en el periodo — equivale a la agenda de ~1,3 profesionales promedio/)).toBeInTheDocument();
     expect(screen.queryByText("Escenario personalizado")).not.toBeInTheDocument();
   });
 
@@ -270,7 +270,7 @@ describe("SimuladorPlan", () => {
   it("si no es alcanzable dice hasta dónde se llega", () => {
     const plan = planAtender(BASE, HISTORIAL, 1000);
     render(<SimuladorPlan plan={plan} actual={actual} escenario={plan.escenario} personalizado={false} corte={null} onVolver={jest.fn()} />);
-    expect(screen.getByText(/Con el máximo de profesionales se llega a \+550 citas atendidas, no a \+1.000/)).toBeInTheDocument();
+    expect(screen.getByText(/Con el máximo de profesionales se llega a \+550 citas confirmadas, no a \+1.000/)).toBeInTheDocument();
     expect(screen.getByText(/Sin precedente/)).toHaveAttribute("data-tono", "critico");
   });
 
@@ -283,7 +283,7 @@ describe("SimuladorPlan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Volver al plan sugerido" }));
     expect(onVolver).toHaveBeenCalled();
     // La implicación sigue al escenario que se ve
-    expect(screen.getByText(/\+54 citas atendidas en el periodo/)).toBeInTheDocument();
+    expect(screen.getByText(/\+54 citas confirmadas en el periodo/)).toBeInTheDocument();
   });
 });
 

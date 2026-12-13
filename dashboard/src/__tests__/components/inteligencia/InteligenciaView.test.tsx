@@ -414,14 +414,14 @@ describe("InteligenciaView › Simulador", () => {
     expect(screen.getByRole("heading", { name: "¿Qué quiere lograr en Octubre 2026?" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ajustar el escenario/ })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("Mueva las palancas para comparar un escenario con lo que pasó en el periodo.")).toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Asistidas" })).getByText("= sin cambio")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Confirmadas" })).getByText("= sin cambio")).toBeInTheDocument();
   });
 
   it("las palancas van arriba, antes del plan y de los resultados", () => {
     mockParams = new URLSearchParams("pestana=simulador&objetivo=inasistencia");
     renderVista();
     const palancas = screen.getByRole("button", { name: /Ajustar el escenario/ });
-    const resultados = screen.getByRole("group", { name: "Asistidas" });
+    const resultados = screen.getByRole("group", { name: "Confirmadas" });
     const plan = screen.getByRole("heading", { name: "Plan sugerido" });
     expect(palancas.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(palancas.compareDocumentPosition(resultados) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -488,7 +488,7 @@ describe("InteligenciaView › Simulador", () => {
   it("atender: N sugerida en el campo y al cambiarla va a la URL", () => {
     mockParams = new URLSearchParams("pestana=simulador&objetivo=atender");
     renderVista();
-    const campo = screen.getByRole("spinbutton", { name: "Citas atendidas más" });
+    const campo = screen.getByRole("spinbutton", { name: "Citas confirmadas más" });
     expect(campo).toHaveValue(40);
     fireEvent.change(campo, { target: { value: "120" } });
     expect(ultimoReplace()).toEqual({ pestana: "simulador", objetivo: "atender", citas: "120" });

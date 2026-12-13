@@ -340,5 +340,5 @@ export function guiaEscenario(plan: PlanObjetivo, escenario: ResultadoSimulador,
   if (faltan <= 0) {
     return `Con estos ajustes se atenderían ${plural(escenario.atendidas - actual.atendidas, "cita", "citas")} más: se cumple el objetivo de +${fmtNumero(n)}.`;
   }
-  return `Con estos ajustes aún faltan ${plural(faltan, "cita atendida", "citas atendidas")} para el objetivo de +${fmtNumero(n)}.`;
+  return `Con estos ajustes aún faltan ${plural(faltan, "cita confirmada", "citas confirmadas")} para el objetivo de +${fmtNumero(n)}.`;
 }

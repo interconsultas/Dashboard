@@ -212,7 +212,7 @@ export function SimuladorVista() {
         disponibilidad:
           `Hoy ${fmtPct(actual.pct_disponibilidad)} sin asignar` +
           (mejorDisponibilidad.realismo.nivel !== "sin_historial" ? ` · mejor mes ${fmtPct(mejorDisponibilidad.valorObjetivo)}` : ""),
-        atender: `Hoy ${fmtNumero(actual.atendidas)} atendidas`,
+        atender: `Hoy ${fmtNumero(actual.atendidas)} confirmadas`,
       } satisfies Record<Objetivo, string>,
     };
     // base se deriva de data: se memoriza por sus valores

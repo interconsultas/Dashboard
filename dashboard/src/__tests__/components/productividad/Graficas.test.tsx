@@ -60,7 +60,7 @@ describe("GraficaTendencia", () => {
 });
 
 describe("GraficaEmbudo", () => {
-  it("grafica ofertadas → asignadas → asistidas", () => {
+  it("grafica ofertadas → asignadas → confirmadas", () => {
     render(<GraficaEmbudo embudo={RESPUESTA.embudo} />);
     const op = mockGraficos["Embudo de la agenda"].opcion as any;
     expect(op.series[0].data.map((d: any) => d.value)).toEqual([280, 250, 197]);
