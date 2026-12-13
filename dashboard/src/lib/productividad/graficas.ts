@@ -4,6 +4,7 @@
  * prueban sin canvas.
  */
 import { escaparHtml } from "@/lib/html";
+import { pctMeta } from "@/lib/metas/indicadores";
 import {
   AZUL_SERIE,
   ESCALA_SECUENCIAL,
@@ -146,59 +147,79 @@ export function opcionesTendencia(serie: PuntoSerie[], seleccionado: string | nu
   };
 }
 
-/* ── Embudo ─────────────────────────────────── */
+/* ── Reparto de la agenda (sankey) ─────────── */
 
-export function opcionesEmbudo(e: Embudo) {
-  const pasos: [string, number][] = [
-    ["Ofertadas", e.ofertadas],
-    ["Asignadas", e.asignadas],
-    ["Confirmadas", e.atendidas],
-  ];
-  const colores = [ESCALA_SECUENCIAL[2], ESCALA_SECUENCIAL[4], ESCALA_SECUENCIAL[5]];
-  const pctDe = (v: number, base: number) => (base > 0 ? v / base : null);
+/**
+ * A dónde va la agenda: lo ofertado se reparte en asignadas y sin asignar, y lo
+ * asignado en confirmadas e inasistidas. Cada pérdida sale de la etapa que la
+ * genera, así su porcentaje tiene una base visible. Los flujos en cero se omiten.
+ */
+export function opcionesEmbudo(e: Embudo, meta: number) {
+  const pctDe = (v: number, base: number) => fmtPct(base > 0 ? v / base : null);
+  const nodos = [
+    { name: "Ofertadas", valor: e.ofertadas, color: ESCALA_SECUENCIAL[2], detalle: "capacidad de la agenda" },
+    { name: "Asignadas", valor: e.asignadas, color: ESCALA_SECUENCIAL[4], detalle: `${pctDe(e.asignadas, e.ofertadas)} de lo ofertado` },
+    { name: "Sin asignar", valor: e.disponibles, color: TINTA_3, detalle: `${pctDe(e.disponibles, e.ofertadas)} de lo ofertado` },
+    { name: "Confirmadas", valor: e.atendidas, color: ESCALA_SECUENCIAL[5], detalle: `${pctDe(e.atendidas, e.asignadas)} de lo asignado` },
+    {
+      name: "Inasistidas",
+      valor: e.inasistidas,
+      color: ROJO_MALO,
+      detalle: `${pctDe(e.inasistidas, e.asignadas)} de lo asignado\nmeta < ${pctMeta(meta)} %`,
+    },
+  ].filter((n) => n.valor > 0);
+  const porNombre = new Map(nodos.map((n) => [n.name, n]));
+  const links = [
+    { source: "Ofertadas", target: "Asignadas", value: e.asignadas },
+    { source: "Ofertadas", target: "Sin asignar", value: e.disponibles },
+    { source: "Asignadas", target: "Confirmadas", value: e.atendidas },
+    { source: "Asignadas", target: "Inasistidas", value: e.inasistidas },
+  ].filter((l) => l.value > 0);
+
   return {
     tooltip: {
       trigger: "item",
-      formatter: (p: any) => `<b>${p.name}</b>: ${fmtNumero(p.value)}<br>${fmtPct(pctDe(p.value, e.ofertadas))} de lo ofertado`,
+      formatter: (p: any) =>
+        p.dataType === "edge"
+          ? `${p.data.source} → <b>${p.data.target}</b>: ${fmtNumero(p.data.value)}`
+          : `<b>${p.name}</b>: ${fmtNumero(porNombre.get(p.name)?.valor ?? 0)}<br>${(porNombre.get(p.name)?.detalle ?? "").replace("\n", " · ")}`,
     },
     series: [
       {
-        type: "funnel",
-        left: "6%",
-        right: "30%",
-        top: 10,
-        bottom: 10,
-        sort: "none",
-        gap: 3,
-        minSize: "38%",
-        label: { position: "inside", color: "#fff", fontWeight: 600, formatter: (p: any) => `${p.name}\n${fmtNumero(p.value)}` },
-        itemStyle: { borderColor: COLORES.superficie, borderWidth: 2 },
-        // El primer paso es claro: su etiqueta va en tinta oscura (contraste AA)
-        data: pasos.map(([name, value], i) => ({ name, value, itemStyle: { color: colores[i] }, label: i === 0 ? { color: TINTA } : undefined })),
-      },
-    ],
-    graphic: [
-      {
-        type: "text",
-        right: 6,
-        top: "30%",
-        style: {
-          text: `− ${fmtNumero(e.disponibles)}\nno asignadas\n(${fmtPct(pctDe(e.disponibles, e.ofertadas))})`,
-          fill: TINTA_2,
-          font: `12px ${FUENTE}`,
-          align: "right",
+        type: "sankey",
+        left: 4,
+        right: 130,
+        top: 12,
+        bottom: 12,
+        nodeWidth: 14,
+        nodeGap: 18,
+        nodeAlign: "left",
+        // Orden fijo: la pérdida va siempre debajo de lo que continúa
+        layoutIterations: 0,
+        draggable: false,
+        emphasis: { focus: "adjacency" },
+        lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.35 },
+        label: {
+          position: "right",
+          formatter: (p: any) => {
+            const n = porNombre.get(p.name);
+            if (!n) return p.name;
+            const [titulo, valor, detalle] = n.name === "Inasistidas" ? ["m", "mv", "mp"] : ["n", "v", "p"];
+            // Líneas cortas: la etiqueta no invade la columna siguiente
+            const lineas = n.detalle.split("\n").map((l) => `{${detalle}|${l}}`);
+            return [`{${titulo}|${n.name}}`, `{${valor}|${fmtNumero(n.valor)}}`, ...lineas].join("\n");
+          },
+          rich: {
+            n: { fontWeight: 700, fontSize: 12, color: TINTA, lineHeight: 16 },
+            v: { fontWeight: 600, fontSize: 12, color: TINTA_2, lineHeight: 16 },
+            p: { fontSize: 11, color: TINTA_3, lineHeight: 15 },
+            m: { fontWeight: 700, fontSize: 12, color: ROJO_MALO, lineHeight: 16 },
+            mv: { fontWeight: 700, fontSize: 12, color: ROJO_MALO, lineHeight: 16 },
+            mp: { fontSize: 11, color: ROJO_MALO, lineHeight: 15 },
+          },
         },
-      },
-      {
-        type: "text",
-        right: 6,
-        top: "63%",
-        style: {
-          text: `− ${fmtNumero(e.inasistidas)}\ninasistidas\n(${fmtPct(pctDe(e.inasistidas, e.asignadas))})`,
-          fill: ROJO_MALO,
-          font: `600 12px ${FUENTE}`,
-          align: "right",
-        },
+        data: nodos.map((n) => ({ name: n.name, itemStyle: { color: n.color, borderWidth: 0 } })),
+        links,
       },
     ],
   };

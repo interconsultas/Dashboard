@@ -10,6 +10,7 @@ import {
   GraphChart,
   HeatmapChart,
   LineChart,
+  SankeyChart,
   ScatterChart,
   TreemapChart,
 } from "echarts/charts";
@@ -37,6 +38,8 @@ echarts.use([
   ScatterChart,
   // Inteligencia: mapa de relaciones
   GraphChart,
+  // Productividad: reparto de la agenda
+  SankeyChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

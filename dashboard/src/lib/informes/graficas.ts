@@ -90,9 +90,9 @@ export function graficasPdf(d: DatosGraficas): GraficaPdf[] {
     if (d.embudo && d.embudo.ofertadas > 0) {
       graficas.push({
         id: "embudo",
-        titulo: "Embudo de la agenda",
-        enPantalla: "Embudo de la agenda",
-        opcion: sinAnimacion(opcionesEmbudo(d.embudo)),
+        titulo: "A dónde va la agenda",
+        enPantalla: "A dónde va la agenda",
+        opcion: sinAnimacion(opcionesEmbudo(d.embudo, d.meta)),
         ancho: 560,
         alto: 300,
       });

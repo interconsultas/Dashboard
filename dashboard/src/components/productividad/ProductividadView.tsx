@@ -195,11 +195,12 @@ export default function ProductividadView() {
           />
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-            <div className="xl:col-span-8 min-w-0">
+            <div className="xl:col-span-6 min-w-0">
               <GraficaTendencia serie={data.tendencia} seleccionado={data.periodo} meta={data.meta_inasistencia} onPeriodo={onPeriodo} />
             </div>
-            <div className="xl:col-span-4 min-w-0">
-              <GraficaEmbudo embudo={data.embudo} periodo={periodoSel?.etiqueta} />
+            {/* El sankey se lee en horizontal: con menos ancho las etiquetas invaden la columna siguiente */}
+            <div className="xl:col-span-6 min-w-0">
+              <GraficaEmbudo embudo={data.embudo} meta={data.meta_inasistencia} periodo={periodoSel?.etiqueta} />
             </div>
           </div>
 

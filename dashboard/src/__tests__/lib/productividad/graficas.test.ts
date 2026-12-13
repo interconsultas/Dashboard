@@ -12,7 +12,7 @@ import {
 } from "@/lib/productividad/graficas";
 import { pareto } from "@/lib/productividad/profesionales";
 import { indicadores, metricasVacias } from "@/lib/productividad/metricas";
-import { COLORES_AREA } from "@/lib/productividad/presentacion";
+import { COLORES_AREA, ROJO_MALO } from "@/lib/productividad/presentacion";
 import { COLORES } from "@/lib/tema/tokens";
 import type { NodoArea, NodoServicio, PuntoSerie, ResumenProfesional } from "@/lib/productividad/tipos";
 
@@ -69,16 +69,39 @@ describe("opcionesSparkline", () => {
 });
 
 describe("opcionesEmbudo", () => {
-  it("tres pasos sin reordenar y anotaciones de pérdidas", () => {
-    const o: any = opcionesEmbudo({ ofertadas: 100, asignadas: 90, atendidas: 80, disponibles: 10, inasistidas: 10 });
-    expect(o.series[0].sort).toBe("none");
-    expect(o.series[0].data.map((d: any) => [d.name, d.value])).toEqual([
-      ["Ofertadas", 100],
-      ["Asignadas", 90],
-      ["Confirmadas", 80],
+  const e = { ofertadas: 100, asignadas: 90, atendidas: 80, disponibles: 10, inasistidas: 10 };
+  const o: any = opcionesEmbudo(e, 0.1);
+  const serie = o.series[0];
+  const etiqueta = (nombre: string) => serie.label.formatter({ name: nombre });
+
+  it("es un sankey: lo ofertado se reparte en asignadas y sin asignar; lo asignado, en confirmadas e inasistidas", () => {
+    expect(serie.type).toBe("sankey");
+    expect(serie.data.map((d: any) => d.name)).toEqual(["Ofertadas", "Asignadas", "Sin asignar", "Confirmadas", "Inasistidas"]);
+    expect(serie.links.map((l: any) => [l.source, l.target, l.value])).toEqual([
+      ["Ofertadas", "Asignadas", 90],
+      ["Ofertadas", "Sin asignar", 10],
+      ["Asignadas", "Confirmadas", 80],
+      ["Asignadas", "Inasistidas", 10],
     ]);
-    expect(o.graphic[0].style.text).toContain("no asignadas");
-    expect(o.graphic[1].style.text).toContain("inasistidas");
+  });
+
+  it("cada etiqueta dice sobre qué base está su porcentaje", () => {
+    expect(etiqueta("Ofertadas")).toContain("100");
+    expect(etiqueta("Asignadas")).toContain("90,0 % de lo ofertado");
+    expect(etiqueta("Sin asignar")).toContain("10,0 % de lo ofertado");
+    expect(etiqueta("Confirmadas")).toContain("88,9 % de lo asignado");
+    expect(etiqueta("Inasistidas")).toContain("11,1 % de lo asignado");
+  });
+
+  it("inasistidas indica la meta y se destaca en rojo", () => {
+    expect(etiqueta("Inasistidas")).toContain("meta < 10 %");
+    expect(serie.data.find((d: any) => d.name === "Inasistidas").itemStyle.color).toBe(ROJO_MALO);
+  });
+
+  it("omite los flujos en cero (sin nodos vacíos)", () => {
+    const sinPerdidas: any = opcionesEmbudo({ ofertadas: 100, asignadas: 100, atendidas: 100, disponibles: 0, inasistidas: 0 }, 0.1);
+    expect(sinPerdidas.series[0].data.map((d: any) => d.name)).toEqual(["Ofertadas", "Asignadas", "Confirmadas"]);
+    expect(sinPerdidas.series[0].links).toHaveLength(2);
   });
 });
 
