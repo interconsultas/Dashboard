@@ -7,16 +7,31 @@ import { query } from "@/lib/db";
 import { metaInasistenciaDe } from "@/lib/metas/consultas";
 import { getCached, setCache } from "@/lib/cache";
 import type { FiltrosProductividad, OpcionServicio } from "./filtros";
-import { SQL_CARGAS, SQL_PROFESIONALES_CARGA, SUMAS, conNumeros } from "./sql";
 import {
+  SQL_CARGAS,
+  SQL_COMPARACION,
+  SQL_PROFESIONALES_CARGA,
+  SQL_SERVICIOS_CATALOGO,
+  SUMAS,
+  conNumeros,
+} from "./sql";
+import {
+  cargasOrdenadas,
   construirProductividad,
+  periodoCarga,
   resolverCarga,
   type CargaBD,
   type FilaProfesionalBD,
   type FilaServicioBD,
 } from "./construir";
 import { construirFicha, type FilaFichaBD } from "./ficha";
-import type { RespuestaFichaProfesional, RespuestaProductividad } from "./tipos";
+import type {
+  DatosComparacion,
+  FilaComparacion,
+  PeriodoCarga,
+  RespuestaFichaProfesional,
+  RespuestaProductividad,
+} from "./tipos";
 
 /** Las áreas se editan en Citas › Áreas, que no vacía el caché: TTL corto. */
 const CACHE_TTL_MS = 60_000;
@@ -143,5 +158,47 @@ export async function consultarFicha(
     metaInasistencia: meta.valor,
   });
   if (result !== null) setCache(cacheStr, result, CACHE_TTL_MS);
+  return result;
+}
+
+/** Meses cargados en orden cronológico (uno por periodo). */
+export async function leerPeriodos(): Promise<PeriodoCarga[]> {
+  const porClave = new Map<string, PeriodoCarga>();
+  for (const c of cargasOrdenadas(await leerCargas())) porClave.set(String(c.periodo), periodoCarga(c));
+  return Array.from(porClave.values());
+}
+
+/** Catálogo (servicios_citas) de los códigos dados. */
+export async function leerServicios(codigos: readonly string[]): Promise<OpcionServicio[]> {
+  return query<OpcionServicio>(SQL_SERVICIOS_CATALOGO, [codigos]);
+}
+
+/**
+ * Datos de la comparación de servicios (con caché): filas por mes × servicio
+ * × profesional de los `codigos` entre `desde` y `hasta` (YYYYMM, incluidos).
+ * `periodos` y `servicios` llegan ya leídos y validados (ver lib/informes/armar).
+ */
+export async function consultarComparacion(
+  rango: { desde: string; hasta: string },
+  codigos: readonly string[],
+  periodos: readonly PeriodoCarga[],
+  servicios: readonly OpcionServicio[]
+): Promise<DatosComparacion> {
+  const cacheStr = `productividad-comparacion:${rango.desde}:${rango.hasta}:${[...codigos].sort().join(",")}`;
+  const enRango = periodos.filter((p) => p.clave >= rango.desde && p.clave <= rango.hasta);
+  const cached = getCached<DatosComparacion>(cacheStr);
+  if (cached) return cached;
+
+  const [filas, meta] = await Promise.all([
+    query<FilaComparacion>(SQL_COMPARACION, [codigos, Number(rango.desde), Number(rango.hasta)]),
+    metaInasistenciaDe(Number(rango.hasta)),
+  ]);
+  const result: DatosComparacion = {
+    meta_inasistencia: meta.valor,
+    periodos: enRango,
+    servicios: [...servicios],
+    filas: filas.map((f) => ({ ...conNumeros(f), periodo: String(f.periodo), documento: String(f.documento) })),
+  };
+  setCache(cacheStr, result, CACHE_TTL_MS);
   return result;
 }

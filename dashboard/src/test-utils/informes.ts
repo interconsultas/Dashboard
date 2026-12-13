@@ -1,6 +1,7 @@
 /** Respuestas mínimas de productividad, ficha y alertas para las pruebas de informes. */
 import { indicadores, metricasVacias, type Indicadores } from "@/lib/productividad/metricas";
-import type { RespuestaFichaProfesional, RespuestaProductividad } from "@/lib/productividad/tipos";
+import type { DatosComparacion, RespuestaFichaProfesional, RespuestaProductividad } from "@/lib/productividad/tipos";
+import type { ParametrosComparacion } from "@/lib/informes/comparacion";
 import type { RespuestaAlertas } from "@/lib/inteligencia/tipos";
 
 export function ind(v: { ofertadas: number; asignadas: number; inasistidas: number; disponibles: number }): Indicadores {
@@ -151,4 +152,48 @@ export const PRODUCTIVIDAD_PARCIAL: RespuestaProductividad = {
     { ...PRODUCTIVIDAD.periodos[1], fecha_final: "2026-10-12", parcial: true, corte: "acumulado al 12 oct" },
   ],
   kpis: { ...PRODUCTIVIDAD.kpis, parcial: true },
+};
+
+/* ── Comparación de servicios ─────────────────── */
+
+export const PARAMETROS_COMPARACION: ParametrosComparacion = {
+  desde: "202609",
+  hasta: "202611",
+  grupos: [
+    { nombre: "Programadas", servicios: ["50110", "7000026"] },
+    { nombre: "No programadas", servicios: ["50114"] },
+  ],
+};
+
+const fila = (
+  periodo: string,
+  codigo_servicio: string,
+  documento: string,
+  v: { ofertadas: number; asignadas: number; inasistidas: number; disponibles: number }
+) => ({ ...metricasVacias(), ...v, periodo, codigo_servicio, documento, nombre: documento === "1053" ? "PROFESIONAL A" : "PROFESIONAL B" });
+
+/**
+ * Programadas: 170 asignadas (17 inasistidas, 210 ofertadas, 40 sin asignar);
+ * No programadas: 110 asignadas (16 inasistidas, 120 ofertadas, 10 sin asignar).
+ * Noviembre está en curso (cargado hasta el 15).
+ */
+export const COMPARACION: DatosComparacion = {
+  meta_inasistencia: 0.1,
+  periodos: [
+    { clave: "202609", etiqueta: "Sep 2026", etiqueta_larga: "Septiembre 2026", fecha_inicial: "2026-09-01", fecha_final: "2026-09-30", parcial: false, corte: null },
+    { clave: "202610", etiqueta: "Oct 2026", etiqueta_larga: "Octubre 2026", fecha_inicial: "2026-10-01", fecha_final: "2026-10-31", parcial: false, corte: null },
+    { clave: "202611", etiqueta: "Nov 2026", etiqueta_larga: "Noviembre 2026", fecha_inicial: "2026-11-01", fecha_final: "2026-11-15", parcial: true, corte: "acumulado al 15 nov" },
+  ],
+  servicios: [
+    { codigo: "50110", nombre: "CONSULTA PRESENCIAL", area: "Medicina general" },
+    { codigo: "7000026", nombre: "CONSULTA VIRTUAL", area: "Medicina general" },
+    { codigo: "50114", nombre: "CONSULTA NO PROGRAMADA", area: "Medicina general" },
+  ],
+  filas: [
+    fila("202609", "50110", "1053", { ofertadas: 120, asignadas: 100, inasistidas: 10, disponibles: 20 }),
+    fila("202609", "50114", "1053", { ofertadas: 60, asignadas: 50, inasistidas: 10, disponibles: 10 }),
+    fila("202610", "7000026", "2077", { ofertadas: 50, asignadas: 40, inasistidas: 4, disponibles: 10 }),
+    fila("202610", "50114", "2077", { ofertadas: 60, asignadas: 60, inasistidas: 6, disponibles: 0 }),
+    fila("202611", "50110", "1053", { ofertadas: 40, asignadas: 30, inasistidas: 3, disponibles: 10 }),
+  ],
 };

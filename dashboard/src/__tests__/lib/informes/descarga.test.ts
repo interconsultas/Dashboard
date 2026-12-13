@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { descargarArchivo, nombreDeDisposicion, urlInforme } from "@/lib/informes/descarga";
+import { descargarArchivo, nombreDeDisposicion, urlComparacion, urlInforme } from "@/lib/informes/descarga";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
 
 describe("urlInforme", () => {
@@ -19,6 +19,16 @@ describe("urlInforme", () => {
     expect(urlInforme("pdf", "mensual", { ...FILTROS_VACIOS, periodo: "202610", areas: ["Salud oral"] })).toBe(
       "/api/informes/datos?tipo=mensual&periodo=202610"
     );
+  });
+});
+
+describe("urlComparacion", () => {
+  it("lleva el rango y un parámetro grupo por grupo", () => {
+    const p = { desde: "202606", hasta: "202611", grupos: [{ nombre: "Programadas", servicios: ["50110", "7000026"] }, { nombre: "No programadas", servicios: ["50114"] }] };
+    expect(urlComparacion("excel", p)).toBe(
+      "/api/informes/excel?tipo=comparacion&desde=202606&hasta=202611&grupo=Programadas%3A50110%2C7000026&grupo=No+programadas%3A50114"
+    );
+    expect(urlComparacion("pdf", p)).toMatch(/^\/api\/informes\/datos\?tipo=comparacion&/);
   });
 });
 

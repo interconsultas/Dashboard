@@ -1,13 +1,14 @@
 /**
  * Contenido de cada documento PDF a partir del modelo de informe: qué
- * tablas van (y en qué orden), cuáles se recortan y con qué título.
- * Los documentos (components/informes/pdf) solo maquetan esto. Módulo puro.
+ * tablas van (y en qué orden), cuáles se recortan y con qué título, según
+ * el registro (./registro). Los documentos (components/informes/pdf) solo
+ * maquetan esto. Módulo puro.
  */
 import type { ModeloInforme, TablaInforme, TipoInforme } from "./modelo";
 import { prepararKpis, prepararTabla, type KpiPdf, type TablaPdf } from "./presentacionPdf";
+import { INFORMES, type DefInforme, type TextosGraficas } from "./registro";
 
-/** Profesionales que se listan en el PDF; el Excel lleva el listado completo. */
-export const LIMITE_PROFESIONALES = 25;
+export { LIMITE_PROFESIONALES } from "./registro";
 
 export interface EncabezadoPdf {
   titulo: string;
@@ -27,31 +28,17 @@ export interface ContenidoPdf {
   encabezado: EncabezadoPdf;
   kpis: KpiPdf[];
   tablas: TablaPdf[];
+  /** Títulos y notas de las gráficas que salen del modelo (vacío si el documento los fija). */
+  graficas: TextosGraficas;
   notas: string[];
 }
 
-/** Tablas de cada documento, en orden, con su título en el PDF. La tendencia del tablero va en gráfica. */
-const TABLAS: Record<TipoInforme, { id: string; titulo?: string; limite?: number }[]> = {
-  vista: [
-    { id: "areas" },
-    { id: "servicios" },
-    { id: "profesionales", titulo: "Profesionales con más citas asignadas", limite: LIMITE_PROFESIONALES },
-  ],
-  mensual: [
-    { id: "prioridades" },
-    { id: "proyeccion" },
-    { id: "areas" },
-    { id: "servicios" },
-    { id: "profesionales", titulo: "Ranking de profesionales por citas inasistidas", limite: LIMITE_PROFESIONALES },
-  ],
-  ficha: [{ id: "servicios" }, { id: "tendencia" }],
-};
-
 export function contenidoPdf(m: ModeloInforme): ContenidoPdf {
+  const def: DefInforme = INFORMES[m.tipo];
   const porId = new Map<string, TablaInforme>(m.tablas.map((t) => [t.id, t]));
-  const tablas = TABLAS[m.tipo].flatMap(({ id, titulo, limite }) => {
+  const tablas = def.tablasPdf.flatMap(({ id, titulo, limite, recorte }) => {
     const t = porId.get(id);
-    return t ? [prepararTabla(titulo ? { ...t, titulo } : t, { limite, meta: m.meta_inasistencia })] : [];
+    return t ? [prepararTabla(titulo ? { ...t, titulo } : t, { limite, recorte, meta: m.meta_inasistencia })] : [];
   });
 
   return {
@@ -68,6 +55,25 @@ export function contenidoPdf(m: ModeloInforme): ContenidoPdf {
     kpis: prepararKpis(m.kpis, m.meta_inasistencia),
     meta_inasistencia: m.meta_inasistencia,
     tablas,
+    graficas: def.textosGraficas?.(m) ?? {},
     notas: m.notas,
   };
+}
+
+/**
+ * Indicadores de la comparación agrupados por grupo (claves g1_…, g2_…), con
+ * el nombre del grupo fuera de la etiqueta ("Programadas · Citas ofertadas").
+ */
+export function kpisPorGrupo(kpis: readonly KpiPdf[]): { nombre: string; kpis: KpiPdf[] }[] {
+  const grupos = new Map<string, { nombre: string; kpis: KpiPdf[] }>();
+  for (const k of kpis) {
+    const n = /^g(\d+)_/.exec(k.clave)?.[1];
+    if (!n) continue;
+    const corte = k.etiqueta.lastIndexOf(" · ");
+    const nombre = corte >= 0 ? k.etiqueta.slice(0, corte) : "";
+    const grupo = grupos.get(n) ?? { nombre, kpis: [] };
+    grupo.kpis.push({ ...k, etiqueta: corte >= 0 ? k.etiqueta.slice(corte + 3) : k.etiqueta });
+    grupos.set(n, grupo);
+  }
+  return Array.from(grupos.values());
 }

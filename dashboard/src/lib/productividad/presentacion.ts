@@ -42,6 +42,14 @@ export function colorArea(area: string, areas: readonly string[]): string {
   return i >= 0 && i < COLORES_AREA.length ? COLORES_AREA[i] : GRIS_NEUTRO;
 }
 
+/**
+ * Color fijo de cada grupo de la comparación de servicios, por su posición:
+ * el mismo en todas las gráficas y en el bloque de indicadores del grupo.
+ */
+export function colorGrupo(i: number): string {
+  return PALETA_CATEGORICA[i % PALETA_CATEGORICA.length];
+}
+
 /** Formato condicional: tono de la escala según la posición de v entre lo y hi. */
 export function celdaCalor(v: number | null, lo: number, hi: number): { fondo: string; tinta: string } | null {
   if (v === null) return null;

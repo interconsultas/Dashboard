@@ -153,18 +153,21 @@ describe("ProductividadView", () => {
     expect(mockPush).toHaveBeenLastCalledWith("/dashboard/productividad", { scroll: false });
   });
 
-  it("la cabecera ofrece Exportar con los filtros de la URL", () => {
+  it("la cabecera lleva a Informes con los filtros de la URL", () => {
     mockParams = new URLSearchParams("area=Salud%20oral&periodo=202609");
     render(<ProductividadView />);
-    fireEvent.click(screen.getByRole("button", { name: /Exportar/ }));
-    expect(screen.getByRole("menuitem", { name: /Excel — esta vista/ })).toBeEnabled();
-    expect(screen.getByRole("menuitem", { name: /PDF — esta vista/ })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Exportar/ })).not.toBeInTheDocument();
+    const informes = screen.getByRole("link", { name: "Informes" });
+    const href = new URL(informes.getAttribute("href")!, "http://x");
+    expect(href.pathname).toBe("/dashboard/productividad/informes");
+    expect(href.searchParams.get("periodo")).toBe("202609");
+    expect(href.searchParams.getAll("area")).toEqual(["Salud oral"]);
   });
 
-  it("sin cargas no ofrece Exportar", () => {
+  it("sin cargas también ofrece Informes (sin filtros)", () => {
     swr({ data: { ...RESPUESTA, periodo: null, periodos: [], kpis: { actual: null, anterior: null, periodo_anterior: null, parcial: false, serie: [] } } });
     render(<ProductividadView />);
-    expect(screen.queryByRole("button", { name: /Exportar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Informes" })).toHaveAttribute("href", "/dashboard/productividad/informes");
   });
 
   it("muestra esqueletos mientras carga por primera vez", () => {

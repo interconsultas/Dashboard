@@ -33,10 +33,10 @@ jest.mock("@react-pdf/renderer", () => {
 });
 
 import { DocumentoInforme } from "@/components/informes/pdf/Documentos";
-import { informeFicha, informeMensual, informeVista } from "@/lib/informes/construir";
+import { informeComparacion, informeFicha, informeMensual, informeVista } from "@/lib/informes/construir";
 import { contenidoPdf } from "@/lib/informes/documentosPdf";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
-import { ALERTAS, FICHA, PRODUCTIVIDAD } from "@/test-utils/informes";
+import { ALERTAS, COMPARACION, FICHA, PARAMETROS_COMPARACION, PRODUCTIVIDAD } from "@/test-utils/informes";
 
 const AHORA = new Date("2026-11-18T15:32:00Z");
 const LOGO = "http://localhost/logo.png";
@@ -112,5 +112,56 @@ describe("DocumentoFicha", () => {
     expect(screen.getByText("Servicios que atiende")).toBeInTheDocument();
     expect(screen.getByText("Servicios")).toBeInTheDocument();
     expect(screen.getByText("Tendencia")).toBeInTheDocument();
+  });
+});
+
+describe("DocumentoComparacion", () => {
+  const modelo = informeComparacion(COMPARACION, PARAMETROS_COMPARACION, AHORA);
+  const IDS = ["participacion", "indicadores", "mes_a_mes", "participacion_mes", "inasistencia_mes", "servicios", "profesionales"];
+  const imagenes = Object.fromEntries(IDS.map((id) => [id, `data:image/png;base64,${id}`]));
+
+  it("rango en la banda, grupos entre los filtros, aviso del mes en curso e indicadores de cada grupo", () => {
+    const { container } = pintar(modelo, imagenes);
+    expect(container.querySelector('[data-pdf="documento"]')).toHaveAttribute(
+      "data-title",
+      "Comparación de servicios — Septiembre 2026 – Noviembre 2026 · acumulado al 15 nov"
+    );
+    expect(screen.getByText("Grupo «Programadas»:")).toBeInTheDocument();
+    expect(screen.getByText(/Noviembre 2026 es un mes en curso/)).toBeInTheDocument();
+    // Un bloque por grupo, con su nombre y sus indicadores sin repetirlo
+    expect(screen.getAllByText("Participación en asignadas")).toHaveLength(2);
+    expect(screen.getAllByText("Programadas").length).toBeGreaterThan(0);
+  });
+
+  it("cuatro páginas de gráficas: resumen, evolución mensual, servicios y profesionales", () => {
+    const { container } = pintar(modelo, imagenes);
+    const paginas = Array.from(container.querySelectorAll('[data-pdf="pagina"]'));
+    expect(paginas).toHaveLength(4);
+    const imagenesDe = (p: Element) => Array.from(p.querySelectorAll("img")).map((i) => i.getAttribute("src")).filter((x) => x !== LOGO);
+    expect(paginas.map(imagenesDe)).toEqual([
+      [imagenes.participacion, imagenes.indicadores],
+      [imagenes.mes_a_mes, imagenes.participacion_mes, imagenes.inasistencia_mes],
+      [imagenes.servicios],
+      [imagenes.profesionales],
+    ]);
+    expect(within(paginas[1] as HTMLElement).getByText("Evolución mensual")).toBeInTheDocument();
+    expect(screen.queryByText("% No programadas por profesional")).not.toBeInTheDocument();
+    expect(screen.getByText(/Detalle completo de 2 profesionales en el Excel/)).toBeInTheDocument();
+    // Ninguna gráfica se parte entre páginas
+    for (const id of IDS) {
+      expect(container.querySelector(`img[src="${imagenes[id]}"]`)!.closest('[data-wrap="no"]')).toBeInTheDocument();
+    }
+  });
+
+  it("sin tablas de detalle: quedan en el Excel", () => {
+    pintar(modelo, imagenes);
+    for (const t of ["Resumen por grupo", "Mes a mes", "Detalle por servicio", "Por profesional", "Profesionales con más citas asignadas"]) {
+      expect(screen.queryByText(t)).not.toBeInTheDocument();
+    }
+  });
+
+  it("sin imágenes lo dice en cada gráfica", () => {
+    pintar(modelo);
+    expect(screen.getAllByText("Gráfica no disponible.")).toHaveLength(7);
   });
 });

@@ -125,9 +125,13 @@ function celda(c: ColumnaInforme, valor: ValorCelda | undefined, meta: number): 
 
 /**
  * Tabla lista para pintar. Con `limite` se queda con las primeras filas (el
- * modelo ya llega ordenado), sin totales —serían de una parte— y lo aclara.
+ * modelo ya llega ordenado), sin totales —serían de una parte— y lo aclara
+ * (con `recorte`, en palabras del informe).
  */
-export function prepararTabla(t: TablaInforme, opciones: { limite?: number; meta: number }): TablaPdf {
+export function prepararTabla(
+  t: TablaInforme,
+  opciones: { limite?: number; meta: number; recorte?: (mostradas: number, total: number) => string }
+): TablaPdf {
   const recortada = opciones.limite !== undefined && t.filas.length > opciones.limite;
   const filas = recortada ? t.filas.slice(0, opciones.limite) : t.filas;
   const total = recortada ? null : filaTotales(t);
@@ -135,7 +139,8 @@ export function prepararTabla(t: TablaInforme, opciones: { limite?: number; meta
     id: t.id,
     titulo: t.titulo,
     nota: recortada
-      ? `Se muestran ${fmtNumero(filas.length)} de ${fmtNumero(t.filas.length)} filas; el listado completo está en el Excel.`
+      ? (opciones.recorte?.(filas.length, t.filas.length) ??
+        `Se muestran ${fmtNumero(filas.length)} de ${fmtNumero(t.filas.length)} filas; el listado completo está en el Excel.`)
       : t.nota,
     columnas: t.columnas.map((c) => ({ etiqueta: c.etiqueta, alineacion: c.tipo === "texto" ? "izquierda" : "derecha", peso: pesoDe(c) })),
     filas: filas.map((f) => t.columnas.map((c) => celda(c, f[c.clave], opciones.meta))),

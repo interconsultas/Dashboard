@@ -60,8 +60,11 @@ export function Introduccion({ encabezado, titulo = true }: { encabezado: Encabe
       <View style={s.filtros}>
         {encabezado.filtros.map((f) => (
           <View key={f.etiqueta} style={s.filtro}>
-            <Text style={s.filtroEtiqueta}>{f.etiqueta}: </Text>
-            <Text>{f.valor}</Text>
+            {/* Un solo párrafo: un valor largo (los servicios de un grupo) parte en líneas dentro del chip */}
+            <Text>
+              <Text style={s.filtroEtiqueta}>{f.etiqueta}: </Text>
+              {f.valor}
+            </Text>
           </View>
         ))}
       </View>
@@ -118,6 +121,41 @@ export function Kpis({ kpis, columnas = 5, comparado }: { kpis: KpiPdf[]; column
       ))}
     </View>
   );
+}
+
+/**
+ * Indicadores de cada grupo de la comparación, un bloque por grupo lado a
+ * lado con el color del grupo en el borde superior (el de sus gráficas).
+ */
+export function KpisGrupos({ grupos }: { grupos: { nombre: string; color: string; kpis: KpiPdf[] }[] }) {
+  // Con dos grupos caben cuatro indicadores por fila; con más, dos
+  const ancho = grupos.length <= 2 ? "25%" : "50%";
+  return (
+    <View style={s.kpisGrupos} wrap={false}>
+      {grupos.map((g) => (
+        <View key={g.nombre} style={[s.kpiGrupo, { borderTopColor: g.color }]}>
+          <Text style={s.kpiGrupoNombre}>{g.nombre}</Text>
+          <View style={s.kpiGrupoCeldas}>
+            {g.kpis.map((k) => (
+              <View key={k.clave} style={{ width: ancho, paddingRight: 4 }}>
+                <Text style={s.kpiGrupoEtiqueta}>{k.etiqueta}</Text>
+                <Text style={s.kpiGrupoValor}>{k.valor}</Text>
+                {k.semaforo && (
+                  <View style={s.kpiGrupoPie}>
+                    <Chip semaforo={k.semaforo} />
+                  </View>
+                )}
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function TituloPagina({ children }: { children: ReactNode }) {
+  return <Text style={s.tituloPagina}>{children}</Text>;
 }
 
 /* ── Gráficas ─────────────────────────────────── */

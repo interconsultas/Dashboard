@@ -1,12 +1,14 @@
 /**
  * Modelo neutro de un informe: lo consumen el Excel (./excel) y el PDF.
  * Los constructores (./construir) lo arman a partir de las respuestas de
- * productividad, la ficha del profesional y las prioridades de Inteligencia.
+ * productividad, la ficha del profesional, las prioridades de Inteligencia y
+ * la comparación de servicios. Cada tipo se registra en ./registro.
  */
 
-export type TipoInforme = "vista" | "mensual" | "ficha";
+export type TipoInforme = "vista" | "mensual" | "ficha" | "comparacion";
 
-export const TIPOS_INFORME: readonly TipoInforme[] = ["vista", "mensual", "ficha"];
+/** En el orden del catálogo de informes. */
+export const TIPOS_INFORME: readonly TipoInforme[] = ["vista", "mensual", "ficha", "comparacion"];
 
 export type TipoColumna = "texto" | "entero" | "decimal" | "porcentaje";
 

@@ -90,6 +90,7 @@ export const s = StyleSheet.create({
     paddingVertical: 2.5,
     fontSize: 7.5,
     color: C.primario,
+    maxWidth: "100%",
   },
   filtroEtiqueta: { fontWeight: 700 },
   generado: { fontSize: 7.5, color: C.tinta3, marginTop: 6 },
@@ -122,6 +123,18 @@ export const s = StyleSheet.create({
   kpiPie: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3, minHeight: 10 },
   kpiVariacion: { fontSize: 7, color: C.tinta2, fontWeight: 500 },
   chip: { borderRadius: 6, paddingHorizontal: 4, paddingVertical: 1, fontSize: 6.5, fontWeight: 700 },
+
+  /* Indicadores por grupo (comparación) */
+  kpisGrupos: { flexDirection: "row", gap: 6, marginBottom: 12 },
+  kpiGrupo: { flex: 1, borderWidth: 0.75, borderColor: C.borde, borderRadius: 8, borderTopWidth: 3, paddingHorizontal: 8, paddingVertical: 6 },
+  kpiGrupoNombre: { fontFamily: FAMILIA_TITULO, fontWeight: 600, fontSize: 10, color: C.tinta, marginBottom: 4 },
+  kpiGrupoCeldas: { flexDirection: "row", flexWrap: "wrap", rowGap: 4 },
+  kpiGrupoEtiqueta: { fontSize: 6.2, color: C.tinta3, textTransform: "uppercase", letterSpacing: 0.2, fontWeight: 700 },
+  kpiGrupoValor: { fontFamily: FAMILIA_TITULO, fontWeight: 700, fontSize: 11, color: C.primario, marginTop: 1 },
+  kpiGrupoPie: { flexDirection: "row", alignItems: "center", marginTop: 1, minHeight: 8 },
+
+  /* Título de una página de gráficas */
+  tituloPagina: { fontFamily: FAMILIA_TITULO, fontWeight: 700, fontSize: 14, color: C.tinta, marginBottom: 8 },
 
   /* Gráficas */
   graficas: { flexDirection: "row", gap: 8, marginBottom: 14 },

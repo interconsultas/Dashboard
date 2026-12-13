@@ -29,6 +29,24 @@ export const SQL_PROFESIONALES_CARGA = `SELECT v.documento::text AS documento,
              WHERE v.periodo = $1
              GROUP BY v.documento, v.codigo_servicio, v.area, p.area_principal`;
 
+/**
+ * Comparación de servicios: sumas por mes × servicio × profesional de los
+ * servicios pedidos en el rango. Parámetros: $1 códigos de servicio (text[]),
+ * $2 y $3 periodos inicial y final (YYYYMM), incluidos.
+ */
+export const SQL_COMPARACION = `SELECT v.periodo, v.codigo_servicio, v.documento::text AS documento,
+                    MAX(v.nombre_profesional) AS nombre,
+                    ${SUMAS}
+             FROM v_citas_area v
+             WHERE v.codigo_servicio = ANY($1::text[])
+               AND v.periodo BETWEEN $2 AND $3
+             GROUP BY v.periodo, v.codigo_servicio, v.documento`;
+
+/** Catálogo de los servicios pedidos. Parámetros: $1 códigos (text[]). */
+export const SQL_SERVICIOS_CATALOGO = `SELECT codigo_servicio AS codigo, nombre_servicio AS nombre, area
+             FROM servicios_citas
+             WHERE codigo_servicio = ANY($1::text[])`;
+
 /** pg puede entregar enteros grandes como texto: se normalizan a número. */
 export function conNumeros<T extends object>(fila: T): T {
   const copia = { ...fila } as Record<string, unknown>;

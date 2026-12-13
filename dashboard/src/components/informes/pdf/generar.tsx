@@ -7,7 +7,8 @@
 import { pdf } from "@react-pdf/renderer";
 import { contenidoPdf } from "@/lib/informes/documentosPdf";
 import { guardarBlob, pedir, type Fetch } from "@/lib/informes/descarga";
-import { graficasPdf, type DatosGraficas } from "@/lib/informes/graficas";
+import type { DatosGraficas } from "@/lib/informes/graficas";
+import { graficasPdf } from "@/lib/informes/registro";
 import type { ModeloInforme } from "@/lib/informes/modelo";
 import { DocumentoInforme } from "./Documentos";
 import { RUTA_FUENTES, registrarFuentesPdf } from "./fuentes";

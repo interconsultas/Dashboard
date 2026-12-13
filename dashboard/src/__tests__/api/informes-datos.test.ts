@@ -48,7 +48,7 @@ describe("GET /api/informes/datos (modelo del PDF)", () => {
   it("valida los parámetros como el Excel", async () => {
     const res = await GET(req("tipo=otro"));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "El tipo de informe debe ser vista, mensual o ficha" });
+    expect(await res.json()).toEqual({ error: "El tipo de informe debe ser vista, mensual, ficha o comparacion" });
   });
 
   it("vista: el modelo y los datos de sus gráficas, sin caché", async () => {

@@ -13,23 +13,26 @@ interface Props {
   /** Cédula del profesional seleccionado; null = todos. */
   seleccionado: string | null;
   onCambiar: (documento: string | null) => void;
+  /** Texto de la opción "todos" (null); null = sin esa opción, hay que elegir uno. */
+  opcionTodos?: string | null;
 }
 
 const TODOS = "Todos los profesionales";
+const SIN_ELEGIR = "Elija un profesional";
 const MAX_VISIBLES = 100;
 
 const opcionCls =
   "w-full flex items-center justify-between gap-3 px-3 py-1.5 text-sm text-left cursor-pointer select-none hover:bg-primario-suave";
 
 /** Selector de un profesional con búsqueda por nombre o cédula (mismo aspecto que CheckDropdown). */
-export function SelectorProfesional({ profesionales, seleccionado, onCambiar }: Props) {
+export function SelectorProfesional({ profesionales, seleccionado, onCambiar, opcionTodos = TODOS }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const actual = profesionales.find((p) => p.documento === seleccionado);
-  const resumen = actual ? actual.nombre : TODOS;
+  const resumen = actual ? actual.nombre : (opcionTodos ?? SIN_ELEGIR);
 
   const filtrados = useMemo(() => filtrarProfesionales(profesionales, busqueda), [profesionales, busqueda]);
   const visibles = filtrados.slice(0, MAX_VISIBLES);
@@ -122,7 +125,7 @@ export function SelectorProfesional({ profesionales, seleccionado, onCambiar }: 
             />
           </div>
           <ul role="listbox" aria-label="Profesional" className="max-h-60 overflow-y-auto dropdown-scroll">
-            {opcion(null, TODOS)}
+            {opcionTodos !== null && opcion(null, opcionTodos)}
             {visibles.map((p) => opcion(p.documento, p.nombre))}
           </ul>
           {filtrados.length === 0 && <p className="px-3 py-2 text-sm text-tinta-3">Sin resultados</p>}

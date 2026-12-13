@@ -15,6 +15,7 @@ import {
   TINTA_2,
   TINTA_3,
   colorDeArea,
+  colorGrupo,
   fmtNumero,
   fmtPct,
   type ColoresArea,
@@ -630,5 +631,47 @@ export function opcionesComparacionPares(c: ComparacionPares, meta: number) {
         },
       },
     ],
+  };
+}
+
+/* ── Comparación de servicios (informe) ─────── */
+
+/**
+ * Citas asignadas por mes de cada grupo de la comparación: una línea por
+ * grupo con la paleta categórica; el mes en curso va con un punto hueco.
+ */
+export function opcionesComparacionGrupos(
+  etiquetas: string[],
+  grupos: { nombre: string; asignadas: number[] }[],
+  parciales: boolean[]
+) {
+  return {
+    grid: { left: 56, right: 24, top: 36, bottom: 28 },
+    legend: { ...leyendaBarras, data: grupos.map((g) => g.nombre) },
+    tooltip: {
+      trigger: "axis",
+      formatter: (p: any) => {
+        const i = p[0].dataIndex;
+        const filas = p.map((x: any) => `${escaparHtml(x.seriesName)}: <b>${fmtNumero(x.value ?? 0)}</b> asignadas`);
+        const nota = parciales[i] ? "<br><i>Mes en curso: datos parciales</i>" : "";
+        return `<b>${etiquetas[i]}</b><br>${filas.join("<br>")}${nota}`;
+      },
+    },
+    xAxis: { type: "category", data: etiquetas },
+    yAxis: { type: "value", min: 0, axisLabel: { formatter: (v: number) => fmtNumero(v) } },
+    series: grupos.map((g, i) => {
+      const color = colorGrupo(i);
+      return {
+        name: g.nombre,
+        type: "line",
+        data: g.asignadas.map((v, j) =>
+          parciales[j] ? { value: v, symbol: "emptyCircle", itemStyle: { color: COLORES.superficie, borderColor: color, borderWidth: 2 } } : v
+        ),
+        symbol: "circle",
+        symbolSize: 7,
+        lineStyle: { width: 2, color },
+        itemStyle: { color, borderColor: COLORES.superficie, borderWidth: 2 },
+      };
+    }),
   };
 }
