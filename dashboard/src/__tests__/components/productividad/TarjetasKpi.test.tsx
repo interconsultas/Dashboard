@@ -32,6 +32,19 @@ describe("TarjetasKpi", () => {
     expect(within(tile("Profesionales con agenda")).getByText("12")).toBeInTheDocument();
   });
 
+  it.each([
+    ["Citas ofertadas", "Total de citas ofertadas en el informe de Agenda Web: la capacidad de la agenda."],
+    ["Citas asignadas", "Citas ofertadas que se asignaron a un paciente. % de lo ofertado = asignadas ÷ ofertadas."],
+    ["Citas inasistidas", "Citas asignadas a las que el paciente no asistió. % inasistencia = inasistidas ÷ asignadas; la meta es menos del 10 %."],
+    ["Citas disponibles", "Citas ofertadas que no se asignaron. % de lo ofertado = disponibles ÷ ofertadas."],
+    ["Citas perdidas", "Citas perdidas = inasistidas + disponibles."],
+    ["Profesionales con agenda", "Profesionales con citas en el periodo. En meta: 50 o más citas asignadas e inasistencia menor al 10 %."],
+  ])("el ícono de %s explica cómo se calcula", (nombre, formula) => {
+    const icono = within(tile(nombre)).getByRole("button", { name: `Cómo se calcula: ${nombre}` });
+    expect(icono).toHaveAccessibleDescription(formula);
+    expect(within(tile(nombre)).getByRole("tooltip")).toHaveTextContent(formula);
+  });
+
   it("asignadas muestra la proporción de lo ofertado", () => {
     expect(within(tile("Citas asignadas")).getByText(/89,3 % de lo ofertado/)).toBeInTheDocument();
   });
@@ -130,7 +143,7 @@ describe("TarjetasKpi — top positivo", () => {
         onFiltrarProfesionales={jest.fn()}
       />
     );
-    expect(within(tile("Profesionales con agenda")).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(tile("Profesionales con agenda")).queryByRole("button", { name: /en meta/ })).not.toBeInTheDocument();
     expect(within(tile("Profesionales con agenda")).getByText(/0 en meta/)).toBeInTheDocument();
   });
 });
