@@ -57,8 +57,8 @@ export function DocumentoVista({ contenido, imagenes, logo }: PropsDocumento) {
             estilo={{ flex: 3 }}
           />
           <Grafica
-            titulo="Embudo de la agenda"
-            ayuda="Dónde se pierden las citas en el periodo."
+            titulo="A dónde va la agenda"
+            ayuda="Cómo se reparten las citas ofertadas en el periodo."
             imagen={imagenes.embudo}
             alto={180}
             estilo={{ flex: 2 }}

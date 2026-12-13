@@ -34,7 +34,7 @@ describe("graficasPdf", () => {
     const g = graficasPdf(datosGraficasVista({ ...PRODUCTIVIDAD, embudo: EMBUDO }));
     expect(g.map((x) => [x.id, x.enPantalla])).toEqual([
       ["tendencia", "Tendencia del % de inasistencia"],
-      ["embudo", "Embudo de la agenda"],
+      ["embudo", "A dónde va la agenda"],
     ]);
     // Fuera de pantalla la tendencia va sin zoom y sin animación
     expect(g[0].opcion).not.toHaveProperty("dataZoom");
