@@ -60,19 +60,20 @@ describe("GraficaTendencia", () => {
 });
 
 describe("GraficaEmbudo", () => {
-  it("grafica ofertadas → asignadas → confirmadas", () => {
-    render(<GraficaEmbudo embudo={RESPUESTA.embudo} />);
-    const op = mockGraficos["Embudo de la agenda"].opcion as any;
-    expect(op.series[0].data.map((d: any) => d.value)).toEqual([280, 250, 197]);
+  it("grafica a dónde va la agenda: asignadas, sin asignar, confirmadas e inasistidas", () => {
+    render(<GraficaEmbudo embudo={RESPUESTA.embudo} meta={0.1} />);
+    const op = mockGraficos["A dónde va la agenda"].opcion as any;
+    expect(op.series[0].links.map((l: any) => l.value)).toEqual([250, 30, 197, 53]);
   });
 
   it("el título indica el periodo entre paréntesis", () => {
-    render(<GraficaEmbudo embudo={RESPUESTA.embudo} periodo="Oct 2026" />);
-    expect(screen.getByText("Embudo de la agenda (Oct 2026)")).toBeInTheDocument();
+    render(<GraficaEmbudo embudo={RESPUESTA.embudo} meta={0.1} periodo="Oct 2026" />);
+    expect(screen.getByText("A dónde va la agenda (Oct 2026)")).toBeInTheDocument();
+    expect(screen.getByText("Cómo se reparten las citas ofertadas en el periodo seleccionado.")).toBeInTheDocument();
   });
 
   it("sin ofertadas muestra el estado vacío", () => {
-    render(<GraficaEmbudo embudo={{ ofertadas: 0, asignadas: 0, atendidas: 0, disponibles: 0, inasistidas: 0 }} />);
+    render(<GraficaEmbudo embudo={{ ofertadas: 0, asignadas: 0, atendidas: 0, disponibles: 0, inasistidas: 0 }} meta={0.1} />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });

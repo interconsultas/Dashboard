@@ -204,7 +204,7 @@ describe("ProductividadView", () => {
     expect(screen.getByRole("heading", { name: "Productividad" })).toBeInTheDocument();
     for (const nombre of [
       "Tendencia del % de inasistencia",
-      "Embudo de la agenda",
+      "A dónde va la agenda",
       "Mapa de calor de inasistencia",
       "Citas perdidas por área y servicio",
     ]) {
@@ -223,7 +223,7 @@ describe("ProductividadView", () => {
     it("los visuales del mes seleccionado llevan el periodo en el título; los de varios meses no", () => {
       render(<ProductividadView />);
       for (const titulo of [
-        "Embudo de la agenda",
+        "A dónde va la agenda",
         "Citas perdidas por área y servicio",
         "Productividad de los profesionales",
         "Pareto de citas perdidas",
