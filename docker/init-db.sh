@@ -47,7 +47,8 @@ for f in /sql/001_create_tables.sql \
          /sql/020_reglas_alerta.sql \
          /sql/021_catalogo_areas.sql \
          /sql/022_metas_indicadores.sql \
-         /sql/023_citas_carga_mensual.sql; do
+         /sql/023_citas_carga_mensual.sql \
+         /sql/024_reglas_personalizadas.sql; do
     echo "  -> $(basename "$f")"
     psql -v ON_ERROR_STOP=1 --username "$DB_USER" --dbname "$DB_NAME" -f "$f"
 done

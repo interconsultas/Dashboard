@@ -282,3 +282,29 @@ describe("priorizar", () => {
     expect(priorizar([candidato("A", 30)], null, { minimo: 20 })).toHaveLength(1);
   });
 });
+
+/* ── Reglas personalizadas: fuera de las prioridades ── */
+
+describe("reglas personalizadas", () => {
+  // Una personalizada de cualquier ámbito, con un exceso enorme sobre la meta
+  const personalizadas: Alerta[] = [
+    servicio("Psicosocial", "890", 0.9, 5000, { regla: "usr_servicio" }),
+    { ...profesional("1", 0.9, 5000), regla: "usr_profesional" },
+    { ...proyeccion("Psicosocial", 0.9), regla: "usr_area", valores: { actual: 0.9, umbral: 0.1, serie: [], volumen: 5000 } },
+  ];
+
+  it("no tienen impacto", () => {
+    for (const a of personalizadas) expect(impactoAlerta(a, entrada([]).proyeccionAreas, 0.1)).toBe(0);
+  });
+
+  it("nunca producen candidatos ni prioridades", () => {
+    const candidatos = candidatosPrioridad(entrada(personalizadas));
+    expect(candidatos).toEqual([]);
+    expect(priorizar(candidatos, null)).toEqual([]);
+  });
+
+  it("no alteran las prioridades de las reglas del sistema", () => {
+    const sistema = [servicio("Psicosocial", "890", 0.4, 1000)];
+    expect(candidatosPrioridad(entrada([...sistema, ...personalizadas]))).toEqual(candidatosPrioridad(entrada(sistema)));
+  });
+});

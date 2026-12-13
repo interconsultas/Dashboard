@@ -20,7 +20,7 @@ import { PanelPrioridades } from "@/components/inteligencia/PanelPrioridades";
 import { PanelReglas } from "@/components/inteligencia/PanelReglas";
 import type { Prioridad } from "@/lib/inteligencia/prioridades";
 import type { Alerta, SerieProyectada } from "@/lib/inteligencia/alertas";
-import { CLAVES_REGLAS, REGLAS_POR_DEFECTO, type ReglaAlerta } from "@/lib/inteligencia/reglas";
+import { CLAVES_REGLAS, REGLAS_POR_DEFECTO, describirCondicion, type ReglaAlerta, type ReglaPersonalizada } from "@/lib/inteligencia/reglas";
 
 /* ── Fixtures ── */
 
@@ -362,5 +362,220 @@ describe("PanelReglas", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Fila 1: el umbral");
     expect(screen.getByLabelText("Mínimo de citas: Inasistencia alta por profesional")).toHaveValue(60);
+  });
+});
+
+/* ── Reglas personalizadas ── */
+
+const PERSONALIZADA: ReglaPersonalizada = {
+  tipo: "personalizada",
+  clave: "usr_higiene",
+  nombre: "Higiene con oferta ociosa",
+  descripcion: "",
+  activa: true,
+  indicador: "disponibilidad",
+  nivel: "servicio",
+  area: "Salud oral",
+  operador: "mayor",
+  umbral: 0.2,
+  periodos: 2,
+  minimo: 30,
+  gravedad: "media",
+  creado_en: "2026-12-01T10:00:00Z",
+  creado_por: "admin@ips.local",
+  actualizado_en: "2026-12-01T10:00:00Z",
+  actualizado_por: null,
+};
+PERSONALIZADA.descripcion = describirCondicion(PERSONALIZADA);
+
+const PROFESIONAL: ReglaPersonalizada = {
+  ...PERSONALIZADA,
+  clave: "usr_prof",
+  nombre: "Inasistencia de profesionales en Salud oral",
+  indicador: "inasistencia",
+  nivel: "profesional",
+  periodos: 1,
+};
+PROFESIONAL.descripcion = describirCondicion(PROFESIONAL);
+
+const CON_PERSONALIZADAS: ReglaAlerta[] = [...REGLAS, PERSONALIZADA, PROFESIONAL];
+const AREAS_FORM = ["Medicina general", "Salud oral"];
+
+describe("ListaAlertas con reglas personalizadas", () => {
+  it("filtra por la regla personalizada y muestra su nombre", () => {
+    const propia = alerta({
+      regla: PERSONALIZADA.clave,
+      gravedad: "media",
+      ambito: { tipo: "servicio", id: "300", nombre: "HIGIENE", area: "Salud oral" },
+      mensaje: "Salud oral — HIGIENE: disponibilidad 24,0 % en Octubre 2026, sobre el umbral de 20 % (2 meses seguidos)",
+    });
+    render(<ListaAlertas alertas={[...ALERTAS, propia]} reglas={CON_PERSONALIZADAS} veProductividad />);
+    fireEvent.change(screen.getByLabelText("Regla"), { target: { value: PERSONALIZADA.clave } });
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(within(items[0]).getByText(propia.mensaje)).toBeInTheDocument();
+    expect(within(items[0]).getByText(/Higiene con oferta ociosa/)).toBeInTheDocument();
+  });
+});
+
+describe("PanelReglas con reglas personalizadas", () => {
+  const panel = (extra: Partial<React.ComponentProps<typeof PanelReglas>> = {}) => {
+    const props = {
+      reglas: CON_PERSONALIZADAS,
+      editable: true,
+      meta: 0.1,
+      areas: AREAS_FORM,
+      onGuardar: jest.fn().mockResolvedValue(undefined),
+      onCrear: jest.fn().mockResolvedValue(undefined),
+      onEliminar: jest.fn().mockResolvedValue(undefined),
+      ...extra,
+    };
+    render(<PanelReglas {...props} />);
+    return props;
+  };
+  const abrirFormulario = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Nueva regla" }));
+    return within(screen.getByRole("form", { name: "Nueva regla de alerta" }));
+  };
+
+  it("sin permiso de edición: sin Nueva regla ni eliminar, con la condición legible", () => {
+    panel({ editable: false });
+    expect(screen.queryByRole("button", { name: "Nueva regla" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Eliminar/ })).not.toBeInTheDocument();
+    expect(screen.getByText(PERSONALIZADA.descripcion)).toBeInTheDocument();
+    expect(screen.getByLabelText(`Umbral (%): ${PERSONALIZADA.nombre}`)).toBeDisabled();
+  });
+
+  it("crear: llena el formulario y envía la regla en fracción", async () => {
+    const { onCrear } = panel();
+    const form = abrirFormulario();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "  Oferta sin asignar en Salud oral " } });
+    fireEvent.change(form.getByLabelText("Indicador"), { target: { value: "disponibilidad" } });
+    fireEvent.change(form.getByLabelText("Nivel"), { target: { value: "servicio" } });
+    fireEvent.change(form.getByLabelText("Área"), { target: { value: "Salud oral" } });
+    fireEvent.change(form.getByLabelText("Condición"), { target: { value: "menor" } });
+    fireEvent.change(form.getByLabelText("Umbral (%)"), { target: { value: "24.5" } });
+    fireEvent.change(form.getByLabelText("Meses seguidos"), { target: { value: "2" } });
+    fireEvent.change(form.getByLabelText("Mínimo de citas"), { target: { value: "40" } });
+    fireEvent.change(form.getByLabelText("Gravedad"), { target: { value: "alta" } });
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Crear regla" }));
+    });
+    expect(onCrear).toHaveBeenCalledWith({
+      nombre: "Oferta sin asignar en Salud oral",
+      indicador: "disponibilidad",
+      nivel: "servicio",
+      area: "Salud oral",
+      operador: "menor",
+      umbral: 0.245,
+      periodos: 2,
+      minimo: 40,
+      gravedad: "alta",
+      activa: true,
+    });
+    expect(screen.queryByRole("form", { name: "Nueva regla de alerta" })).not.toBeInTheDocument();
+  });
+
+  it("área «Todas las áreas» se envía como null", async () => {
+    const { onCrear } = panel();
+    const form = abrirFormulario();
+    expect(form.getByLabelText("Área")).toHaveDisplayValue("Todas las áreas");
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Toda la red" } });
+    fireEvent.change(form.getByLabelText("Umbral (%)"), { target: { value: "30" } });
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Crear regla" }));
+    });
+    expect(onCrear).toHaveBeenCalledWith(expect.objectContaining({ area: null, umbral: 0.3 }));
+  });
+
+  it("por profesional: solo inasistencia y un mes", () => {
+    panel();
+    const form = abrirFormulario();
+    fireEvent.change(form.getByLabelText("Indicador"), { target: { value: "asignacion" } });
+    fireEvent.change(form.getByLabelText("Meses seguidos"), { target: { value: "3" } });
+    fireEvent.change(form.getByLabelText("Nivel"), { target: { value: "profesional" } });
+    expect(form.getByLabelText("Indicador")).toHaveValue("inasistencia");
+    expect(form.getByRole("option", { name: "Disponibilidad" })).toBeDisabled();
+    expect(form.getByRole("option", { name: "Asignación" })).toBeDisabled();
+    expect(form.getByLabelText("Meses seguidos")).toHaveValue(1);
+    expect(form.getByLabelText("Meses seguidos")).toBeDisabled();
+    fireEvent.change(form.getByLabelText("Nivel"), { target: { value: "area" } });
+    expect(form.getByRole("option", { name: "Disponibilidad" })).toBeEnabled();
+    expect(form.getByLabelText("Meses seguidos")).toBeEnabled();
+  });
+
+  it("errores de validación y nombre repetido no envían", async () => {
+    const { onCrear } = panel();
+    const form = abrirFormulario();
+    fireEvent.change(form.getByLabelText("Umbral (%)"), { target: { value: "20" } });
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Crear regla" }));
+    });
+    expect(form.getByRole("alert")).toHaveTextContent("Indique el nombre de la regla");
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "higiene con OFERTA ociosa" } });
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Crear regla" }));
+    });
+    expect(form.getByRole("alert")).toHaveTextContent("Ya existe una regla llamada «higiene con OFERTA ociosa»");
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "Otra" } });
+    fireEvent.change(form.getByLabelText("Umbral (%)"), { target: { value: "120" } });
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Crear regla" }));
+    });
+    expect(form.getByRole("alert")).toHaveTextContent("El umbral debe estar entre 0 % y 100 %");
+    expect(onCrear).not.toHaveBeenCalled();
+  });
+
+  it("un error del servidor al crear se muestra y conserva el formulario", async () => {
+    const onCrear = jest.fn().mockRejectedValue(new Error("Ya existe una regla llamada «X»"));
+    panel({ onCrear });
+    const form = abrirFormulario();
+    fireEvent.change(form.getByLabelText("Nombre"), { target: { value: "X" } });
+    fireEvent.change(form.getByLabelText("Umbral (%)"), { target: { value: "20" } });
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Crear regla" }));
+    });
+    expect(form.getByRole("alert")).toHaveTextContent("Ya existe una regla llamada «X»");
+    expect(form.getByLabelText("Nombre")).toHaveValue("X");
+  });
+
+  it("Cancelar cierra el formulario", () => {
+    panel();
+    const form = abrirFormulario();
+    fireEvent.click(form.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("form", { name: "Nueva regla de alerta" })).not.toBeInTheDocument();
+  });
+
+  it("eliminar pide confirmación en un diálogo (sin window.confirm)", async () => {
+    const confirmar = jest.spyOn(window, "confirm").mockImplementation(() => true);
+    const { onEliminar } = panel();
+    // Las del sistema no se eliminan
+    expect(screen.getAllByRole("button", { name: /^Eliminar: / })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: `Eliminar: ${PERSONALIZADA.nombre}` }));
+    const dialogo = screen.getByRole("dialog");
+    expect(dialogo).toHaveTextContent(PERSONALIZADA.nombre);
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Eliminar regla" }));
+    });
+    expect(onEliminar).toHaveBeenCalledWith(PERSONALIZADA.clave);
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    confirmar.mockRestore();
+  });
+
+  it("editar una personalizada usa sus parámetros; la de profesional conserva 1 mes", async () => {
+    const { onGuardar } = panel();
+    expect(screen.getByLabelText(`Periodos consecutivos: ${PERSONALIZADA.nombre}`)).toHaveValue(2);
+    expect(screen.queryByLabelText(`Periodos consecutivos: ${PROFESIONAL.nombre}`)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(`Umbral (%): ${PERSONALIZADA.nombre}`), { target: { value: "25" } });
+    fireEvent.change(screen.getByLabelText(`Mínimo de citas: ${PROFESIONAL.nombre}`), { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    });
+    expect(onGuardar).toHaveBeenCalledWith([
+      { clave: PERSONALIZADA.clave, activa: true, umbral: 0.25, periodos: 2, minimo: 30 },
+      { clave: PROFESIONAL.clave, activa: true, umbral: 0.2, periodos: 1, minimo: 45 },
+    ]);
   });
 });

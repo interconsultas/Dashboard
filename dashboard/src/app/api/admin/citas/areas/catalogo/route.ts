@@ -8,7 +8,8 @@ import { PALETA_AREAS } from "@/lib/tema/tokens";
 /**
  * Catálogo de áreas de servicio (021_catalogo_areas.sql): crear, renombrar,
  * reordenar y eliminar. «Sin clasificar» está protegida. Renombrar no toca
- * los servicios: la llave foránea servicios_citas.area tiene ON UPDATE CASCADE.
+ * los servicios ni las reglas de alerta: las llaves foráneas
+ * servicios_citas.area y reglas_alerta.area (024) tienen ON UPDATE CASCADE.
  * Cada escritura es una sola sentencia con sus condiciones: si otro cambio se
  * cruza, afecta 0 filas y se responde 409.
  */
@@ -168,12 +169,24 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const eliminadas = await query<{ nombre: string }>(
-    `DELETE FROM areas_servicio WHERE nombre = $1 AND NOT protegida
-       AND NOT EXISTS (SELECT 1 FROM servicios_citas s WHERE s.area = $1)
-     RETURNING nombre`,
-    [nombre]
-  );
+  let eliminadas: { nombre: string }[];
+  try {
+    eliminadas = await query<{ nombre: string }>(
+      `DELETE FROM areas_servicio WHERE nombre = $1 AND NOT protegida
+         AND NOT EXISTS (SELECT 1 FROM servicios_citas s WHERE s.area = $1)
+       RETURNING nombre`,
+      [nombre]
+    );
+  } catch (err) {
+    // reglas_alerta.area (024) restringe el borrado: la regla dejaría de tener sentido
+    if (err && typeof err === "object" && (err as { code?: unknown }).code === "23503") {
+      return respuesta(
+        `«${area.nombre}» la usa una regla de alerta personalizada; cámbiela o elimínela en Inteligencia › Alertas antes de eliminar el área`,
+        409
+      );
+    }
+    throw err;
+  }
   if (eliminadas.length === 0) return respuesta("El área cambió mientras tanto; recargue e intente de nuevo", 409);
   return NextResponse.json({ ok: true });
 }

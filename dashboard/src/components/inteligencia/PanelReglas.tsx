@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { fmtPct } from "@/lib/productividad/presentacion";
-import { MAX_PERIODOS_REGLA, PARAMETROS_REGLA, type CambioRegla, type ClaveRegla, type ReglaAlerta } from "@/lib/inteligencia/reglas";
+import {
+  MAX_PERIODOS_REGLA,
+  esPersonalizada,
+  parametrosDe,
+  type CambioRegla,
+  type NuevaRegla,
+  type ReglaAlerta,
+} from "@/lib/inteligencia/reglas";
+import { FormularioRegla } from "./FormularioRegla";
 
 interface Borrador {
   activa: boolean;
@@ -25,8 +33,8 @@ interface Evaluado {
 }
 
 /** Borrador → cambio validado (mismos rangos que la API). */
-function evaluar(clave: ClaveRegla, b: Borrador): Evaluado {
-  const usa = PARAMETROS_REGLA[clave];
+function evaluar(r: ReglaAlerta, b: Borrador): Evaluado {
+  const usa = parametrosDe(r);
   const errores: Evaluado["errores"] = {};
   let umbral: number | null = null;
   if (b.umbral.trim() === "" && usa.umbralOpcional) umbral = null;
@@ -35,7 +43,8 @@ function evaluar(clave: ClaveRegla, b: Borrador): Evaluado {
     if (b.umbral.trim() === "" || !Number.isFinite(n) || n < 0 || n > 100) errores.umbral = "El umbral debe estar entre 0 % y 100 %";
     else umbral = Math.round(n * 100) / 10000;
   }
-  let periodos: number | null = null;
+  // Personalizada por profesional: los periodos no se editan (siempre 1)
+  let periodos: number | null = esPersonalizada(r) ? r.periodos : null;
   if (usa.periodos) {
     const n = Number(b.periodos);
     if (!Number.isInteger(n) || n < 1 || n > MAX_PERIODOS_REGLA || b.periodos.trim() === "") errores.periodos = `Entre 1 y ${MAX_PERIODOS_REGLA} periodos`;
@@ -48,7 +57,7 @@ function evaluar(clave: ClaveRegla, b: Borrador): Evaluado {
     else minimo = n;
   }
   const valido = Object.keys(errores).length === 0;
-  return { cambio: valido ? { clave, activa: b.activa, umbral, periodos, minimo } : null, errores };
+  return { cambio: valido ? { clave: r.clave, activa: b.activa, umbral, periodos, minimo } : null, errores };
 }
 
 const igual = (c: CambioRegla, r: ReglaAlerta) =>
@@ -102,26 +111,40 @@ function Campo({
   );
 }
 
-/** Reglas de alerta: interruptores y parámetros; editable solo con 'editar' en Inteligencia. */
+/**
+ * Reglas de alerta: interruptores y parámetros; editable solo con 'editar' en
+ * Inteligencia. Con `onCrear`/`onEliminar` también se crean y eliminan
+ * reglas personalizadas (las del sistema no se eliminan).
+ */
 export function PanelReglas({
   reglas,
   editable,
   meta,
+  areas = [],
   onGuardar,
+  onCrear,
+  onEliminar,
 }: {
   reglas: readonly ReglaAlerta[];
   editable: boolean;
   meta: number;
+  /** Áreas de areas_servicio, para el alcance de una regla nueva. */
+  areas?: readonly string[];
   onGuardar: (cambios: CambioRegla[]) => Promise<void>;
+  onCrear?: (regla: NuevaRegla) => Promise<void>;
+  onEliminar?: (clave: string) => Promise<void>;
 }) {
   const inicial = useMemo(() => Object.fromEntries(reglas.map((r) => [r.clave, borradorDe(r)])) as Record<string, Borrador>, [reglas]);
   const [borrador, setBorrador] = useState(inicial);
   const [confirmar, setConfirmar] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [creando, setCreando] = useState(false);
+  const [aEliminar, setAEliminar] = useState<ReglaAlerta | null>(null);
+  const [eliminando, setEliminando] = useState(false);
   useEffect(() => setBorrador(inicial), [inicial]);
 
-  const evaluados = reglas.map((r) => ({ r, ...evaluar(r.clave, borrador[r.clave] ?? borradorDe(r)) }));
+  const evaluados = reglas.map((r) => ({ r, ...evaluar(r, borrador[r.clave] ?? borradorDe(r)) }));
   const invalido = evaluados.some((e) => e.cambio === null);
   const cambios = evaluados.filter((e) => e.cambio && !igual(e.cambio, e.r)).map((e) => e.cambio!);
   const hayCambios = evaluados.some((e) => !e.cambio || !igual(e.cambio, e.r));
@@ -142,6 +165,26 @@ export function PanelReglas({
     }
   };
 
+  const crear = async (regla: NuevaRegla) => {
+    // El formulario muestra el error y sigue abierto si falla
+    await onCrear!(regla);
+    setCreando(false);
+  };
+
+  const eliminar = async () => {
+    if (!aEliminar) return;
+    setEliminando(true);
+    setError(null);
+    try {
+      await onEliminar!(aEliminar.clave);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo eliminar la regla");
+    } finally {
+      setAEliminar(null);
+      setEliminando(false);
+    }
+  };
+
   return (
     <section aria-labelledby="titulo-reglas" className="bg-superficie rounded-tarjeta border border-borde shadow-tarjeta p-4">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
@@ -151,6 +194,16 @@ export function PanelReglas({
         </div>
         {editable && (
           <div className="flex gap-2">
+            {onCrear && (
+              <button
+                type="button"
+                disabled={creando}
+                onClick={() => setCreando(true)}
+                className="px-3 py-1.5 text-sm font-medium rounded-control text-primario border border-primario/40 hover:bg-fondo disabled:opacity-50"
+              >
+                Nueva regla
+              </button>
+            )}
             <button
               type="button"
               disabled={!hayCambios || guardando}
@@ -180,10 +233,20 @@ export function PanelReglas({
         </p>
       )}
 
+      {editable && onCrear && creando && (
+        <FormularioRegla
+          areas={areas}
+          nombresExistentes={reglas.map((r) => r.nombre)}
+          onCrear={crear}
+          onCancelar={() => setCreando(false)}
+        />
+      )}
+
       <ul className="divide-y divide-borde">
         {evaluados.map(({ r, errores }) => {
           const b = borrador[r.clave] ?? borradorDe(r);
-          const usa = PARAMETROS_REGLA[r.clave];
+          const usa = parametrosDe(r);
+          const propia = esPersonalizada(r);
           return (
             <li key={r.clave} className="py-3 flex flex-col lg:flex-row lg:items-start gap-3">
               <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -204,14 +267,22 @@ export function PanelReglas({
                   <p className="text-sm font-semibold text-primario">
                     {r.nombre}{" "}
                     <span className="text-[11px] font-medium text-tinta-3">
-                      · {b.activa ? "Activa" : "Inactiva"} · gravedad {r.gravedad}
+                      · {propia ? "Personalizada · " : ""}
+                      {b.activa ? "Activa" : "Inactiva"} · gravedad {r.gravedad}
                     </span>
                   </p>
                   <p className="text-xs text-tinta-3">{r.descripcion}</p>
-                  {r.actualizado_por && (
+                  {r.actualizado_por ? (
                     <p className="text-[11px] text-tinta-3 mt-0.5">
                       Cambiada por {r.actualizado_por} el {fmtFecha(r.actualizado_en)}
                     </p>
+                  ) : (
+                    propia &&
+                    r.creado_por && (
+                      <p className="text-[11px] text-tinta-3 mt-0.5">
+                        Creada por {r.creado_por} el {fmtFecha(r.creado_en)}
+                      </p>
+                    )
                   )}
                 </div>
               </div>
@@ -246,6 +317,16 @@ export function PanelReglas({
                     onCambiar={(v) => fijar(r.clave, { minimo: v })}
                   />
                 )}
+                {propia && editable && onEliminar && (
+                  <button
+                    type="button"
+                    aria-label={`Eliminar: ${r.nombre}`}
+                    onClick={() => setAEliminar(r)}
+                    className="self-end px-2 py-1 text-xs font-medium rounded-control text-critico hover:bg-critico-suave"
+                  >
+                    Eliminar
+                  </button>
+                )}
               </div>
             </li>
           );
@@ -260,6 +341,17 @@ export function PanelReglas({
         loading={guardando}
         onConfirm={() => void guardar()}
         onCancel={() => setConfirmar(false)}
+      />
+
+      <ConfirmModal
+        open={aEliminar !== null}
+        title="Eliminar regla"
+        message={`Se eliminará la regla «${aEliminar?.nombre ?? ""}». Sus alertas dejan de mostrarse para todos los usuarios.`}
+        confirmLabel="Eliminar regla"
+        variant="destructive"
+        loading={eliminando}
+        onConfirm={() => void eliminar()}
+        onCancel={() => setAEliminar(null)}
       />
     </section>
   );

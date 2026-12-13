@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import type { Alerta, TipoAmbito } from "@/lib/inteligencia/alertas";
-import type { ClaveRegla, Gravedad, ReglaAlerta } from "@/lib/inteligencia/reglas";
+import type { Gravedad, ReglaAlerta } from "@/lib/inteligencia/reglas";
 import { CLASES_CAMPO, CLASES_ETIQUETA_CAMPO } from "@/components/ui/clases";
 
 const ESTILO_GRAVEDAD: Record<Gravedad, { etiqueta: string; clase: string }> = {
@@ -85,7 +85,8 @@ export function ListaAlertas({
   veProductividad: boolean;
 }) {
   const [gravedad, setGravedad] = useState<"" | Gravedad>("");
-  const [regla, setRegla] = useState<"" | ClaveRegla>("");
+  /** Clave de la regla (del sistema o personalizada); "" = todas. */
+  const [regla, setRegla] = useState("");
   const nombreRegla = useMemo(() => new Map(reglas.map((r) => [r.clave, r.nombre])), [reglas]);
   const visibles = alertas.filter((a) => (!gravedad || a.gravedad === gravedad) && (!regla || a.regla === regla));
 
@@ -110,7 +111,7 @@ export function ListaAlertas({
             <Selector
               etiqueta="Regla"
               valor={regla}
-              onCambiar={(v) => setRegla(v as "" | ClaveRegla)}
+              onCambiar={setRegla}
               opciones={[{ valor: "", texto: "Todas" }, ...reglas.map((r) => ({ valor: r.clave, texto: r.nombre }))]}
             />
           </div>
