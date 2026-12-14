@@ -64,6 +64,8 @@ describe("seccionDeRuta", () => {
     ["/dashboard/cumplimiento", "cumplimiento"],
     ["/dashboard/cumplimientos", "dashboard"],
     ["/dashboard/productividad", "productividad"],
+    // El catálogo de informes vive dentro de Productividad: mismas reglas de acceso
+    ["/dashboard/productividad/informes", "productividad"],
     ["/dashboard/inteligencia", "inteligencia"],
     ["/admin/carga", "carga"],
     ["/admin/medicos", "profesionales"],
@@ -90,6 +92,7 @@ describe("PERMISOS_POR_DEFECTO (semilla de 018 = acceso fijo anterior)", () => {
     ["/dashboard/tipo/rx", TODOS],
     ["/dashboard/cumplimiento", ["admin", "direccion_medica"]],
     ["/dashboard/productividad", ["admin", "direccion_medica"]],
+    ["/dashboard/productividad/informes", ["admin", "direccion_medica"]],
     ["/dashboard/inteligencia", ["admin", "direccion_medica"]],
     ["/admin/metas", ["admin", "direccion_medica"]],
     ["/admin/metas/programas", ["admin", "direccion_medica"]],

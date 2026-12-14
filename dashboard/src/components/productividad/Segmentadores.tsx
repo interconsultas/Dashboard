@@ -63,7 +63,7 @@ interface Opcion {
  * cero: el tablero no cambia hasta marcar una, y si la lista se cierra sin
  * elegir ninguna vuelve a todas.
  */
-function FiltroCasillas({
+export function FiltroCasillas({
   id,
   opciones,
   seleccion,

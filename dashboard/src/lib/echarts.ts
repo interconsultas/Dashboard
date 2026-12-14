@@ -10,6 +10,7 @@ import {
   GraphChart,
   HeatmapChart,
   LineChart,
+  PieChart,
   SankeyChart,
   ScatterChart,
   TreemapChart,
@@ -40,6 +41,8 @@ echarts.use([
   GraphChart,
   // Productividad: reparto de la agenda
   SankeyChart,
+  // Informe de comparación de servicios: participación de cada grupo
+  PieChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

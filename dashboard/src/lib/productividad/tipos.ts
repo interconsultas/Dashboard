@@ -1,6 +1,6 @@
 /** Contrato de GET /api/productividad. */
 import type { OpcionServicio } from "./filtros";
-import type { Indicadores } from "./metricas";
+import type { Indicadores, Metricas } from "./metricas";
 
 /** Un mes cargado: acumulado desde el día 1 hasta fecha_final (la fecha de corte). */
 export interface PeriodoCarga {
@@ -158,4 +158,24 @@ export interface RespuestaFichaProfesional {
   servicios: NodoServicio[];
   /** Hasta 12 periodos cargados que terminan en el seleccionado. */
   tendencia: PuntoSerie[];
+}
+
+/** Sumas de un servicio para un profesional en un mes (informe de comparación de servicios). */
+export interface FilaComparacion extends Metricas {
+  /** YYYYMM */
+  periodo: string;
+  codigo_servicio: string;
+  documento: string;
+  nombre: string;
+}
+
+/** Datos del informe de comparación de servicios (lib/productividad/consultas consultarComparacion). */
+export interface DatosComparacion {
+  /** Meta de inasistencia del año del mes final (fracción). */
+  meta_inasistencia: number;
+  /** Meses cargados dentro del rango, en orden cronológico. */
+  periodos: PeriodoCarga[];
+  /** Catálogo de los servicios pedidos. */
+  servicios: OpcionServicio[];
+  filas: FilaComparacion[];
 }

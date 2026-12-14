@@ -1,13 +1,18 @@
 /**
- * Los tres informes en PDF: la vista de Productividad con sus filtros, el
- * informe mensual y la ficha del profesional. Todo el contenido sale del
- * modelo (lib/informes/documentosPdf) y las gráficas llegan como imagen.
+ * Los informes en PDF: la vista de Productividad con sus filtros, el informe
+ * mensual, la ficha del profesional y la comparación de servicios. Todo el
+ * contenido sale del modelo (lib/informes/documentosPdf) y las gráficas
+ * llegan como imagen. Cada tipo registra aquí su documento (DOCUMENTOS).
  */
+import type { ComponentType } from "react";
 import { Document, Text, View } from "@react-pdf/renderer";
-import type { ContenidoPdf } from "@/lib/informes/documentosPdf";
+import { kpisPorGrupo, type ContenidoPdf } from "@/lib/informes/documentosPdf";
 import type { GraficaPdf } from "@/lib/informes/graficas";
+import type { IdGraficaComparacion } from "@/lib/informes/graficasComparacion";
+import type { TipoInforme } from "@/lib/informes/modelo";
 import { pctMeta } from "@/lib/metas/indicadores";
-import { Aviso, Grafica, Introduccion, Kpis, PaginaInforme, Tabla } from "./Componentes";
+import { colorGrupo } from "@/lib/productividad/presentacion";
+import { Aviso, Grafica, Introduccion, Kpis, KpisGrupos, PaginaInforme, Tabla, TituloPagina } from "./Componentes";
 import { s } from "./estilos";
 
 /** Imágenes (data URL o URL) de las gráficas, por sección. */
@@ -150,9 +155,63 @@ export function DocumentoFicha({ contenido, imagenes, logo }: PropsDocumento) {
   );
 }
 
+/* ── Comparación de servicios ─────────────────── */
+
+export function DocumentoComparacion({ contenido, imagenes, logo }: PropsDocumento) {
+  const { encabezado } = contenido;
+  const grupos = kpisPorGrupo(contenido.kpis).map((g, i) => ({ ...g, color: colorGrupo(i) }));
+  // Título y nota de cada gráfica (salen del modelo: conteos y nombres de los grupos)
+  const grafica = (id: IdGraficaComparacion, alto: number, estilo?: { flex: number }) => {
+    const t = contenido.graficas[id];
+    return <Grafica titulo={t?.titulo ?? ""} ayuda={t?.ayuda} imagen={imagenes[id]} alto={t?.alto ?? alto} estilo={estilo} />;
+  };
+
+  return (
+    <Documento contenido={contenido}>
+      {/* Resumen: indicadores de cada grupo, participación e indicadores comparados */}
+      <PaginaInforme encabezado={encabezado} logo={logo}>
+        <Introduccion encabezado={encabezado} />
+        {contenido.notas.map((n) => (
+          <Aviso key={n}>{n}</Aviso>
+        ))}
+        <KpisGrupos grupos={grupos} />
+        <View style={s.graficas} wrap={false}>
+          {grafica("participacion", 160, { flex: 1 })}
+          {grafica("indicadores", 160, { flex: 1 })}
+        </View>
+      </PaginaInforme>
+
+      <PaginaInforme encabezado={encabezado} logo={logo}>
+        <TituloPagina>Evolución mensual</TituloPagina>
+        <View style={s.seccion}>{grafica("mes_a_mes", 135)}</View>
+        <View style={s.graficas} wrap={false}>
+          {grafica("participacion_mes", 190, { flex: 1 })}
+          {grafica("inasistencia_mes", 190, { flex: 1 })}
+        </View>
+      </PaginaInforme>
+
+      <PaginaInforme encabezado={encabezado} logo={logo}>
+        <TituloPagina>Servicios</TituloPagina>
+        {grafica("servicios", 360)}
+      </PaginaInforme>
+
+      <PaginaInforme encabezado={encabezado} logo={logo}>
+        <TituloPagina>Profesionales</TituloPagina>
+        {grafica("profesionales", 360)}
+      </PaginaInforme>
+    </Documento>
+  );
+}
+
+const DOCUMENTOS: Record<TipoInforme, ComponentType<PropsDocumento>> = {
+  vista: DocumentoVista,
+  mensual: DocumentoMensual,
+  ficha: DocumentoFicha,
+  comparacion: DocumentoComparacion,
+};
+
 /** El documento que corresponde al tipo de informe. */
 export function DocumentoInforme(props: PropsDocumento) {
-  if (props.contenido.tipo === "mensual") return <DocumentoMensual {...props} />;
-  if (props.contenido.tipo === "ficha") return <DocumentoFicha {...props} />;
-  return <DocumentoVista {...props} />;
+  const Componente = DOCUMENTOS[props.contenido.tipo];
+  return <Componente {...props} />;
 }

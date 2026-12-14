@@ -1,13 +1,15 @@
 /**
  * Constructores del modelo de informe (./modelo) a partir de las respuestas
- * de productividad, la ficha del profesional y las alertas de Inteligencia.
- * Módulo puro: sin BD ni APIs de Node.
+ * de productividad, la ficha del profesional, las alertas de Inteligencia y
+ * la comparación de servicios. Módulo puro: sin BD ni APIs de Node.
  */
 import type { FiltrosProductividad } from "@/lib/productividad/filtros";
-import type { Indicadores } from "@/lib/productividad/metricas";
-import { etiquetaConCorte } from "@/lib/productividad/periodos";
+import { indicadores, sumarMetricas, type Indicadores } from "@/lib/productividad/metricas";
+import { etiquetaConCorte, etiquetaLargaCarga } from "@/lib/productividad/periodos";
 import { fmtPct, puestoEnGrupo } from "@/lib/productividad/presentacion";
 import type {
+  DatosComparacion,
+  FilaComparacion,
   NodoServicio,
   PeriodoCarga,
   PuntoSerie,
@@ -19,6 +21,7 @@ import type { RespuestaAlertas } from "@/lib/inteligencia/tipos";
 import type { Novedad } from "@/lib/inteligencia/prioridades";
 import type { Direccion } from "@/lib/inteligencia/proyeccion";
 import type { SerieProyectada } from "@/lib/inteligencia/alertas";
+import type { ParametrosComparacion } from "./comparacion";
 import type { ColumnaInforme, FilaInforme, KpiInforme, ModeloInforme, SerieInforme, TablaInforme } from "./modelo";
 
 /* ── Formatos ─────────────────────────────────── */
@@ -434,5 +437,255 @@ export function informeFicha(ficha: RespuestaFichaProfesional, generado: Date): 
     ],
     series: [serieTendencia(ficha.tendencia)],
     notas: notaComparacion(ficha),
+  };
+}
+
+/* ── Comparación de servicios ─────────────────── */
+
+export interface ResumenComparacion {
+  /** Meses cargados del rango, en orden. */
+  periodos: PeriodoCarga[];
+  grupos: {
+    nombre: string;
+    servicios: string[];
+    total: Indicadores;
+    /** Uno por periodo, en el orden de `periodos`. */
+    porMes: Indicadores[];
+  }[];
+  /** Servicios de cada grupo (en el orden de los grupos), de más a menos asignadas. */
+  servicios: { grupo: number; codigo: string; nombre: string; total: Indicadores }[];
+  /** Profesionales con asignadas en los grupos, de más a menos asignadas (a igual total, por nombre). */
+  profesionales: { documento: string; nombre: string; porGrupo: Indicadores[]; asignadas: number; atendidas: number }[];
+}
+
+const sumar = (filas: readonly FilaComparacion[]) => indicadores(sumarMetricas(filas));
+const participacion = (parte: number, total: number) => (total > 0 ? parte / total : null);
+
+/** Totales de cada grupo en el rango y mes a mes, por servicio y por profesional (los comparten el modelo y las gráficas del PDF). */
+export function resumirComparacion(datos: DatosComparacion, p: ParametrosComparacion): ResumenComparacion {
+  const claves = new Set(datos.periodos.map((x) => x.clave));
+  const filas = datos.filas.filter((f) => claves.has(f.periodo));
+  const delGrupo = p.grupos.map((g) => filas.filter((f) => g.servicios.includes(f.codigo_servicio)));
+  const nombreServicio = (c: string) => datos.servicios.find((s) => s.codigo === c)?.nombre ?? `Servicio ${c}`;
+
+  const servicios = p.grupos.flatMap((g, i) =>
+    g.servicios
+      .map((codigo) => ({ grupo: i, codigo, nombre: nombreServicio(codigo), total: sumar(filas.filter((f) => f.codigo_servicio === codigo)) }))
+      .sort((a, b) => b.total.asignadas - a.total.asignadas)
+  );
+
+  const porProfesional = new Map<string, { nombre: string; filas: FilaComparacion[] }>();
+  for (const f of filas) {
+    const acumulado = porProfesional.get(f.documento) ?? { nombre: f.nombre, filas: [] };
+    acumulado.filas.push(f);
+    porProfesional.set(f.documento, acumulado);
+  }
+  const profesionales = Array.from(porProfesional, ([documento, x]) => {
+    const porGrupo = p.grupos.map((g) => sumar(x.filas.filter((f) => g.servicios.includes(f.codigo_servicio))));
+    return {
+      documento,
+      nombre: x.nombre,
+      porGrupo,
+      asignadas: porGrupo.reduce((s, g) => s + g.asignadas, 0),
+      atendidas: porGrupo.reduce((s, g) => s + g.atendidas, 0),
+    };
+  })
+    .filter((x) => x.asignadas > 0)
+    .sort((a, b) => b.asignadas - a.asignadas || a.nombre.localeCompare(b.nombre));
+
+  return {
+    periodos: datos.periodos,
+    grupos: p.grupos.map((g, i) => ({
+      nombre: g.nombre,
+      servicios: g.servicios,
+      total: sumar(delGrupo[i]),
+      porMes: datos.periodos.map((m) => sumar(delGrupo[i].filter((f) => f.periodo === m.clave))),
+    })),
+    servicios,
+    profesionales,
+  };
+}
+
+const KPIS_GRUPO: { clave: string; etiqueta: string; tipo: KpiInforme["tipo"]; semaforo?: boolean }[] = [
+  { clave: "ofertadas", etiqueta: "Citas ofertadas", tipo: "entero" },
+  { clave: "asignadas", etiqueta: "Citas asignadas", tipo: "entero" },
+  { clave: "atendidas", etiqueta: "Citas confirmadas", tipo: "entero" },
+  { clave: "inasistidas", etiqueta: "Citas inasistidas", tipo: "entero" },
+  { clave: "pct_inasistencia", etiqueta: "% inasistencia", tipo: "porcentaje", semaforo: true },
+  { clave: "pct_disponibilidad", etiqueta: "% disponibilidad", tipo: "porcentaje" },
+  { clave: "participacion", etiqueta: "Participación en asignadas", tipo: "porcentaje" },
+];
+
+/** Indicadores de cada grupo en el rango (g1_…, g2_…); el % de inasistencia, como fórmula. */
+function kpisComparacion(r: ResumenComparacion): KpiInforme[] {
+  const asignadas = r.grupos.reduce((s, g) => s + g.total.asignadas, 0);
+  return r.grupos.flatMap((g, i) => {
+    const n = `g${i + 1}_`;
+    const valores: Record<string, number | null> = { ...g.total, participacion: participacion(g.total.asignadas, asignadas) };
+    return KPIS_GRUPO.map(({ clave, etiqueta, tipo, semaforo }) => ({
+      ...kpiSimple(`${n}${clave}`, `${g.nombre} · ${etiqueta}`, tipo, valores[clave]),
+      ...(clave === "pct_inasistencia" ? { formula: { numerador: `${n}inasistidas`, denominador: `${n}asignadas` }, semaforo } : {}),
+    }));
+  });
+}
+
+const COLUMNA_PARTICIPACION: ColumnaInforme = { clave: "participacion", etiqueta: "Participación", tipo: "porcentaje" };
+
+function tablasComparacion(r: ResumenComparacion): TablaInforme[] {
+  const asignadas = r.grupos.reduce((s, g) => s + g.total.asignadas, 0);
+
+  const resumen: TablaInforme = {
+    id: "resumen",
+    titulo: "Resumen por grupo",
+    columnas: [
+      { clave: "grupo", etiqueta: "Grupo", tipo: "texto" },
+      { clave: "servicios", etiqueta: "Servicios", tipo: "texto" },
+      ...COLUMNAS_INDICADORES,
+      COLUMNA_PARTICIPACION,
+    ],
+    filas: r.grupos.map((g) => ({
+      grupo: g.nombre,
+      servicios: g.servicios.join(", "),
+      ...valoresIndicadores(g.total),
+      participacion: participacion(g.total.asignadas, asignadas),
+    })),
+    totales: true,
+    nota: "Participación = asignadas del grupo ÷ asignadas de todos los grupos comparados.",
+  };
+
+  const mesAMes: TablaInforme = {
+    id: "mes_a_mes",
+    titulo: "Mes a mes",
+    columnas: [
+      { clave: "periodo", etiqueta: "Periodo", tipo: "texto" },
+      { clave: "grupo", etiqueta: "Grupo", tipo: "texto" },
+      ...COLUMNAS_INDICADORES,
+      COLUMNA_PARTICIPACION,
+    ],
+    filas: r.periodos.flatMap((m, j) => {
+      const delMes = r.grupos.reduce((s, g) => s + g.porMes[j].asignadas, 0);
+      return r.grupos.map((g) => ({
+        periodo: etiquetaConCorte(m),
+        grupo: g.nombre,
+        ...valoresIndicadores(g.porMes[j]),
+        participacion: participacion(g.porMes[j].asignadas, delMes),
+      }));
+    }),
+    totales: false,
+    nota: "Participación = asignadas del grupo ÷ asignadas de los grupos comparados en el mes.",
+  };
+
+  const servicios: TablaInforme = {
+    id: "servicios",
+    titulo: "Detalle por servicio",
+    columnas: [{ clave: "grupo", etiqueta: "Grupo", tipo: "texto" }, ...COLUMNAS_SERVICIO, ...COLUMNAS_INDICADORES],
+    filas: r.servicios.map(({ grupo, codigo, nombre, total }) => ({
+      grupo: r.grupos[grupo].nombre,
+      codigo,
+      servicio: nombre,
+      ...valoresIndicadores(total),
+    })),
+    totales: true,
+  };
+
+  // Profesionales: asignadas y confirmadas de cada grupo lado a lado
+  const profesionales = r.profesionales.map((x) => {
+    const fila: FilaInforme = { documento: x.documento, nombre: x.nombre };
+    x.porGrupo.forEach((ind, i) => {
+      fila[`g${i + 1}_asignadas`] = ind.asignadas;
+      fila[`g${i + 1}_atendidas`] = ind.atendidas;
+    });
+    fila.total_asignadas = x.asignadas;
+    fila.total_atendidas = x.atendidas;
+    x.porGrupo.forEach((ind, i) => (fila[`g${i + 1}_pct`] = participacion(ind.asignadas, x.asignadas)));
+    return fila;
+  });
+
+  const columnasGrupo = r.grupos.flatMap((g, i): ColumnaInforme[] => [
+    { clave: `g${i + 1}_asignadas`, etiqueta: `Asignadas · ${g.nombre}`, tipo: "entero" },
+    { clave: `g${i + 1}_atendidas`, etiqueta: `Confirmadas · ${g.nombre}`, tipo: "entero" },
+  ]);
+  const columnasPct = r.grupos.map((g, i): ColumnaInforme => ({
+    clave: `g${i + 1}_pct`,
+    etiqueta: `% ${g.nombre}`,
+    tipo: "porcentaje",
+    formula: { numerador: `g${i + 1}_asignadas`, denominador: "total_asignadas" },
+  }));
+
+  return [
+    resumen,
+    mesAMes,
+    servicios,
+    {
+      id: "profesionales",
+      titulo: "Por profesional",
+      columnas: [
+        { clave: "documento", etiqueta: "Documento", tipo: "texto" },
+        { clave: "nombre", etiqueta: "Profesional", tipo: "texto" },
+        ...columnasGrupo,
+        { clave: "total_asignadas", etiqueta: "Asignadas · total", tipo: "entero" },
+        { clave: "total_atendidas", etiqueta: "Confirmadas · total", tipo: "entero" },
+        ...columnasPct,
+      ],
+      filas: profesionales,
+      totales: true,
+      nota: "Profesionales con al menos una cita asignada en los grupos comparados, de más a menos asignadas.",
+    },
+  ];
+}
+
+/** Notas del rango: meses en curso y meses del calendario sin carga. */
+function notasComparacion(datos: DatosComparacion, p: ParametrosComparacion): string[] {
+  const notas = datos.periodos
+    .filter((m) => m.parcial)
+    .map((m) => `${m.etiqueta_larga} es un mes en curso (${m.corte}): sus conteos no se comparan con los de un mes completo.`);
+  const cargados = new Set(datos.periodos.map((m) => m.clave));
+  const faltantes: string[] = [];
+  for (let c = Number(p.desde); c <= Number(p.hasta); c = c % 100 === 12 ? c + 89 : c + 1) {
+    if (!cargados.has(String(c))) faltantes.push(etiquetaLargaCarga({ periodo: c }));
+  }
+  if (faltantes.length > 0) notas.push(`Meses sin carga dentro del rango: ${faltantes.join(", ")}.`);
+  return notas;
+}
+
+/**
+ * Comparación de servicios: de 2 a 4 grupos de servicios en un rango de
+ * meses, con indicadores por grupo, mes a mes, por servicio y por profesional.
+ */
+export function informeComparacion(datos: DatosComparacion, p: ParametrosComparacion, generado: Date): ModeloInforme {
+  const r = resumirComparacion(datos, p);
+  const desde = etiquetaLargaCarga({ periodo: Number(p.desde) });
+  const hasta = etiquetaLargaCarga({ periodo: Number(p.hasta) });
+  const rango = p.desde === p.hasta ? desde : `${desde} – ${hasta}`;
+  const corte = datos.periodos.find((m) => m.clave === p.hasta)?.corte ?? null;
+  const periodo = etiquetaConCorte({ etiqueta_larga: rango, corte });
+  const nombreServicio = (c: string) => `${datos.servicios.find((s) => s.codigo === c)?.nombre ?? "Servicio"} (${c})`;
+
+  return {
+    tipo: "comparacion",
+    meta_inasistencia: datos.meta_inasistencia,
+    titulo: "Comparación de servicios",
+    subtitulo: `${p.grupos.map((g) => g.nombre).join(" vs ")} · ${rango}`,
+    periodo,
+    periodo_anterior: null,
+    filtros: [
+      { etiqueta: "Periodo", valor: periodo },
+      { etiqueta: "Meses", valor: String(datos.periodos.length) },
+      ...p.grupos.map((g) => ({ etiqueta: `Grupo «${g.nombre}»`, valor: listaFiltro(g.servicios.map(nombreServicio), "") })),
+    ],
+    generado: fmtGenerado(generado),
+    archivo: nombreArchivo("Comparación servicios", desde, ...(p.desde === p.hasta ? [] : [hasta])),
+    hoja_resumen: "Resumen",
+    kpis: kpisComparacion(r),
+    tablas: tablasComparacion(r),
+    series: [
+      {
+        id: "mes_a_mes",
+        titulo: "Asignadas por mes y grupo",
+        etiquetas: r.periodos.map((m) => m.etiqueta),
+        series: r.grupos.map((g) => ({ nombre: g.nombre, tipo: "entero", valores: g.porMes.map((x) => x.asignadas) })),
+      },
+    ],
+    notas: notasComparacion(datos, p),
   };
 }

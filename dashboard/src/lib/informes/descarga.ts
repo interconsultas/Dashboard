@@ -3,6 +3,7 @@
  * filtros activos y guarda la respuesta con el nombre que da el servidor.
  */
 import { aQueryString, type FiltrosProductividad } from "@/lib/productividad/filtros";
+import { paramsComparacion, type ParametrosComparacion } from "./comparacion";
 import type { TipoInforme } from "./modelo";
 
 export type FormatoInforme = "excel" | "pdf";
@@ -16,7 +17,7 @@ const RUTAS: Record<FormatoInforme, string> = { excel: "/api/informes/excel", pd
  */
 export function urlInforme(
   formato: FormatoInforme,
-  tipo: TipoInforme,
+  tipo: Exclude<TipoInforme, "comparacion">,
   filtros: FiltrosProductividad,
   documento?: string
 ): string {
@@ -27,6 +28,13 @@ export function urlInforme(
     new URLSearchParams(aQueryString(filtros)).forEach((v, k) => params.set(k, v));
     if (tipo === "ficha" && documento) params.set("documento", documento);
   }
+  return `${RUTAS[formato]}?${params.toString()}`;
+}
+
+/** URL de la comparación de servicios: rango y un parámetro `grupo` por grupo (ver ./comparacion). */
+export function urlComparacion(formato: FormatoInforme, p: ParametrosComparacion): string {
+  const params = new URLSearchParams({ tipo: "comparacion" });
+  paramsComparacion(p).forEach((v, k) => params.append(k, v));
   return `${RUTAS[formato]}?${params.toString()}`;
 }
 

@@ -22,7 +22,6 @@ import { sinAnio } from "@/lib/productividad/presentacion";
 import type { RespuestaProductividad } from "@/lib/productividad/tipos";
 import { Spinner } from "@/components/ui/Spinner";
 import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
-import { MenuExportar } from "@/components/informes/MenuExportar";
 import { clasesBoton } from "@/components/ui/Boton";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
 import { usePuedeVer } from "@/components/layout/RolContext";
@@ -39,6 +38,14 @@ import { Segmentadores } from "./Segmentadores";
 import { TarjetasKpi } from "./TarjetasKpi";
 
 const RUTA_CITAS = "/admin/citas";
+const RUTA_INFORMES = "/dashboard/productividad/informes";
+
+/** Página de informes con los filtros de la vista: la tarjeta de Productividad arranca con ellos. */
+function urlInformes(f: FiltrosProductividad): string {
+  const q = aQueryString(f);
+  return q ? `${RUTA_INFORMES}?${q}` : RUTA_INFORMES;
+}
+
 const MIGAS = [{ etiqueta: "Análisis" }, { etiqueta: "Productividad" }] as const;
 
 /* ── Subcomponents ───────────────────────────────── */
@@ -123,7 +130,9 @@ export default function ProductividadView() {
       acciones={
         <>
           {isValidating && !isLoading && <Spinner className="h-4 w-4 text-white/70" />}
-          {data?.periodo && <MenuExportar filtros={filtros} />}
+          <Link href={urlInformes(filtros)} className={clasesBoton({ variante: "secundario", tamano: "sm" })}>
+            Informes
+          </Link>
         </>
       }
     />

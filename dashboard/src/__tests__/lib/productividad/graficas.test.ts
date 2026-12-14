@@ -1,5 +1,6 @@
 import {
   opcionesArbol,
+  opcionesComparacionGrupos,
   opcionesComparacionPares,
   opcionesCalor,
   opcionesDispersion,
@@ -433,5 +434,39 @@ describe("los tooltips muestran los nombres como texto, no como HTML", () => {
     const html = o.tooltip.formatter({ seriesIndex: 0, value: [10, 0], data: { nombre: MALICIOSO, asignadas: 80 } });
     expect(html).toContain(ESCAPADO);
     expect(html).not.toContain("<img");
+  });
+});
+
+describe("opcionesComparacionGrupos", () => {
+  const grupos = [
+    { nombre: "Programadas", asignadas: [100, 40, 30] },
+    { nombre: "No <b>programadas</b>", asignadas: [50, 60, 0] },
+  ];
+  const o: any = opcionesComparacionGrupos(["Sep 2026", "Oct 2026", "Nov 2026"], grupos, [false, false, true]);
+
+  it("una línea de asignadas por grupo, con la paleta categórica y leyenda", () => {
+    expect(o.series.map((s: any) => [s.type, s.name, s.lineStyle.color])).toEqual([
+      ["line", "Programadas", COLORES_AREA[0]],
+      ["line", "No <b>programadas</b>", COLORES_AREA[1]],
+    ]);
+    expect(o.legend.data).toEqual(["Programadas", "No <b>programadas</b>"]);
+    expect(o.xAxis.data).toEqual(["Sep 2026", "Oct 2026", "Nov 2026"]);
+    expect(o.yAxis).toMatchObject({ type: "value", min: 0 });
+    expect(o).not.toHaveProperty("dataZoom");
+  });
+
+  it("el mes en curso va con un punto hueco", () => {
+    expect(o.series[0].data[0]).toBe(100);
+    expect(o.series[0].data[2]).toMatchObject({ value: 30, symbol: "emptyCircle" });
+  });
+
+  it("el tooltip escapa los nombres y marca el mes en curso", () => {
+    const html = o.tooltip.formatter([
+      { dataIndex: 2, seriesIndex: 0, seriesName: "Programadas", value: 30 },
+      { dataIndex: 2, seriesIndex: 1, seriesName: "No <b>programadas</b>", value: 0 },
+    ]);
+    expect(html).toContain("Nov 2026");
+    expect(html).toContain("No &lt;b&gt;programadas&lt;/b&gt;");
+    expect(html).toContain("Mes en curso");
   });
 });

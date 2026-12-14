@@ -1,7 +1,8 @@
-import { informeFicha, informeMensual, informeVista } from "@/lib/informes/construir";
-import { contenidoPdf, LIMITE_PROFESIONALES } from "@/lib/informes/documentosPdf";
+import { informeComparacion, informeFicha, informeMensual, informeVista } from "@/lib/informes/construir";
+import { contenidoPdf, kpisPorGrupo, LIMITE_PROFESIONALES } from "@/lib/informes/documentosPdf";
+import { altoServicios } from "@/lib/informes/graficasComparacion";
 import { FILTROS_VACIOS } from "@/lib/productividad/filtros";
-import { ALERTAS, FICHA, PRODUCTIVIDAD } from "@/test-utils/informes";
+import { ALERTAS, COMPARACION, FICHA, PARAMETROS_COMPARACION, PRODUCTIVIDAD } from "@/test-utils/informes";
 
 const AHORA = new Date("2026-11-18T15:32:00Z");
 const ids = (c: ReturnType<typeof contenidoPdf>) => c.tablas.map((t) => t.id);
@@ -64,5 +65,68 @@ describe("contenidoPdf: del modelo a las secciones del documento", () => {
     expect(c.encabezado.periodo).toBe("Sin cargas");
     expect(c.encabezado.comparado).toBeNull();
     expect(c.encabezado.archivo).toBe("Productividad.pdf");
+  });
+
+  it("comparación: sin tablas (van en el Excel), indicadores por grupo; periodo = rango", () => {
+    const c = contenidoPdf(informeComparacion(COMPARACION, PARAMETROS_COMPARACION, AHORA));
+    expect(c.tipo).toBe("comparacion");
+    expect(ids(c)).toEqual([]);
+    expect(c.encabezado.periodo).toBe("Septiembre 2026 – Noviembre 2026 · acumulado al 15 nov");
+    expect(c.encabezado.comparado).toBeNull();
+    expect(c.encabezado.archivo).toBe("Comparacion_servicios_Septiembre_2026_Noviembre_2026.pdf");
+    expect(c.kpis).toHaveLength(14);
+  });
+
+  it("comparación: títulos y notas de las gráficas salen del modelo (meta, conteos, último grupo)", () => {
+    const c = contenidoPdf(informeComparacion(COMPARACION, PARAMETROS_COMPARACION, AHORA));
+    expect(Object.keys(c.graficas)).toEqual([
+      "participacion",
+      "indicadores",
+      "mes_a_mes",
+      "participacion_mes",
+      "inasistencia_mes",
+      "servicios",
+      "profesionales",
+    ]);
+    expect(c.graficas.indicadores?.ayuda).toContain("meta del 10 %");
+    expect(c.graficas.inasistencia_mes?.ayuda).toContain("meta del 10 %");
+    expect(c.graficas.servicios?.ayuda).not.toContain("Excel");
+    // Tres servicios: caja más baja que con el tope
+    expect(c.graficas.servicios?.alto).toBe(altoServicios(3).pdf);
+    expect(c.graficas.profesionales).toEqual({
+      titulo: "Los 2 profesionales con más citas asignadas",
+      ayuda: "Asignadas de cada grupo; al final de la barra, el total. Detalle completo de 2 profesionales en el Excel.",
+    });
+    expect(c.graficas).not.toHaveProperty("dispersion");
+  });
+
+  it("comparación: con más de 15 servicios o profesionales lo dice y remite al Excel", () => {
+    const servicios = Array.from({ length: 18 }, (_, i) => ({ codigo: String(900 + i), nombre: `S${i}`, area: "Medicina general" }));
+    const p = { ...PARAMETROS_COMPARACION, grupos: [{ nombre: "A", servicios: servicios.slice(0, 9).map((s) => s.codigo) }, { nombre: "B", servicios: servicios.slice(9).map((s) => s.codigo) }] };
+    const filas = Array.from({ length: 30 }, (_, i) => ({
+      ...COMPARACION.filas[0],
+      codigo_servicio: servicios[i % 18].codigo,
+      documento: String(5000 + i),
+      asignadas: i,
+    }));
+    const c = contenidoPdf(informeComparacion({ ...COMPARACION, servicios, filas }, p, AHORA));
+    expect(c.graficas.servicios?.ayuda).toContain("Se muestran los 15 servicios con más citas asignadas de 18; el Excel incluye todos.");
+    expect(c.graficas.profesionales?.titulo).toBe("Los 15 profesionales con más citas asignadas");
+    expect(c.graficas.profesionales?.ayuda).toContain("Detalle completo de 29 profesionales en el Excel.");
+  });
+
+  it("los demás tipos no llevan textos de gráficas", () => {
+    expect(contenidoPdf(informeVista(PRODUCTIVIDAD, FILTROS_VACIOS, AHORA)).graficas).toEqual({});
+  });
+
+  it("kpisPorGrupo: los indicadores de cada grupo juntos, sin el nombre del grupo en la etiqueta", () => {
+    const c = contenidoPdf(informeComparacion(COMPARACION, PARAMETROS_COMPARACION, AHORA));
+    const g = kpisPorGrupo(c.kpis);
+    expect(g.map((x) => [x.nombre, x.kpis.length])).toEqual([
+      ["Programadas", 7],
+      ["No programadas", 7],
+    ]);
+    expect(g[0].kpis[0]).toMatchObject({ etiqueta: "Citas ofertadas", valor: "210" });
+    expect(g[1].kpis.map((k) => k.etiqueta)).toContain("Participación en asignadas");
   });
 });

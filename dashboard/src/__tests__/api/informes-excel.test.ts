@@ -57,8 +57,8 @@ describe("GET /api/informes/excel", () => {
   });
 
   it.each([
-    ["", "El tipo de informe debe ser vista, mensual o ficha"],
-    ["tipo=otro", "El tipo de informe debe ser vista, mensual o ficha"],
+    ["", "El tipo de informe debe ser vista, mensual, ficha o comparacion"],
+    ["tipo=otro", "El tipo de informe debe ser vista, mensual, ficha o comparacion"],
     ["tipo=vista&tipo=ficha", "El parámetro tipo está repetido"],
     ["tipo=vista&periodo=2026", "El periodo debe tener el formato AAAAMM"],
     ["tipo=vista&area=Otra", "El área no es válida"],
