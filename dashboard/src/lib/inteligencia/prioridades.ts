@@ -18,6 +18,9 @@
  * sostenida: entonces se fusiona en ella solo como texto (el impacto sigue
  * siendo el del periodo actual frente a la meta).
  *
+ * Reglas personalizadas: fuera de las prioridades (no tienen impacto ni
+ * consolidación propia); se ven solo en la lista completa de alertas.
+ *
  * Orden: solo las de impacto material (≥ IMPACTO_MINIMO citas), por impacto
  * descendente; Nuevo y Empeora suman un 10 % al puntaje, así desempatan
  * impactos cercanos sin saltar diferencias grandes. Máximo MAX_PRIORIDADES.
@@ -26,6 +29,7 @@ import { META_INASISTENCIA_POR_DEFECTO } from "@/lib/metas/indicadores";
 import { aQueryString } from "@/lib/productividad/filtros";
 import { fmtNumero, fmtPct } from "@/lib/productividad/presentacion";
 import { fmtUmbral, listaNatural, type Alerta, type ResultadoAlertas, type SerieProyectada } from "./alertas";
+import { esClaveRegla } from "./reglas";
 import { resultadoBase } from "./simulador";
 
 /** Citas perdidas por encima del umbral para que una prioridad cuente. */
@@ -101,6 +105,8 @@ export function ofertaPromedioPorProfesional(ofertadas: number, profesionales: n
  * encima de la meta; las de disponibilidad, por encima del umbral de la regla.
  */
 export function impactoAlerta(a: Alerta, areas: readonly SerieProyectada[], meta: number): number {
+  // Las personalizadas no se miden: no entran en las prioridades
+  if (!esClaveRegla(a.regla)) return 0;
   const referencia = a.regla === "disponibilidad_servicio" ? a.valores.umbral : meta;
   const exceso = a.valores.actual - referencia;
   if (a.regla === "proyeccion_sobre_meta") {
@@ -153,7 +159,9 @@ function detalle(m: Medida, meta: number): DetallePrioridad {
 const suma = (medidas: readonly Medida[]) => medidas.reduce((s, m) => s + m.impacto, 0);
 
 export function candidatosPrioridad(e: EntradaPrioridades): Candidato[] {
-  const medidas = e.alertas.map((alerta) => ({ alerta, impacto: impactoAlerta(alerta, e.proyeccionAreas, e.meta) }));
+  const medidas = e.alertas
+    .filter((alerta) => esClaveRegla(alerta.regla))
+    .map((alerta) => ({ alerta, impacto: impactoAlerta(alerta, e.proyeccionAreas, e.meta) }));
   const sobreMeta = `por encima de la meta del ${fmtUmbral(e.meta)}`;
   const de = (regla: Alerta["regla"]) => medidas.filter((m) => m.alerta.regla === regla);
   const filtros = { periodo: e.periodo, servicios: [], profesionales: [] };

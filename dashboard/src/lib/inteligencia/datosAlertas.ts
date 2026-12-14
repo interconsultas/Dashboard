@@ -1,7 +1,7 @@
 /**
  * Lectura de reglas y evaluación de alertas contra la BD, con caché de 5
  * minutos. Lo usan GET /api/inteligencia/alertas y
- * /alertas/conteo; PUT /api/inteligencia/reglas invalida el caché.
+ * /alertas/conteo; PUT, POST y DELETE /api/inteligencia/reglas invalidan el caché.
  */
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
@@ -19,7 +19,7 @@ import {
 } from "./alertas";
 import { IMPACTO_MINIMO, candidatosPrioridad, ofertaPromedioPorProfesional, priorizar, type Candidato } from "./prioridades";
 import { MIN_PERIODOS_PROYECCION } from "./proyeccion";
-import { CLAVES_REGLAS, filaARegla, type ReglaAlerta } from "./reglas";
+import { CLAVES_REGLAS, filaAPersonalizada, filaARegla, type ReglaAlerta, type ReglaPersonalizada } from "./reglas";
 import type { RespuestaAlertas } from "./tipos";
 
 export type { RespuestaAlertas };
@@ -30,11 +30,20 @@ const CACHE_TTL_MS = 300_000;
 
 const num = (v: unknown) => Number(v ?? 0);
 
-/** Reglas en el orden del catálogo; filas con claves desconocidas se ignoran. */
+/**
+ * Reglas del sistema en el orden del catálogo y luego las personalizadas por
+ * fecha de creación. Se ignoran las filas del sistema con claves desconocidas
+ * y las personalizadas incoherentes.
+ */
 export async function leerReglas(ejecutar: typeof query = query): Promise<ReglaAlerta[]> {
   const filas = await ejecutar<Record<string, unknown>>(SQL_REGLAS);
-  const porClave = new Map(filas.map((f) => [String(f.clave), f]));
-  return CLAVES_REGLAS.filter((c) => porClave.has(c)).map((c) => filaARegla(porClave.get(c)!));
+  const sistema = new Map(filas.filter((f) => f.tipo !== "personalizada").map((f) => [String(f.clave), f]));
+  const personalizadas = filas
+    .filter((f) => f.tipo === "personalizada")
+    .map(filaAPersonalizada)
+    .filter((r): r is ReglaPersonalizada => r !== null)
+    .sort((a, b) => (a.creado_en ?? "").localeCompare(b.creado_en ?? "") || a.nombre.localeCompare(b.nombre, "es"));
+  return [...CLAVES_REGLAS.filter((c) => sistema.has(c)).map((c) => filaARegla(sistema.get(c)!)), ...personalizadas];
 }
 
 /** Candidatos a prioridad de una evaluación (la oferta promedio es la del periodo evaluado). */

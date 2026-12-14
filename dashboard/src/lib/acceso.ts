@@ -303,7 +303,12 @@ export const PERMISOS_API = {
   "/api/inteligencia/grafo": { GET: ver("inteligencia") },
   "/api/inteligencia/alertas": { GET: ver("inteligencia") },
   "/api/inteligencia/alertas/conteo": { GET: ver("inteligencia") },
-  "/api/inteligencia/reglas": { GET: ver("inteligencia"), PUT: editar("inteligencia") },
+  "/api/inteligencia/reglas": {
+    GET: ver("inteligencia"),
+    PUT: editar("inteligencia"),
+    POST: editar("inteligencia"),
+    DELETE: editar("inteligencia"),
+  },
   "/api/admin/metas": { GET: ver("metas"), PUT: editar("metas") },
   "/api/admin/metas/programas": { GET: ver("metas"), PUT: editar("metas") },
   "/api/admin/metas/indicadores": { GET: ver("metas"), PUT: editar("metas") },

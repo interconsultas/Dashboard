@@ -9,7 +9,14 @@ import {
   type FilaProfesionalPeriodo,
   type FilaServicioPeriodo,
 } from "@/lib/inteligencia/alertas";
-import { REGLAS_POR_DEFECTO, CLAVES_REGLAS, type ClaveRegla, type ReglaAlerta } from "@/lib/inteligencia/reglas";
+import {
+  REGLAS_POR_DEFECTO,
+  CLAVES_REGLAS,
+  type ClaveRegla,
+  type ReglaAlerta,
+  type ReglaPersonalizada,
+  type ReglaSistema,
+} from "@/lib/inteligencia/reglas";
 import type { RangoCarga } from "@/lib/productividad/periodos";
 
 /* ── Datos de prueba ─────────────────────────── */
@@ -24,7 +31,7 @@ const mes = (periodo: number): RangoCarga => {
 
 const CARGAS = [202607, 202608, 202609, 202610].map(mes);
 
-function reglas(cambios: Partial<Record<ClaveRegla, Partial<ReglaAlerta>>> = {}): ReglaAlerta[] {
+function reglas(cambios: Partial<Record<ClaveRegla, Partial<ReglaSistema>>> = {}): ReglaAlerta[] {
   return CLAVES_REGLAS.map((clave) => ({
     clave,
     ...REGLAS_POR_DEFECTO[clave],
@@ -68,7 +75,7 @@ function entrada(extra: Partial<EntradaAlertas> = {}): EntradaAlertas {
   };
 }
 
-const deRegla = (alertas: Alerta[], clave: ClaveRegla) => alertas.filter((a) => a.regla === clave);
+const deRegla = (alertas: Alerta[], clave: string) => alertas.filter((a) => a.regla === clave);
 
 /* ── Formatos ─────────────────────────────────── */
 
@@ -337,5 +344,179 @@ describe("orden y conteo", () => {
     expect(r.siguiente).toBeNull();
     expect(r.alertas).toEqual([]);
     expect(r.proyeccion.areas.every((a) => a.inasistencia === null)).toBe(true);
+  });
+});
+
+/* ── Reglas personalizadas ────────────────────── */
+
+describe("reglas personalizadas", () => {
+  const CLAVE = "usr_prueba";
+  const personalizada = (extra: Partial<ReglaPersonalizada> = {}): ReglaPersonalizada => ({
+    tipo: "personalizada",
+    clave: CLAVE,
+    nombre: "Regla de prueba",
+    descripcion: "",
+    activa: true,
+    indicador: "disponibilidad",
+    nivel: "servicio",
+    area: null,
+    operador: "mayor",
+    umbral: 0.2,
+    periodos: 1,
+    minimo: 30,
+    gravedad: "media",
+    creado_en: null,
+    creado_por: null,
+    actualizado_en: null,
+    actualizado_por: null,
+    ...extra,
+  });
+  // Solo la personalizada: las del sistema quedan inactivas para no mezclar alertas
+  const soloPersonalizada = (r: ReglaPersonalizada, extra: Partial<EntradaAlertas> = {}) =>
+    evaluarAlertas(entrada({ reglas: [...reglas().map((x) => ({ ...x, activa: false })), r], ...extra }));
+
+  it("disponibilidad por servicio mayor que el umbral: mensaje, ámbito, magnitud y enlace", () => {
+    const { alertas, conteo, total } = soloPersonalizada(personalizada(), {
+      servicios: [fila(202610, "Salud oral", "300", 100, 0, 125, 30), fila(202610, "Salud oral", "301", 100, 0, 125, 10)],
+    });
+    expect(alertas).toHaveLength(1);
+    const [a] = alertas;
+    expect(a.regla).toBe(CLAVE);
+    expect(a.gravedad).toBe("media");
+    expect(a.ambito).toEqual({ tipo: "servicio", id: "300", nombre: "Servicio 300", area: "Salud oral" });
+    expect(a.mensaje).toBe("Salud oral — Servicio 300: disponibilidad 24,0 % en Octubre 2026, sobre el umbral de 20 %");
+    expect(a.valores).toMatchObject({ umbral: 0.2, volumen: 125 });
+    expect(a.valores.actual).toBeCloseTo(0.24);
+    expect(a.magnitud).toBeCloseTo(0.04);
+    expect(a.enlace).toBe("/dashboard/productividad?periodo=202610&area=Salud+oral&servicio=300");
+    expect(conteo[CLAVE]).toBe(1);
+    expect(total).toBe(1);
+  });
+
+  it("menor que el umbral: magnitud positiva (umbral − actual) y mensaje «bajo el umbral»", () => {
+    const { alertas } = soloPersonalizada(personalizada({ indicador: "asignacion", operador: "menor", umbral: 0.9 }), {
+      servicios: [fila(202610, "Salud oral", "300", 60, 0, 100, 40), fila(202610, "Salud oral", "301", 95, 0, 100, 5)],
+    });
+    expect(alertas.map((a) => a.ambito.id)).toEqual(["300"]);
+    expect(alertas[0].mensaje).toBe("Salud oral — Servicio 300: asignación 60,0 % en Octubre 2026, bajo el umbral de 90 %");
+    expect(alertas[0].magnitud).toBeCloseTo(0.3);
+    expect(alertas[0].valores.volumen).toBe(100);
+  });
+
+  it("inasistencia usa las asignadas como volumen", () => {
+    const { alertas } = soloPersonalizada(personalizada({ indicador: "inasistencia", minimo: 50 }), {
+      servicios: [fila(202610, "Salud oral", "300", 50, 0.3, 500), fila(202610, "Salud oral", "301", 49, 0.5, 500)],
+    });
+    expect(alertas.map((a) => a.ambito.id)).toEqual(["300"]);
+    expect(alertas[0].valores.volumen).toBe(50);
+    expect(alertas[0].valores.actual).toBeCloseTo(0.3);
+  });
+
+  it("por área suma sus servicios y enlaza al área", () => {
+    const { alertas } = soloPersonalizada(personalizada({ indicador: "inasistencia", nivel: "area", minimo: 100 }), {
+      servicios: [
+        fila(202610, "Salud oral", "300", 60, 0.3),
+        fila(202610, "Salud oral", "301", 40, 0.2),
+        fila(202610, "Medicina general", "100", 1000, 0.1),
+      ],
+    });
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0].ambito).toEqual({ tipo: "area", id: "Salud oral", nombre: "Salud oral", area: "Salud oral" });
+    expect(alertas[0].valores.actual).toBeCloseTo(0.26);
+    expect(alertas[0].mensaje).toBe("Salud oral: inasistencia 26,0 % en Octubre 2026, sobre el umbral de 20 %");
+    expect(alertas[0].enlace).toBe("/dashboard/productividad?periodo=202610&area=Salud+oral");
+  });
+
+  it("el área limita el ámbito", () => {
+    const servicios = [fila(202610, "Salud oral", "300", 100, 0, 100, 50), fila(202610, "Medicina general", "100", 100, 0, 100, 50)];
+    expect(soloPersonalizada(personalizada({ area: "Medicina general" }), { servicios }).alertas.map((a) => a.ambito.id)).toEqual(["100"]);
+    expect(soloPersonalizada(personalizada({ area: null }), { servicios }).alertas).toHaveLength(2);
+    expect(
+      soloPersonalizada(personalizada({ nivel: "area", area: "Salud oral" }), { servicios }).alertas.map((a) => a.ambito.id)
+    ).toEqual(["Salud oral"]);
+  });
+
+  it("por profesional: inasistencia del último mes, filtra por área principal y enlaza a la ficha", () => {
+    const prof = (documento: string, area: string | null, asignadas: number, inasistidas: number): FilaProfesionalPeriodo => ({
+      documento,
+      nombre: `PROFESIONAL ${documento}`,
+      area_principal: area,
+      asignadas,
+      inasistidas,
+    });
+    const profesionales = [prof("1", "Salud oral", 100, 40), prof("2", "Medicina general", 100, 40), prof("3", "Salud oral", 10, 9)];
+    const r = personalizada({ indicador: "inasistencia", nivel: "profesional", area: "Salud oral", umbral: 0.35 });
+    const { alertas } = soloPersonalizada(r, { profesionales });
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0].ambito).toEqual({ tipo: "profesional", id: "1", nombre: "PROFESIONAL 1", area: "Salud oral" });
+    expect(alertas[0].mensaje).toBe("PROFESIONAL 1 (Salud oral): inasistencia 40,0 % en Octubre 2026, sobre el umbral de 35 %");
+    expect(alertas[0].enlace).toBe("/dashboard/productividad?periodo=202610&ficha=1");
+    expect(alertas[0].valores.volumen).toBe(100);
+    expect(soloPersonalizada({ ...r, area: null }, { profesionales }).alertas).toHaveLength(2);
+  });
+
+  describe("meses seguidos", () => {
+    const r = personalizada({ periodos: 2 });
+
+    it("debe cumplirse en cada uno de los últimos meses, con el mínimo en cada uno", () => {
+      const { alertas } = soloPersonalizada(r, {
+        servicios: [
+          fila(202609, "Salud oral", "300", 100, 0, 100, 30),
+          fila(202610, "Salud oral", "300", 100, 0, 100, 25),
+          // Solo el último mes
+          fila(202609, "Salud oral", "301", 100, 0, 100, 10),
+          fila(202610, "Salud oral", "301", 100, 0, 100, 40),
+          // Sin el mínimo en el penúltimo
+          fila(202609, "Salud oral", "302", 100, 0, 29, 20),
+          fila(202610, "Salud oral", "302", 100, 0, 100, 40),
+        ],
+      });
+      expect(alertas.map((a) => a.ambito.id)).toEqual(["300"]);
+      expect(alertas[0].mensaje).toBe("Salud oral — Servicio 300: disponibilidad 25,0 % en Octubre 2026, sobre el umbral de 20 % (2 meses seguidos)");
+      expect(alertas[0].valores.serie.map((p) => p.clave)).toEqual(["202609", "202610"]);
+      expect(alertas[0].valores.serie.map((p) => p.valor)).toEqual([0.3, 0.25]);
+    });
+
+    it("con un mes faltante en el calendario no alerta", () => {
+      const { alertas } = soloPersonalizada(r, {
+        cargas: [202607, 202608, 202610].map(mes),
+        servicios: [fila(202608, "Salud oral", "300", 100, 0, 100, 50), fila(202610, "Salud oral", "300", 100, 0, 100, 50)],
+      });
+      expect(alertas).toHaveLength(0);
+    });
+
+    it("con menos meses cargados que los pedidos no alerta", () => {
+      const { alertas } = soloPersonalizada(personalizada({ periodos: 6 }), {
+        servicios: CARGAS.map((c) => fila(c.periodo, "Salud oral", "300", 100, 0, 100, 50)),
+      });
+      expect(alertas).toHaveLength(0);
+    });
+  });
+
+  it("menor que: un servicio sin volumen no alerta aunque el mínimo sea 0", () => {
+    const { alertas } = soloPersonalizada(personalizada({ indicador: "asignacion", operador: "menor", umbral: 0.5, minimo: 0 }), {
+      servicios: [fila(202610, "Salud oral", "300", 0, 0, 0, 0)],
+    });
+    expect(alertas).toHaveLength(0);
+  });
+
+  it("inactiva no se evalúa pero cuenta en cero", () => {
+    const { alertas, conteo } = soloPersonalizada(personalizada({ activa: false }), {
+      servicios: [fila(202610, "Salud oral", "300", 100, 0, 100, 90)],
+    });
+    expect(alertas).toHaveLength(0);
+    expect(conteo[CLAVE]).toBe(0);
+  });
+
+  it("convive con las del sistema en el conteo y el orden", () => {
+    const { conteo, total, alertas } = evaluarAlertas(
+      entrada({
+        reglas: [...reglas(), personalizada({ gravedad: "alta", umbral: 0.1 })],
+        servicios: [fila(202609, "Psicosocial", "890", 400, 0.4), fila(202610, "Psicosocial", "890", 400, 0.4, 600, 200)],
+      })
+    );
+    expect(conteo).toEqual({ inasistencia_servicio: 1, disponibilidad_servicio: 1, inasistencia_profesional: 0, proyeccion_sobre_meta: 0, [CLAVE]: 1 });
+    expect(total).toBe(3);
+    expect(alertas.map((a) => a.gravedad)).toEqual(["alta", "alta", "media"]);
   });
 });

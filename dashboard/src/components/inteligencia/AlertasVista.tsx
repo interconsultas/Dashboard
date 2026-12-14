@@ -5,7 +5,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { fetcher, FetchError } from "@/lib/fetcher";
 import { queryPestana, type Pestana } from "@/lib/inteligencia/parametros";
-import type { CambioRegla } from "@/lib/inteligencia/reglas";
+import type { CambioRegla, NuevaRegla } from "@/lib/inteligencia/reglas";
 import type { RespuestaAlertas } from "@/lib/inteligencia/tipos";
 import { etiquetaConCorte } from "@/lib/productividad/periodos";
 import { usePuedeEditar, usePuedeVer } from "@/components/layout/RolContext";
@@ -29,17 +29,23 @@ const opcionesSWR = {
   },
 };
 
-async function guardarReglas(cambios: CambioRegla[]): Promise<void> {
-  const res = await fetch(API_REGLAS, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reglas: cambios }),
+/** Escribe en /api/inteligencia/reglas; un error lleva el mensaje de la API. */
+async function enviarReglas(metodo: "PUT" | "POST" | "DELETE", url: string, cuerpo: unknown, errorPorDefecto: string): Promise<void> {
+  const res = await fetch(url, {
+    method: metodo,
+    headers: cuerpo === undefined ? undefined : { "Content-Type": "application/json" },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
   if (!res.ok) {
     const info = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(info?.error ?? "No se pudieron guardar las reglas");
+    throw new Error(info?.error ?? errorPorDefecto);
   }
 }
+
+const guardarReglas = (cambios: CambioRegla[]) => enviarReglas("PUT", API_REGLAS, { reglas: cambios }, "No se pudieron guardar las reglas");
+const crearRegla = (regla: NuevaRegla) => enviarReglas("POST", API_REGLAS, regla, "No se pudo crear la regla");
+const eliminarRegla = (clave: string) =>
+  enviarReglas("DELETE", `${API_REGLAS}?clave=${encodeURIComponent(clave)}`, undefined, "No se pudo eliminar la regla");
 
 /**
  * Inteligencia › Alertas, vista ejecutiva: primero la proyección del
@@ -63,6 +69,14 @@ export function AlertasVista() {
 
   const onGuardar = async (cambios: CambioRegla[]) => {
     await guardarReglas(cambios);
+    await mutate();
+  };
+  const onCrear = async (regla: NuevaRegla) => {
+    await crearRegla(regla);
+    await mutate();
+  };
+  const onEliminar = async (clave: string) => {
+    await eliminarRegla(clave);
     await mutate();
   };
 
@@ -125,7 +139,16 @@ export function AlertasVista() {
             </div>
           )}
         </div>
-        <PanelReglas reglas={data.reglas} editable={editable} meta={data.meta} onGuardar={onGuardar} />
+        <PanelReglas
+          reglas={data.reglas}
+          editable={editable}
+          meta={data.meta}
+          // Las áreas de areas_servicio ya vienen en la proyección (una serie por área)
+          areas={data.proyeccion.areas.map((a) => a.id)}
+          onGuardar={onGuardar}
+          onCrear={onCrear}
+          onEliminar={onEliminar}
+        />
       </div>
     );
   }

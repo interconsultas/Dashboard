@@ -104,6 +104,8 @@ export const SQL_PROFESIONALES_ALERTA = `SELECT v.documento::text AS documento,
          WHERE v.periodo = $1
          GROUP BY v.documento`;
 
-export const SQL_REGLAS = `SELECT clave, nombre, descripcion, activa, umbral, periodos, minimo, gravedad,
+/** Reglas del sistema y personalizadas (columnas de 024_reglas_personalizadas.sql). */
+export const SQL_REGLAS = `SELECT clave, tipo, nombre, descripcion, activa, umbral, periodos, minimo, gravedad,
+                indicador, nivel, operador, area, creado_en, creado_por,
                 actualizado_en, actualizado_por
          FROM reglas_alerta`;

@@ -51,12 +51,12 @@ const SERVICIOS_MATERIAL = [
   { fecha_inicial: "2026-10-01", area: "Psicosocial", codigo_servicio: "890", nombre_servicio: "PSICOLOGIA", asignadas: 400, inasistidas: 160, ofertadas: 400, disponibles: 0 },
 ];
 
-function mockBD(opciones: { cargas?: unknown[]; servicios?: unknown[] } = {}) {
+function mockBD(opciones: { cargas?: unknown[]; servicios?: unknown[]; reglas?: unknown[] } = {}) {
   mockQuery.mockImplementation((async (sql: string) => {
     const s = plano(sql);
     if (s.includes("SELECT DISTINCT periodo")) return opciones.cargas ?? CARGAS;
     if (s.includes("FROM areas_servicio")) return [{ nombre: "Psicosocial" }, { nombre: "Salud oral" }];
-    if (s.includes("FROM reglas_alerta")) return REGLAS;
+    if (s.includes("FROM reglas_alerta")) return opciones.reglas ?? REGLAS;
     if (s.includes("v_citas_area_principal")) return PROFESIONALES;
     if (s.includes("FROM v_citas_area")) return opciones.servicios ?? SERVICIOS;
     return [];
@@ -154,6 +154,25 @@ describe("GET /api/inteligencia/alertas", () => {
     expect(llamada("v_citas_area_principal").params).toEqual([202610]);
     const profesionales = mockQuery.mock.calls.filter(([sql]) => plano(sql).includes("v_citas_area_principal")).map((c) => c[1]);
     expect(profesionales).toContainEqual([202609]);
+  });
+
+  it("las reglas personalizadas suman alertas y conteo, pero no cambian las prioridades", async () => {
+    mockBD({ servicios: SERVICIOS_MATERIAL });
+    const sinPropias = (await json(await GET(req()))).body;
+    const PROPIA = {
+      clave: "usr_psico", tipo: "personalizada", nombre: "Inasistencia por área", descripcion: "", activa: true,
+      indicador: "inasistencia", nivel: "area", area: "Psicosocial", operador: "mayor", umbral: "0.0500", periodos: 1, minimo: 0,
+      gravedad: "alta", creado_en: "2026-12-01", creado_por: "admin@ips.local", actualizado_en: "2026-12-01", actualizado_por: null,
+    };
+    mockBD({ servicios: SERVICIOS_MATERIAL, reglas: [...REGLAS, PROPIA] });
+    const { body } = await json(await GET(req()));
+    expect(body.reglas.map((r: { clave: string }) => r.clave)).toContain("usr_psico");
+    expect(body.conteo.usr_psico).toBe(1);
+    expect(body.alertas.find((a: { regla: string }) => a.regla === "usr_psico").mensaje).toBe(
+      "Psicosocial: inasistencia 40,0 % en Octubre 2026, sobre el umbral de 5 %"
+    );
+    expect(body.total).toBe(sinPropias.total + 1);
+    expect(body.prioridades).toEqual(sinPropias.prioridades);
   });
 
   it("sin impacto material no hay prioridades", async () => {

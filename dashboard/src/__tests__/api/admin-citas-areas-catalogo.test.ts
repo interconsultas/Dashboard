@@ -191,5 +191,17 @@ describe("/api/admin/citas/areas/catalogo", () => {
       responder([]);
       expect((await DELETE(reqDelete("Salud oral"))).status).toBe(409);
     });
+
+    it("rechaza eliminar un área que usa una regla de alerta personalizada (llave foránea)", async () => {
+      mockQuery.mockImplementation((async (sql: string) => {
+        if (plano(sql).startsWith("SELECT a.nombre, a.orden, a.protegida")) return CATALOGO;
+        throw Object.assign(new Error("violates foreign key constraint"), { code: "23503" });
+      }) as never);
+      const res = await DELETE(reqDelete("Salud oral"));
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe(
+        "«Salud oral» la usa una regla de alerta personalizada; cámbiela o elimínela en Inteligencia › Alertas antes de eliminar el área"
+      );
+    });
   });
 });

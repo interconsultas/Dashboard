@@ -17,7 +17,13 @@
  *   - proyeccion_sobre_meta: por área, inasistencia proyectada para el
  *     siguiente periodo > umbral (null = meta institucional) y tendencia en
  *     alza (ver ./proyeccion).
- * Magnitud (para ordenar): valor − umbral, en fracción.
+ *   - personalizadas (reglaPersonalizada): indicador del nivel (área,
+ *     servicio o profesional), opcionalmente de una sola área, mayor o menor
+ *     que el umbral en cada uno de los últimos `periodos` periodos cargados
+ *     (meses consecutivos), con ≥ `minimo` de volumen (asignadas u
+ *     ofertadas) en cada uno. Por profesional, solo el último periodo.
+ * Magnitud (para ordenar): valor − umbral, en fracción; en las «menor que»,
+ * umbral − valor (siempre positiva).
  */
 import { aQueryString, queryConFicha, type FiltrosProductividad } from "@/lib/productividad/filtros";
 import { periodoCarga } from "@/lib/productividad/construir";
@@ -32,7 +38,18 @@ import {
   secuenciaCarga,
   type Proyeccion,
 } from "./proyeccion";
-import { CLAVES_REGLAS, type ClaveRegla, type Gravedad, type ReglaAlerta } from "./reglas";
+import {
+  CLAVES_REGLAS,
+  VOLUMEN_INDICADOR,
+  fmtUmbral,
+  type Gravedad,
+  type Indicador,
+  type Operador,
+  type ReglaAlerta,
+  type ReglaPersonalizada,
+} from "./reglas";
+
+export { fmtUmbral };
 
 /** Servicios con proyección en el panel (los de más asignadas en el último periodo). */
 export const MAX_SERVICIOS_PROYECTADOS = 8;
@@ -84,7 +101,8 @@ export interface PuntoHistoria {
 }
 
 export interface Alerta {
-  regla: ClaveRegla;
+  /** Clave de la regla: ClaveRegla o la de una personalizada. */
+  regla: string;
   gravedad: Gravedad;
   ambito: { tipo: TipoAmbito; id: string; nombre: string; area: string | null };
   mensaje: string;
@@ -118,17 +136,13 @@ export interface ResultadoAlertas {
   periodo: PeriodoCarga | null;
   siguiente: Pick<PeriodoCarga, "clave" | "etiqueta" | "etiqueta_larga"> | null;
   alertas: Alerta[];
-  conteo: Record<ClaveRegla, number>;
+  /** Alertas por clave de regla (todas las reglas recibidas, aunque estén en 0). */
+  conteo: Record<string, number>;
   total: number;
   proyeccion: { areas: SerieProyectada[]; servicios: SerieProyectada[] };
 }
 
 /* ── Formatos ─────────────────────────────────── */
-
-/** "20 %", "12,5 %": sin decimales innecesarios. */
-export function fmtUmbral(v: number): string {
-  return `${(v * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
-}
 
 export function listaNatural(partes: readonly string[]): string {
   if (partes.length <= 1) return partes.join("");
@@ -177,6 +191,18 @@ function sumar(t: Totales, f: Totales): void {
 
 const pctInasistencia = (t: Totales | undefined) => (t && t.asignadas > 0 ? t.inasistidas / t.asignadas : null);
 const pctDisponibilidad = (t: Totales | undefined) => (t && t.ofertadas > 0 ? t.disponibles / t.ofertadas : null);
+const pctAsignacion = (t: Totales | undefined) => (t && t.ofertadas > 0 ? t.asignadas / t.ofertadas : null);
+
+const RAZON_INDICADOR: Record<Indicador, (t: Totales | undefined) => number | null> = {
+  inasistencia: pctInasistencia,
+  disponibilidad: pctDisponibilidad,
+  asignacion: pctAsignacion,
+};
+
+/** ¿El valor cumple la condición frente al umbral? (estricta, como las del sistema) */
+export function cumple(operador: Operador, valor: number, umbral: number): boolean {
+  return operador === "mayor" ? valor > umbral : valor < umbral;
+}
 
 interface Grupo {
   id: string;
@@ -333,6 +359,72 @@ function reglaProyeccion(
   return alertas;
 }
 
+/** Regla personalizada: condición genérica sobre área, servicio o profesional. */
+function reglaPersonalizada(ctx: Contexto, r: ReglaPersonalizada, servicios: Map<string, Grupo>, porArea: Map<string, Grupo>): Alerta[] {
+  const relacion = r.operador === "mayor" ? "sobre" : "bajo";
+  const indicador = r.indicador === "asignacion" ? "asignación" : r.indicador;
+  const sufijo = r.periodos > 1 ? ` (${r.periodos} meses seguidos)` : "";
+  const texto = (ambito: string, actual: number) =>
+    `${ambito}: ${indicador} ${fmtPct(actual)} en ${ctx.etiquetaUltima}, ${relacion} el umbral de ${fmtUmbral(r.umbral)}${sufijo}`;
+  const magnitud = (actual: number) => (r.operador === "mayor" ? actual - r.umbral : r.umbral - actual);
+  const base = { regla: r.clave, gravedad: r.gravedad };
+
+  if (r.nivel === "profesional") {
+    // Solo hay totales del último periodo (inasistencia)
+    const alertas: Alerta[] = [];
+    for (const p of ctx.e.profesionales) {
+      if (r.area && p.area_principal !== r.area) continue;
+      if (p.asignadas <= 0 || p.asignadas < r.minimo) continue;
+      const pct = p.inasistidas / p.asignadas;
+      if (!cumple(r.operador, pct, r.umbral)) continue;
+      alertas.push({
+        ...base,
+        ambito: { tipo: "profesional", id: p.documento, nombre: p.nombre, area: p.area_principal },
+        mensaje: texto(`${p.nombre}${p.area_principal ? ` (${p.area_principal})` : ""}`, pct),
+        valores: { actual: pct, umbral: r.umbral, serie: [punto(ctx.ultima, pct)], volumen: p.asignadas },
+        magnitud: magnitud(pct),
+        enlace: `${RUTA_PRODUCTIVIDAD}?${queryConFicha(ctx.filtrosBase, p.documento)}`,
+      });
+    }
+    return alertas;
+  }
+
+  const ventana = ctx.e.cargas.slice(-r.periodos);
+  if (ventana.length < r.periodos || !sonConsecutivas(ventana)) return [];
+  const razon = RAZON_INDICADOR[r.indicador];
+  const volumen = VOLUMEN_INDICADOR[r.indicador];
+  const grupos = r.nivel === "area" ? porArea : servicios;
+
+  const alertas: Alerta[] = [];
+  for (const g of Array.from(grupos.values())) {
+    if (r.area && g.area !== r.area) continue;
+    const valores: number[] = [];
+    for (const c of ventana) {
+      const t = g.porPeriodo.get(c.fecha_inicial);
+      const pct = razon(t);
+      if (!t || t[volumen] < r.minimo || pct === null || !cumple(r.operador, pct, r.umbral)) break;
+      valores.push(pct);
+    }
+    if (valores.length < r.periodos) continue;
+    const actual = valores[valores.length - 1];
+    const esArea = r.nivel === "area";
+    alertas.push({
+      ...base,
+      ambito: { tipo: esArea ? "area" : "servicio", id: g.id, nombre: g.nombre, area: g.area },
+      mensaje: texto(esArea ? g.nombre : `${g.area} — ${g.nombre}`, actual),
+      valores: {
+        actual,
+        umbral: r.umbral,
+        serie: ventana.map((c, i) => punto(c, valores[i])),
+        volumen: g.porPeriodo.get(ctx.ultima.fecha_inicial)![volumen],
+      },
+      magnitud: magnitud(actual),
+      enlace: enlaceProductividad(ctx, g.area, esArea ? null : g.id),
+    });
+  }
+  return alertas;
+}
+
 /* ── Proyecciones ─────────────────────────────── */
 
 function serieProyectada(
@@ -357,7 +449,8 @@ function serieProyectada(
 
 /* ── Entrada principal ────────────────────────── */
 
-const conteoVacio = () => Object.fromEntries(CLAVES_REGLAS.map((c) => [c, 0])) as Record<ClaveRegla, number>;
+const conteoVacio = (reglas: readonly ReglaAlerta[]): Record<string, number> =>
+  Object.fromEntries([...CLAVES_REGLAS, ...reglas.map((r) => r.clave)].map((c) => [c, 0]));
 
 export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
   const servicios = agrupar(e.servicios, (f) => f.codigo_servicio, (f) => f.nombre_servicio);
@@ -368,7 +461,7 @@ export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
   const ultima = e.cargas[e.cargas.length - 1];
 
   if (!ultima) {
-    return { periodo: null, siguiente: null, alertas: [], conteo: conteoVacio(), total: 0, proyeccion: { areas, servicios: [] } };
+    return { periodo: null, siguiente: null, alertas: [], conteo: conteoVacio(e.reglas), total: 0, proyeccion: { areas, servicios: [] } };
   }
 
   const serviciosProyectados = Array.from(servicios.values())
@@ -391,13 +484,14 @@ export function evaluarAlertas(e: EntradaAlertas): ResultadoAlertas {
   const alertas: Alerta[] = [];
   for (const r of e.reglas) {
     if (!r.activa) continue;
-    if (r.clave === "inasistencia_servicio") alertas.push(...reglaInasistenciaServicio(ctx, r, servicios));
+    if (r.tipo === "personalizada") alertas.push(...reglaPersonalizada(ctx, r, servicios, porArea));
+    else if (r.clave === "inasistencia_servicio") alertas.push(...reglaInasistenciaServicio(ctx, r, servicios));
     else if (r.clave === "disponibilidad_servicio") alertas.push(...reglaDisponibilidadServicio(ctx, r, servicios));
     else if (r.clave === "inasistencia_profesional") alertas.push(...reglaInasistenciaProfesional(ctx, r));
     else if (r.clave === "proyeccion_sobre_meta") alertas.push(...reglaProyeccion(ctx, r, areas, siguiente));
   }
 
-  const conteo = conteoVacio();
+  const conteo = conteoVacio(e.reglas);
   for (const a of alertas) conteo[a.regla]++;
 
   return {
